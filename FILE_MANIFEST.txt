@@ -1,5 +1,5 @@
-VoltCare - File Manifest (Batch 22)
-Generated: 2026-08-19
+VoltCare - File Manifest (Batch 1.0.0)
+Generated: 2026-12-08
 
 ROOT
   settings.gradle.kts
@@ -7,12 +7,15 @@ ROOT
   gradle.properties
   .gitignore
   .gitattributes
-  PROJECT_STATE.md
+  PROJECT_STATE.md            (live state saja)
   CHANGELOG.md
   UX_AUDIT.md
+  FEATURE_PARITY_GOALS.md
   FILE_MANIFEST.txt
   README.md
-  FEATURE_PARITY_GOALS.md     (Batch 18 - matrix gap-analysis, dokumentasi)
+
+docs/archive/
+  PROJECT_STATE_Batch1-95.md  (riwayat lengkap, verbatim)
 
 .github/workflows/
   release.yml
@@ -25,14 +28,14 @@ app/
   proguard-rules.pro
   src/main/AndroidManifest.xml
   src/main/res/values/{strings,colors,themes}.xml
-  src/main/res/xml/{backup_rules,data_extraction_rules}.xml
-  src/main/res/xml/file_paths.xml   (Batch 19 - FileProvider paths, in-app updater)
+  src/main/res/xml/{backup_rules,data_extraction_rules,file_paths}.xml
   src/main/res/drawable/{ic_launcher_background,ic_launcher_foreground}.xml
   src/main/res/mipmap-anydpi-v26/{ic_launcher,ic_launcher_round}.xml
 
 app/src/main/java/com/voltcare/app/
   VoltCareApplication.kt
   MainActivity.kt
+  AlarmActivity.kt
   navigation/NavGraph.kt
   ui/theme/{Color,Type,Theme}.kt
   ui/screens/dashboard/{DashboardScreen,DashboardViewModel}.kt
@@ -40,11 +43,13 @@ app/src/main/java/com/voltcare/app/
   ui/screens/drain/DrainScreen.kt
   ui/screens/rules/{RulesScreen,RulesViewModel}.kt
   ui/screens/stress/StressTestScreen.kt
+  ui/screens/update/UpdateScreen.kt
+  ui/screens/shizuku/ShizukuStatusAction.kt
   data/db/AppDatabase.kt
   data/db/entity/{BatteryLogEntity,CycleEntity,RuleEntity}.kt
   data/db/dao/{BatteryLogDao,CycleDao,RuleDao}.kt
   service/BatteryMonitorService.kt
-  receiver/BootReceiver.kt
+  receiver/{BootReceiver,AlarmCheckReceiver}.kt
   util/{BatteryUtils,CrashLogger,UsageStatsHelper,CsvExporter}.kt
-  util/UpdateManager.kt              (Batch 19/20 - in-app updater engine, OkHttp/Okio)
-  ui/screens/update/UpdateScreen.kt  (Batch 21 - UpdateViewModel + UpdateCheckAction UI)
+  util/{UpdateManager,ShizukuManager,BatteryStatsParser,HibernateWorker}.kt
+  util/{AlarmPlayer,AutostartHelper}.kt

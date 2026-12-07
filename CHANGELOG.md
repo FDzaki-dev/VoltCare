@@ -1,6 +1,10 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.0] - 2026-12-08
+### Changed
+- Docs-only (0 perubahan kode, `versionName` tetap 1.0.58): `PROJECT_STATE.md` direstrukturisasi jadi live state ringkas (identitas, konvensi, risiko terbuka, antrian, satu `[RESUME POINT]`); riwayat Batch 1-95 dipindah verbatim ke `docs/archive/PROJECT_STATE_Batch1-95.md`. `FILE_MANIFEST.txt` disinkronkan dengan struktur nyata (sebelumnya basi sejak Batch 22). Penomoran Batch pipeline v1.0 mulai 1.0.0.
+
 ## [v1.0.58-batch95] - 2026-09-01
 ### Fixed
 - Layar "Akses ke Mode" (Do Not Disturb access) terus muncul tiap buka app di sebagian ROM (Transsion XOS) yang tidak menampilkan VoltCare di daftarnya sama sekali (app pihak ketiga tidak bisa muncul di layar itu, gap OEM). Prompt sekarang HANYA sekali (pola sama prompt Autostart), tidak nag terus-menerus di device yang kena gap ini.
