@@ -81,7 +81,7 @@ object UsageStatsHelper {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
             ?: return emptyList()
         val end = System.currentTimeMillis()
-        val start = end - hours * 60 * 60 * 1000L
+        val start = end - hours * 3_600_000L
 
         val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_BEST, start, end) ?: emptyList()
         val pm = context.packageManager
@@ -257,7 +257,7 @@ object UsageStatsHelper {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
             ?: return emptyMap()
         val end = System.currentTimeMillis()
-        val start = end - hours * 60 * 60 * 1000L
+        val start = end - hours * 3_600_000L
         val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_BEST, start, end) ?: emptyList()
 
         return stats

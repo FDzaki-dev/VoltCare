@@ -130,8 +130,8 @@ object ShizukuManager {
             newProcessMethod.isAccessible = true
             @Suppress("UNCHECKED_CAST")
             val process = newProcessMethod.invoke(null, command, null, null) as Process
-            val stdout = BufferedReader(InputStreamReader(process.inputStream)).readText()
-            val stderr = BufferedReader(InputStreamReader(process.errorStream)).readText()
+            val stdout = BufferedReader(InputStreamReader(process.inputStream, Charsets.UTF_8)).readText()
+            val stderr = BufferedReader(InputStreamReader(process.errorStream, Charsets.UTF_8)).readText()
             val exitCode = process.waitFor()
             ShellResult(exitCode, stdout, stderr)
         } catch (e: Throwable) {

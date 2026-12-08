@@ -71,8 +71,8 @@ object BatteryUtils {
     fun classifyChargerSpeed(currentMa: Int): String = when {
         currentMa <= 0 -> "Tidak mengecas"
         currentMa < 500 -> "Lambat / Charger KW"
-        currentMa in 500..1200 -> "Normal"
-        currentMa in 1201..2500 -> "Fast Charging"
+        currentMa <= 1200 -> "Normal"
+        currentMa <= 2500 -> "Fast Charging"
         else -> "Super Fast Charging"
     }
 

@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.3] - 2026-12-08
+### Fixed
+- `UsageStatsHelper.kt`: jendela waktu `hours * 60 * 60 * 1000L` -> `hours * 3_600_000L` di `topAppsByForegroundUsage` dan `rawForegroundMsByPackage` (perkalian Int lalu cast ke Long, SpotBugs `ICAST_INTEGER_MULTIPLY_CAST_TO_LONG`; hasil identik).
+- `ShizukuManager.kt`: stdout/stderr shell dibaca dengan `Charsets.UTF_8` eksplisit (SpotBugs `DM_DEFAULT_ENCODING`; default Android sudah UTF-8, perilaku sama).
+- `BatteryUtils.kt`: `classifyChargerSpeed` memakai `<= 1200`/`<= 2500` menggantikan `in 500..1200`/`in 1201..2500` setelah cabang `< 500` (batas bawah redundan, SpotBugs `UC_USELESS_CONDITION`; keluaran identik untuk semua Int).
+### Note
+- Hasil laporan CI run 2 (Batch 1.0.2): SpotBugs 195 -> 6, peringatan Kotlin 5 -> 2, kompilasi debug OK. NOT VERIFIED: run CI setelah perubahan ini dan hasil `release.yml`. `versionName` tetap 1.0.58 (tanpa perubahan perilaku yang terlihat).
+
 ## [v1.0.58-batch1.0.2] - 2026-12-08
 ### Fixed
 - `VcTab.all` (`NavGraph.kt`) kini `by lazy`. Sebelumnya `listOf(Dashboard, ...)` dievaluasi di inisialisasi kelas `VcTab`; bila `VcTab.Dashboard` tersentuh lebih dulu dari `VcTab.all`, elemen pertama list = null (SpotBugs `IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION`). Selama ini aman hanya karena urutan komposisi Scaffold (bottomBar sebelum NavHost); perilaku normal tidak berubah.
