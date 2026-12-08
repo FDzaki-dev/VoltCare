@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.10] - 2026-12-08
+### Fixed
+- Lint `ObsoleteSdkInt`: `res/mipmap-anydpi-v26/` dipindah ke `res/mipmap-anydpi/` (minSdk 29).
+- Lint `MonochromeLauncherIcon`: `ic_launcher.xml` kini punya `<monochrome>` (memakai `ic_launcher_foreground`, bentuk satu warna) sehingga ikon tema (Android 13+) tampil.
+- Lint `UnusedResources`: `ic_launcher_round.xml` dihapus (identik dengan `ic_launcher.xml`; manifest `roundIcon` sudah menunjuk `@mipmap/ic_launcher`).
+### Note
+- Manifest tidak diubah; 0 kode. NOT VERIFIED di CI dan di device. Harapan laporan berikutnya: lint 17 -> 14 (sisa disengaja: OldTargetApi, BatteryLife, 12 GradleDependency).
+- Terverifikasi sebelumnya: Batch 1.0.9 lolos CI (lint 31 -> 17, peringatan kompilator 0, semua alat exit 0).
+
 ## [v1.0.58-batch1.0.9] - 2026-12-08
 ### Fixed
 - 3 lint `AutoboxingStateCreation`: `AlarmActivity.ruleId` -> `mutableLongStateOf`; `DrainScreen.refreshTrigger` dan `StressTestScreen.remainingSec` -> `mutableIntStateOf` (tanpa boxing; delegasi `by` tetap).
