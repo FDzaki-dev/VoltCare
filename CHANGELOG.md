@@ -1,6 +1,18 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.7] - 2026-12-08
+### Fixed
+- `release.yml`: job MERAH di run #94 walau APK + Release sukses. Penyebab (dari log job): `gradle-home-cache-cleanup: true` (Batch 1.0.6) membuat post-step `setup-gradle@v3` menjalankan Gradle 9.9.3 dengan init-script yang gagal (`Cannot get the value of write-only property 'removeUnusedEntriesOlderThan'`). Opsi dibuang.
+- `release.yml`: cache Gradle TIDAK PERNAH jalan (klien cache lama `setup-gradle@v3`: restore `Cache service responded with 400`, simpan `Our services aren't available right now`). Kini `setup-gradle@v6` (hanya memasang Gradle 8.7, `cache-disabled: true`) + `actions/cache@v5` dengan kunci = hash berkas build; simpan di akhir job (setelah Release terbit), gerbang ≥200 MB, tidak disimpan bila HIT persis. Pola sama dengan `android-artifact.yml` yang sudah terbukti.
+- `release.yml`: keluaran Gradle kembali tampil di log job (regresi 1.0.6: tee→perl→berkas). Perl kini filter yang meneruskan baris ke konsol.
+- Semua warning log run #94: `setup-java` v4 deprecated, Node.js 20 deprecated (`checkout@v4`, `setup-java@v4`, `upload-artifact@v4`, `setup-gradle@v3`, `action-gh-release@v2`) → `checkout@v7`, `setup-java@v6`, `upload-artifact@v7`, `setup-gradle@v6`, `action-gh-release@v3`; semua warning gagal restore/simpan cache hilang bersama penggantian klien cache.
+### Changed
+- `build-timing.txt`: baris `Cache Gradle: HIT persis/HIT prefix/MISS/NOT VERIFIED`; metrik "unduhan dependensi" dibuang (tak andal: Gradle 8.7 tak mencetak baris `Download` di log default). `android-artifact.yml`: label baris `Download` ditandai tak andal.
+### Note
+- Koreksi Batch 1.0.6: klaim "cache release HIT" salah (cache release tak pernah ter-restore). Kode aplikasi tidak berubah (`versionName` tetap 1.0.58). NOT VERIFIED di runner (diuji lokal dengan `gradle` tiruan): seluruh perubahan ini sampai run berikutnya.
+- Warning source lint/Kotlin (35 lint + 2 kompilator) ditunda ke Batch 1.0.8: ±12 berkas, melampaui batas 3–5 berkas batch ini.
+
 ## [v1.0.58-batch1.0.6] - 2026-12-08
 ### Changed
 - `android-artifact.yml` (laporan CI): kunci cache Gradle kini `gradle-v1-android-artifact-<hash *.gradle.kts + gradle.properties>` (dihitung sekali di langkah `cache_key`), bukan per commit. Sebelumnya tiap push menyimpan ulang ~1,4 GB walau isi nyaris sama (1487 -> 1488 MB di run 5): ~8 dtk simpan per run dan kuota cache repo 10 GB terisi cepat sehingga cache `release.yml` berisiko tergusur. Kini HIT persis = simpan dilewati; entri baru hanya saat berkas build berubah; `restore-keys` prefix tetap memulihkan entri terbaru (run pertama: HIT prefix dari entri lama). Teks status cache di laporan disesuaikan.

@@ -36,7 +36,7 @@ name: Android CI Artifact for Claude
 #  - Retensi artifact 7 hari. Pemicu: push `main` + manual (selaras `release.yml`).
 #    RUN_NUMBER di laporan = counter workflow ini, BUKAN versionCode APK (itu counter `release.yml`) -> cocokkan build lewat COMMIT.
 #  - Laporan memuat bagian `WAKTU KOMPILASI & CACHE` (detik tiap invocation Gradle, selisih waktu antar header task, jumlah task
-#    jalan/up-to-date/dari-cache, unduhan dependensi, status cache HIT/MISS, ukuran ~/.gradle/caches, durasi per langkah workflow
+#    jalan/up-to-date/dari-cache, baris Download (tak andal), status cache HIT/MISS, ukuran ~/.gradle/caches, durasi per langkah workflow
 #    lewat API Actions dan langkah workflow saudara `release.yml` pada commit yang sama; bisa belum selesai).
 # Versi action (checkout v7, setup-java v6, setup-gradle v6, cache v5, upload-artifact v7) disalin dari workflow Sortify yang hijau di
 # CI-nya; DI VoltCare belum pernah jalan. `release.yml` (Protected) SENGAJA tidak ikut dinaikkan (satu variabel risiko per batch).
@@ -456,7 +456,7 @@ jobs:
             fcc=$(grep -c -E '^> Task .* FROM-CACHE$' "$2" 2>/dev/null); fcc=${fcc:-0}
             dl=$(grep -c '^Download ' "$2" 2>/dev/null); dl=${dl:-0}
             cc=$(grep -h -m1 -E '^Configuration cache entry (stored|reused)' "$2" 2>/dev/null | sed -E 's/^Configuration cache entry (stored|reused).*/\1/')
-            echo "- $3: $(fmt_s "$secs") (exit $rc) · ${bl:-baris BUILD tak ada} · task $tot (jalan $((tot - utd - fcc)), up-to-date $utd, dari-cache $fcc) · unduhan dependensi $dl · configuration cache: ${cc:-n/a}"
+            echo "- $3: $(fmt_s "$secs") (exit $rc) · ${bl:-baris BUILD tak ada} · task $tot (jalan $((tot - utd - fcc)), up-to-date $utd, dari-cache $fcc) · baris Download $dl (TAK andal sbg bukti cache: Gradle 8.7 tak mencetaknya di log default; pakai status cache + ukuran ~/.gradle/caches) · configuration cache: ${cc:-n/a}"
             if [ -s "$TDIR/tasks-$1.txt" ]; then
               st=$(sed -n 's/^START //p' "$TDIR/tasks-$1.txt" | head -n 1)
               echo "    sebelum task pertama (konfigurasi + resolve + unduh): $(fmt_s "$st")"

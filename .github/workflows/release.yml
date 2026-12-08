@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -31,22 +31,44 @@ jobs:
           fi
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
-      # [Batch 1.0.6] Cache Gradle User Home tetap dipegang setup-gradle@v3 (terbukti HIT: run #93 = 0 unduhan dependensi). Ditambah
-      # `gradle-home-cache-cleanup: true`: entri lama yang TIDAK dipakai build ini dibuang sebelum cache disimpan -> cache tak membengkak setelah bump
-      # dependensi/AGP (restore + simpan lebih cepat, kuota repo 10 GB lebih longgar). Hanya mengurangi isi cache; hasil build tak berubah.
-      # SENGAJA TIDAK menyalakan build cache (`org.gradle.caching`) / configuration cache: `GITHUB_RUN_NUMBER` masuk `versionCode` (manifest) dan
-      # `BuildConfig.CI_RUN_NUMBER` (kode) serta dibaca `System.getenv` saat konfigurasi -> input kompilasi/R8/konfigurasi berbeda TIAP run, jadi
-      # entri cache tak pernah terpakai ulang dan hanya menambah ukuran cache yang disimpan. Rollback: hapus baris `gradle-home-cache-cleanup`.
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
+      # [Batch 1.0.7] AKAR run #94 MERAH + cache release TIDAK PERNAH jalan (dibaca dari log job, bukan tebakan):
+      #  (1) `setup-gradle@v3` memakai klien cache lama: restore -> "Cache service responded with 400", simpan -> "Our services aren't available right
+      #      now" (backend cache lama GitHub sudah dimatikan). Jadi Gradle User Home TIDAK PERNAH ter-restore di release.yml: tiap build mengunduh semua
+      #      dependensi dari nol. Klaim Batch 1.0.6 "cache release HIT (0 unduhan)" SALAH: Gradle 8.7 tak mencetak baris `Download` di log default,
+      #      jadi metrik "unduhan dependensi" tak andal sebagai bukti cache (bukti andal = ukuran ~/.gradle/caches + status restore, kini dicatat).
+      #  (2) `gradle-home-cache-cleanup: true` (Batch 1.0.6) membuat post-step setup-gradle@v3 menjalankan Gradle 9.9.3 dengan init-script yang gagal
+      #      ("Cannot get the value of write-only property 'removeUnusedEntriesOlderThan'") -> `##[error]` -> job MERAH walau APK + Release sukses.
+      # Perbaikan: pakai pola yang SUDAH terbukti di `android-artifact.yml` (cache HIT prefix 1487 MB di run 5): `setup-gradle@v6` hanya memasang
+      # Gradle 8.7 (`cache-disabled: true`), cache Gradle User Home dipegang `actions/cache@v5` (kunci = hash berkas build, restore-keys prefix,
+      # simpan hanya bila kunci baru; gerbang ukuran >= 200 MB). Langkah simpan ada DI AKHIR job (setelah Release terbit) agar tak menunda publikasi APK.
+      # Prefix kunci `gradle-v1-release-` berbeda dari workflow laporan -> tak berebut kunci. Build cache/configuration cache tetap SENGAJA mati:
+      # `GITHUB_RUN_NUMBER` masuk `versionCode`, `BuildConfig.CI_RUN_NUMBER`, dan `System.getenv` saat konfigurasi -> input berbeda TIAP run.
+      # Rollback: kembalikan setup-gradle@v3 tanpa `gradle-home-cache-cleanup` (cache lama itu tak berfungsi, tapi build tetap jalan) dan hapus 4 langkah cache.
+      - name: Setup Gradle 8.7 (cache dipegang actions/cache)
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.7"
-          gradle-home-cache-cleanup: true
+          cache-disabled: true
+
+      - name: Hitung kunci cache Gradle (hash berkas build)
+        id: cache_key
+        run: echo "key=gradle-v1-release-${{ hashFiles('*.gradle.kts', 'app/*.gradle.kts', 'gradle.properties') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Gradle cache
+        id: gradle_cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.gradle/caches
+          key: ${{ steps.cache_key.outputs.key }}
+          restore-keys: |
+            gradle-v1-release-
 
       # Diekstrak lebih awal (sebelum build) agar tetap tersedia untuk penamaan
       # artifact log_fail_<version>_<run-number> walau compile gagal di step berikutnya.
@@ -80,8 +102,10 @@ jobs:
       # `build-timing.txt` (waktu dinding Gradle, baris BUILD, hitungan task, task gagal) -> artifact `VLT_waktu-build_run<N>` + ringkasan run.
       # `--stacktrace` hanya menambah keluaran SAAT gagal (bukan mengubah hasil build). Rollback: kembalikan `run:` satu baris + hapus 3 step upload baru.
       # [Batch 1.0.6] `build-timing.txt` kini juga memuat ukuran ~/.gradle/caches saat build mulai (kecil/0 = cache dingin), waktu sebelum task pertama,
-      # dan 8 task terlama (selisih waktu header `> Task`, parser perl yang sama dengan `android-artifact.yml`; tanpa perl build jalan polos). Hanya
-      # pengamatan: perintah Gradle, argumen, dan exit code tidak berubah. Rollback: kembalikan perintah `gradle ... | tee gradle-build.log` + `RC=${PIPESTATUS[0]}`.
+      # dan 8 task terlama (selisih waktu header `> Task`, parser perl yang sama dengan `android-artifact.yml`; tanpa perl build jalan polos).
+      # [Batch 1.0.7] KOREKSI regresi 1.0.6: keluaran Gradle HILANG dari log job (tee -> perl -> berkas), padahal sebelumnya tampil di konsol. Kini perl
+      # bertindak sebagai FILTER: meneruskan tiap baris ke konsol (autoflush) dan menulis ringkasan task ke berkas argumen. Baris `Cache Gradle:` (status
+      # restore) ditambahkan; metrik "unduhan dependensi" dibuang (tak andal, lihat catatan cache di atas).
       - name: Build signed release APK
         id: build
         continue-on-error: true
@@ -92,6 +116,10 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.KEYALIAS || secrets.KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.KEY_PASSWORD }}
           VERSION_NAME: ${{ steps.version.outputs.version }}
+          CACHE_OUTCOME: ${{ steps.gradle_cache.outcome }}
+          CACHE_HIT: ${{ steps.gradle_cache.outputs.cache-hit }}
+          CACHE_MATCHED: ${{ steps.gradle_cache.outputs.cache-matched-key }}
+          CACHE_KEY_USED: ${{ steps.cache_key.outputs.key }}
         run: |
           set +e
           TDIR="$RUNNER_TEMP/ci-timing"
@@ -100,31 +128,37 @@ jobs:
           use strict;
           use warnings;
           use Time::HiRes qw(time);
+          $| = 1;
+          my $outfile = shift @ARGV;
           my $t0 = time;
           my (@name, @at);
           while (my $line = <STDIN>) {
+            print $line;
             if ($line =~ /^> Task (\S+)/) { push @name, $1; push @at, time - $t0; }
           }
           my $end = time - $t0;
-          printf "START %.0f\n", (@at ? $at[0] : $end);
-          my @gap;
-          for my $i (0 .. $#name) {
-            my $next = $i < $#name ? $at[$i + 1] : $end;
-            my $nn = $i < $#name ? $name[$i + 1] : "(akhir)";
-            push @gap, [$next - $at[$i], "$name[$i] -> $nn"];
+          if (defined $outfile && open(my $fh, '>', $outfile)) {
+            printf $fh "START %.0f\n", (@at ? $at[0] : $end);
+            my @gap;
+            for my $i (0 .. $#name) {
+              my $next = $i < $#name ? $at[$i + 1] : $end;
+              my $nn = $i < $#name ? $name[$i + 1] : "(akhir)";
+              push @gap, [$next - $at[$i], "$name[$i] -> $nn"];
+            }
+            my $shown = 0;
+            for my $g (sort { $b->[0] <=> $a->[0] } @gap) {
+              last if $shown >= 8 || $g->[0] < 3;
+              printf $fh "%.0f\t%s\n", $g->[0], $g->[1];
+              $shown++;
+            }
+            printf $fh "END %.0f\n", $end;
+            close $fh;
           }
-          my $shown = 0;
-          for my $g (sort { $b->[0] <=> $a->[0] } @gap) {
-            last if $shown >= 8 || $g->[0] < 3;
-            printf "%.0f\t%s\n", $g->[0], $g->[1];
-            $shown++;
-          }
-          printf "END %.0f\n", $end;
           PERL
           GH_MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
           T0=$(date +%s)
           if command -v perl > /dev/null 2>&1; then
-            gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -p gradle-build.log | perl "$TDIR/task-gaps.pl" > "$TDIR/tasks-release.txt" 2>/dev/null
+            gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -p gradle-build.log | perl "$TDIR/task-gaps.pl" "$TDIR/tasks-release.txt"
             RC=${PIPESTATUS[0]}
           else
             gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle-build.log
@@ -138,15 +172,19 @@ jobs:
           TOT=$(grep -c '^> Task ' gradle-build.log 2>/dev/null); TOT=${TOT:-0}
           UTD=$(grep -c -E '^> Task .* (UP-TO-DATE|NO-SOURCE|SKIPPED)$' gradle-build.log 2>/dev/null); UTD=${UTD:-0}
           FCC=$(grep -c -E '^> Task .* FROM-CACHE$' gradle-build.log 2>/dev/null); FCC=${FCC:-0}
-          DL=$(grep -c '^Download ' gradle-build.log 2>/dev/null); DL=${DL:-0}
+          if [ "$CACHE_OUTCOME" != "success" ]; then CACHE_STATE="NOT VERIFIED (langkah restore: ${CACHE_OUTCOME:-tidak jalan})"
+          elif [ "$CACHE_HIT" = "true" ]; then CACHE_STATE="HIT persis ($CACHE_KEY_USED)"
+          elif [ -n "$CACHE_MATCHED" ]; then CACHE_STATE="HIT prefix (hash berkas build berubah; entri baru disimpan di akhir job): $CACHE_MATCHED"
+          else CACHE_STATE="MISS (build DINGIN: dependensi diunduh penuh; entri disimpan di akhir job)"; fi
           {
             echo "=== WAKTU KOMPILASI RELEASE APK ==="
             echo "Dibuat (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo "Hasil: $RESULT"
             echo "Versi: ${VERSION_NAME:-n/a} · run #${GITHUB_RUN_NUMBER:-n/a} · commit ${GITHUB_SHA:-n/a}"
             echo "Gradle assembleRelease (wall-clock): ${SECS}s · ${BL:-baris BUILD tak ada}"
-            echo "Task: total $TOT (jalan $((TOT - UTD - FCC)), up-to-date $UTD, dari-cache $FCC) · unduhan dependensi $DL"
+            echo "Task: total $TOT (jalan $((TOT - UTD - FCC)), up-to-date $UTD, dari-cache $FCC)"
             echo "Runner: $(nproc 2>/dev/null || echo '?') vCPU, $(free -m 2>/dev/null | awk '/^Mem:/ {print $2}') MB RAM"
+            echo "Cache Gradle: $CACHE_STATE"
             echo "Gradle caches saat build mulai: ${GH_MB:-n/a} MB (kecil/0 = cache dingin)"
             if [ -s "$TDIR/tasks-release.txt" ]; then
               echo "Sebelum task pertama (konfigurasi + resolve + unduh): $(sed -n 's/^START //p' "$TDIR/tasks-release.txt" | head -n 1)s"
@@ -175,7 +213,7 @@ jobs:
       - name: Upload build timing artifact
         if: ${{ !cancelled() && hashFiles('build-timing.txt') != '' }}
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VLT_waktu-build_run${{ github.run_number }}
           path: build-timing.txt
@@ -190,7 +228,7 @@ jobs:
       - name: Upload failure log artifact
         if: steps.build.outcome == 'failure'
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: log_fail_${{ steps.version.outputs.version }}_${{ github.run_number }}
           path: |
@@ -241,7 +279,7 @@ jobs:
       # Release gagal. `continue-on-error`: jalur Release (produksi) tak boleh terganggu artifact tambahan. APK sudah terkompresi -> level 0.
       - name: Upload APK artifact
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VLT_apk_v${{ steps.version.outputs.version }}_run${{ github.run_number }}
           path: ${{ steps.rename.outputs.path }}
@@ -281,7 +319,7 @@ jobs:
       # Publikasikan sebagai GitHub Release (bukan hanya Actions artifact) agar file .apk
       # muncul langsung di sidebar beranda repository.
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.version.outputs.version }}-${{ github.run_number }}
           name: VoltCare v${{ steps.version.outputs.version }} (build ${{ github.run_number }})
@@ -289,3 +327,33 @@ jobs:
           body_path: release_notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # [Batch 1.0.7] Simpan cache Gradle User Home SETELAH Release terbit (tak menunda APK). Hentikan daemon dulu agar berkas tak ditulis separuh.
+      # Gerbang ukuran: < 200 MB = restore/unduhan jelas tak lengkap -> JANGAN simpan (entri rusak akan jadi `restore-keys` run berikutnya).
+      # Tak disimpan bila restore HIT persis (hash berkas build sama) atau run dibatalkan. Berjalan juga setelah build/Release gagal
+      # (`!cancelled()`): dependensi yang sudah terunduh tetap berguna. `continue-on-error`: cache tak boleh menggagalkan job rilis.
+      - name: Ukur cache Gradle + hentikan daemon (sebelum simpan)
+        id: cache_prep
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          gradle --stop > /dev/null 2>&1 || true
+          MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
+          MB=${MB:-0}
+          echo "Gradle caches sebelum simpan: $MB MB"
+          if [ "$MB" -ge 200 ]; then
+            echo "save=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "save=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Cache Gradle hanya $MB MB (< 200 MB): dianggap tak lengkap, TIDAK disimpan."
+          fi
+          echo "Cache Gradle release: ${MB} MB sebelum simpan; restore = ${{ steps.gradle_cache.outputs.cache-hit == 'true' && 'HIT persis (tidak disimpan ulang)' || 'bukan HIT persis' }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save Gradle cache
+        if: ${{ !cancelled() && steps.cache_prep.outputs.save == 'true' && steps.gradle_cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.gradle/caches
+          key: ${{ steps.cache_key.outputs.key }}
