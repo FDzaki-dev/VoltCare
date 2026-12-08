@@ -59,6 +59,10 @@ fun DrainScreen() {
     // Batch 1.0.12 (#34): konfirmasi sebelum Auto-Hibernate benar-benar dijadwalkan.
     // rememberSaveable: dialog tidak hilang saat rotasi/recreate; status aktif tetap dari store.
     var showHibernateConfirm by rememberSaveable { mutableStateOf(false) }
+    // Batch 1.0.16 (#37): konfirmasi sebelum Force Stop per app. Paket + label disimpan terpisah
+    // (rememberSaveable) supaya dialog tahan rotasi tanpa menunggu `apps` dimuat ulang; null = tertutup.
+    var forceStopPackage by rememberSaveable { mutableStateOf<String?>(null) }
+    var forceStopLabel by rememberSaveable { mutableStateOf("") }
     // Pending #19 (2/2): true hanya kalau Shizuku aktif DAN dumpsys batterystats berhasil
     // di-parse jadi minimal 1 baris mAh riil - menentukan apakah hint "data riil" ditampilkan.
     var hasRealDrainData by remember { mutableStateOf(false) }
@@ -244,13 +248,8 @@ fun DrainScreen() {
                             whitelist = HibernateWhitelistStore.getAll(context)
                         },
                         onForceStop = {
-                            val success = UsageStatsHelper.killBackgroundApp(context, app.packageName)
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    if (success) "${app.appLabel} dihentikan" else "Gagal menghentikan ${app.appLabel}"
-                                )
-                            }
-                            refreshTrigger++
+                            forceStopLabel = app.appLabel
+                            forceStopPackage = app.packageName
                         },
                         onOpenSettings = {
                             UsageStatsHelper.openAppDetailsSettings(context, app.packageName)
@@ -280,6 +279,37 @@ fun DrainScreen() {
                 }) { Text("Aktifkan") }
             },
             dismissButton = { TextButton(onClick = { showHibernateConfirm = false }) { Text("Batal") } }
+        )
+    }
+
+    // Batch 1.0.16 (#37): aksi Force Stop baru dijalankan setelah "Hentikan"; "Batal"/tap luar
+    // menutup tanpa efek. Logika eksekusi + snackbar + refresh sama persis dengan sebelum batch ini.
+    val pendingForceStop = forceStopPackage
+    if (pendingForceStop != null) {
+        AlertDialog(
+            onDismissRequest = { forceStopPackage = null },
+            title = { Text("Hentikan paksa $forceStopLabel?") },
+            text = {
+                Text(
+                    "VoltCare akan menghentikan paksa (force stop) app ini. App berhenti berjalan " +
+                        "sampai dibuka lagi, dan alarm atau notifikasinya bisa tertunda. " +
+                        "Hasil bersifat best-effort."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val label = forceStopLabel
+                    forceStopPackage = null
+                    val success = UsageStatsHelper.killBackgroundApp(context, pendingForceStop)
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            if (success) "$label dihentikan" else "Gagal menghentikan $label"
+                        )
+                    }
+                    refreshTrigger++
+                }) { Text("Hentikan") }
+            },
+            dismissButton = { TextButton(onClick = { forceStopPackage = null }) { Text("Batal") } }
         )
     }
 }

@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.16] - 2026-12-08
+### Added
+- #37 Drain Analyzer: tombol "Force Stop" per app kini membuka dialog "Hentikan paksa <app>?" ("Hentikan" / "Batal") sebelum app dihentikan; sebelumnya aksi langsung jalan. Eksekusi (`killBackgroundApp`), snackbar hasil, dan refresh daftar tidak berubah, hanya dipindah ke tombol "Hentikan". Hanya `DrainScreen.kt`; dialog tahan rotasi (`rememberSaveable`).
+### Note
+- NOT VERIFIED di CI (kompilasi, lintDebug, detekt, ArchUnit, SpotBugs) dan di device. Harapan laporan berikutnya: lint tetap 14, SpotBugs 0, peringatan kompilator 0.
+- Terverifikasi sebelumnya: Batch 1.0.15 lolos CI run 15 (semua alat exit 0; SpotBugs 0, detekt/detektDebug 0, ArchUnit 10/0, tes 1, lint 14, peringatan kompilator 0).
+
 ## [v1.0.58-batch1.0.15] - 2026-12-08
 ### Fixed
 - Temuan audit #8 (UX_AUDIT): ikon `NavigationBarItem` di bar tab bawah tidak lagi memakai `contentDescription = tab.label` (duplikat dengan label yang sudah tampil, sehingga TalkBack membaca nama tab dua kali). Kini `contentDescription = null` (ikon dekoratif); nama tab dibaca sekali dari label. Hanya `NavGraph.kt` (1 baris, Protected, edit parsial).
