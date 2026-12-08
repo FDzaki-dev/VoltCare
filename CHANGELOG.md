@@ -1,6 +1,17 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.6] - 2026-12-08
+### Changed
+- `android-artifact.yml` (laporan CI): kunci cache Gradle kini `gradle-v1-android-artifact-<hash *.gradle.kts + gradle.properties>` (dihitung sekali di langkah `cache_key`), bukan per commit. Sebelumnya tiap push menyimpan ulang ~1,4 GB walau isi nyaris sama (1487 -> 1488 MB di run 5): ~8 dtk simpan per run dan kuota cache repo 10 GB terisi cepat sehingga cache `release.yml` berisiko tergusur. Kini HIT persis = simpan dilewati; entri baru hanya saat berkas build berubah; `restore-keys` prefix tetap memulihkan entri terbaru (run pertama: HIT prefix dari entri lama). Teks status cache di laporan disesuaikan.
+- `release.yml`: `gradle-home-cache-cleanup: true` pada `setup-gradle@v3` (entri tak terpakai dibuang sebelum cache disimpan; hasil build tak berubah).
+### Added
+- `release.yml`: `build-timing.txt` memuat ukuran `~/.gradle/caches` saat build mulai, waktu sebelum task pertama, dan 8 task terlama (parser perl `task-gaps` yang sama dengan laporan CI; `tee -p | perl`, tanpa perl jalan polos). Perintah Gradle, argumen, dan exit code tidak berubah.
+### Note
+- Build cache dan configuration cache SENGAJA tidak dinyalakan: `GITHUB_RUN_NUMBER` masuk `versionCode`, `BuildConfig.CI_RUN_NUMBER`, dan dibaca `System.getenv` saat konfigurasi, sehingga input kompilasi/R8/konfigurasi berbeda tiap run (entri tak terpakai ulang, hanya menambah ukuran cache).
+- Hasil run 5/#93 (Batch 1.0.5): `release.yml` `assembleRelease` SUKSES 179 dtk (jalan 51 task, dari-cache 0, unduhan 0); laporan CI semua alat LULUS.
+- Kode aplikasi tidak berubah (`versionName` tetap 1.0.58). NOT VERIFIED di runner: kunci hash, cleanup, parser task terlama (diuji lokal dengan `gradle` tiruan) dan besar hemat waktu.
+
 ## [v1.0.58-batch1.0.5] - 2026-12-08
 ### Fixed
 - `release.yml`: kegagalan Gradle kini terdeteksi. Langkah build sebelumnya `gradle ... | tee gradle-build.log` di shell default (`bash -e`, tanpa pipefail menurut dokumentasi GitHub) sehingga exit code langkah = exit code `tee` (0) → `steps.build.outcome` tak pernah `failure` → artifact `log_fail_*` dan langkah Abort tak pernah terpicu; job baru gagal di "Verify APK is signed". Kini `shell: bash` + exit code Gradle dibaca eksplisit (`${PIPESTATUS[0]}`) dan langkah `exit` dengan kode itu. `--stacktrace` ditambahkan (hanya menambah keluaran saat gagal).

@@ -36,10 +36,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # [Batch 1.0.6] Cache Gradle User Home tetap dipegang setup-gradle@v3 (terbukti HIT: run #93 = 0 unduhan dependensi). Ditambah
+      # `gradle-home-cache-cleanup: true`: entri lama yang TIDAK dipakai build ini dibuang sebelum cache disimpan -> cache tak membengkak setelah bump
+      # dependensi/AGP (restore + simpan lebih cepat, kuota repo 10 GB lebih longgar). Hanya mengurangi isi cache; hasil build tak berubah.
+      # SENGAJA TIDAK menyalakan build cache (`org.gradle.caching`) / configuration cache: `GITHUB_RUN_NUMBER` masuk `versionCode` (manifest) dan
+      # `BuildConfig.CI_RUN_NUMBER` (kode) serta dibaca `System.getenv` saat konfigurasi -> input kompilasi/R8/konfigurasi berbeda TIAP run, jadi
+      # entri cache tak pernah terpakai ulang dan hanya menambah ukuran cache yang disimpan. Rollback: hapus baris `gradle-home-cache-cleanup`.
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: "8.7"
+          gradle-home-cache-cleanup: true
 
       # Diekstrak lebih awal (sebelum build) agar tetap tersedia untuk penamaan
       # artifact log_fail_<version>_<run-number> walau compile gagal di step berikutnya.
@@ -72,6 +79,9 @@ jobs:
       # EKSPLISIT lewat `${PIPESTATUS[0]}` (benar di shell mana pun) lalu step `exit` dengan kode itu. Step yang sama menulis
       # `build-timing.txt` (waktu dinding Gradle, baris BUILD, hitungan task, task gagal) -> artifact `VLT_waktu-build_run<N>` + ringkasan run.
       # `--stacktrace` hanya menambah keluaran SAAT gagal (bukan mengubah hasil build). Rollback: kembalikan `run:` satu baris + hapus 3 step upload baru.
+      # [Batch 1.0.6] `build-timing.txt` kini juga memuat ukuran ~/.gradle/caches saat build mulai (kecil/0 = cache dingin), waktu sebelum task pertama,
+      # dan 8 task terlama (selisih waktu header `> Task`, parser perl yang sama dengan `android-artifact.yml`; tanpa perl build jalan polos). Hanya
+      # pengamatan: perintah Gradle, argumen, dan exit code tidak berubah. Rollback: kembalikan perintah `gradle ... | tee gradle-build.log` + `RC=${PIPESTATUS[0]}`.
       - name: Build signed release APK
         id: build
         continue-on-error: true
@@ -84,9 +94,42 @@ jobs:
           VERSION_NAME: ${{ steps.version.outputs.version }}
         run: |
           set +e
+          TDIR="$RUNNER_TEMP/ci-timing"
+          mkdir -p "$TDIR"
+          cat > "$TDIR/task-gaps.pl" <<'PERL'
+          use strict;
+          use warnings;
+          use Time::HiRes qw(time);
+          my $t0 = time;
+          my (@name, @at);
+          while (my $line = <STDIN>) {
+            if ($line =~ /^> Task (\S+)/) { push @name, $1; push @at, time - $t0; }
+          }
+          my $end = time - $t0;
+          printf "START %.0f\n", (@at ? $at[0] : $end);
+          my @gap;
+          for my $i (0 .. $#name) {
+            my $next = $i < $#name ? $at[$i + 1] : $end;
+            my $nn = $i < $#name ? $name[$i + 1] : "(akhir)";
+            push @gap, [$next - $at[$i], "$name[$i] -> $nn"];
+          }
+          my $shown = 0;
+          for my $g (sort { $b->[0] <=> $a->[0] } @gap) {
+            last if $shown >= 8 || $g->[0] < 3;
+            printf "%.0f\t%s\n", $g->[0], $g->[1];
+            $shown++;
+          }
+          printf "END %.0f\n", $end;
+          PERL
+          GH_MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
           T0=$(date +%s)
-          gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle-build.log
-          RC=${PIPESTATUS[0]}
+          if command -v perl > /dev/null 2>&1; then
+            gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -p gradle-build.log | perl "$TDIR/task-gaps.pl" > "$TDIR/tasks-release.txt" 2>/dev/null
+            RC=${PIPESTATUS[0]}
+          else
+            gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle-build.log
+            RC=${PIPESTATUS[0]}
+          fi
           T1=$(date +%s)
           RC=${RC:-1}
           SECS=$((T1 - T0))
@@ -104,6 +147,14 @@ jobs:
             echo "Gradle assembleRelease (wall-clock): ${SECS}s · ${BL:-baris BUILD tak ada}"
             echo "Task: total $TOT (jalan $((TOT - UTD - FCC)), up-to-date $UTD, dari-cache $FCC) · unduhan dependensi $DL"
             echo "Runner: $(nproc 2>/dev/null || echo '?') vCPU, $(free -m 2>/dev/null | awk '/^Mem:/ {print $2}') MB RAM"
+            echo "Gradle caches saat build mulai: ${GH_MB:-n/a} MB (kecil/0 = cache dingin)"
+            if [ -s "$TDIR/tasks-release.txt" ]; then
+              echo "Sebelum task pertama (konfigurasi + resolve + unduh): $(sed -n 's/^START //p' "$TDIR/tasks-release.txt" | head -n 1)s"
+              echo "Task terlama (~detik; PERKIRAAN = selisih waktu header task ke header berikutnya):"
+              awk -F'\t' 'NF == 2 && $1 + 0 >= 3 { printf "  ~%ss  %s\n", $1, $2 }' "$TDIR/tasks-release.txt" | head -n 8
+            else
+              echo "Task terlama: NOT VERIFIED (perl/parser tak menghasilkan data)"
+            fi
             if [ "$RC" != "0" ]; then
               echo "Task gagal:"
               grep -E '^> Task .* FAILED' gradle-build.log 2>/dev/null | head -n 10

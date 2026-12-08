@@ -69,13 +69,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Cache Gradle User Home dipegang `actions/cache` langsung (kunci PER WORKFLOW + per commit = selalu disimpan baru, `restore-keys` prefix =
+      # Cache Gradle User Home dipegang `actions/cache` langsung (kunci PER WORKFLOW + hash berkas build [Batch 1.0.6], `restore-keys` prefix =
       # entri terbaru workflow ini); `setup-gradle` hanya memasang Gradle 8.7 (`cache-disabled: true`). Alasan (temuan Sortify Batch 1.0.86): cache
       # bawaan setup-gradle memakai kunci dari hash berkas *.gradle* TANPA restore-keys dan tak disimpan ulang bila kunci sama; dua workflow paralel
       # pada push yang sama bisa berebut kunci yang sama ("Unable to reserve cache"). Di VoltCare `release.yml` memakai cache bawaan setup-gradle@v3,
       # kunci di sini berbeda, jadi tidak bentrok; pemisahan ini hanya menjaga cache workflow laporan tak bergantung pada workflow rilis.
       # Tetap open-source. Output restore (`cache-hit`, `cache-matched-key`) dibaca laporan.
-      # Rollback: hapus 3 langkah cache (restore, ukur+hentikan daemon, simpan) dan hapus `cache-disabled: true`.
+      # [Batch 1.0.6] Kunci TIDAK lagi per commit (dulu: tiap push menyimpan ulang ~1,4 GB walau isi nyaris sama [1487 -> 1488 MB di run 5] =
+      # ~8 dtk simpan + mengisi kuota cache repo 10 GB sehingga cache `release.yml` berisiko tergusur). Kini kunci = hash `*.gradle.kts` +
+      # `gradle.properties` (termasuk `config/spotbugs/spotbugs.gradle.kts`): HIT persis -> simpan DILEWATI; entri baru hanya dibuat saat berkas build
+      # berubah (restore-keys prefix tetap memulihkan entri terbaru, jadi perubahan dependensi tak membuat build dingin). Kunci dihitung SEKALI di
+      # langkah `cache_key` dan dipakai restore + simpan + laporan. Run pertama setelah batch ini: HIT prefix (entri lama per-commit), lalu HIT persis.
+      # Rollback: kunci kembali `gradle-v1-android-artifact-${{ github.sha }}` (restore + simpan) dan hapus langkah `cache_key`.
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
@@ -88,6 +93,10 @@ jobs:
           gradle-version: "8.7"
           cache-disabled: true
 
+      - name: Hitung kunci cache Gradle (hash berkas build)
+        id: cache_key
+        run: echo "key=gradle-v1-android-artifact-${{ hashFiles('**/*.gradle.kts', 'gradle.properties') }}" >> "$GITHUB_OUTPUT"
+
       - name: Restore Gradle cache
         id: gradle_cache
         continue-on-error: true
@@ -95,7 +104,7 @@ jobs:
         with:
           path: |
             ~/.gradle/caches
-          key: gradle-v1-android-artifact-${{ github.sha }}
+          key: ${{ steps.cache_key.outputs.key }}
           restore-keys: |
             gradle-v1-android-artifact-
 
@@ -172,7 +181,7 @@ jobs:
 
       # [Batch 1.0.86] Simpan cache Gradle User Home SEBELUM laporan dirakit (supaya durasi simpan ikut tercatat). Hentikan daemon dulu agar berkas cache
       # tidak ditulis separuh. Gerbang ukuran: < 200 MB = restore/unduhan jelas tak lengkap (mis. plugin tak ter-resolve) -> JANGAN simpan (entri rusak
-      # akan jadi `restore-keys` run berikutnya). Tak disimpan bila restore HIT persis (re-run commit yang sama) atau run dibatalkan.
+      # akan jadi `restore-keys` run berikutnya). Tak disimpan bila restore HIT persis (hash berkas build sama; Batch 1.0.6) atau run dibatalkan.
       - name: Ukur cache Gradle + hentikan daemon (sebelum simpan)
         id: cache_prep
         if: ${{ !cancelled() }}
@@ -199,7 +208,7 @@ jobs:
         with:
           path: |
             ~/.gradle/caches
-          key: gradle-v1-android-artifact-${{ github.sha }}
+          key: ${{ steps.cache_key.outputs.key }}
 
       # 2. Rakit laporan ringkas. Status tiap alat HANYA dari berkas laporan yang benar-benar ada.
       - name: Create Compact Report for Claude
@@ -215,6 +224,7 @@ jobs:
           CACHE_RESTORE_OUTCOME: ${{ steps.gradle_cache.outcome }}
           CACHE_HIT: ${{ steps.gradle_cache.outputs.cache-hit }}
           CACHE_MATCHED: ${{ steps.gradle_cache.outputs.cache-matched-key }}
+          CACHE_KEY_USED: ${{ steps.cache_key.outputs.key }}
           CACHE_SAVE_OUTCOME: ${{ steps.gradle_cache_save.outcome }}
           CACHE_PREP_SAVE: ${{ steps.cache_prep.outputs.save }}
         run: |
@@ -461,18 +471,18 @@ jobs:
             CACHE_STATE="NOT VERIFIED (langkah restore: ${CACHE_RESTORE_OUTCOME:-tidak jalan})"
           elif [ "$CACHE_HIT" = "true" ]; then
             CACHE_SHORT="HIT persis"
-            CACHE_STATE="HIT persis (kunci commit ini sudah ada)"
+            CACHE_STATE="HIT persis (kunci hash berkas build sudah ada; tidak disimpan ulang): ${CACHE_KEY_USED:-n/a}"
           elif [ -n "$CACHE_MATCHED" ]; then
             CACHE_SHORT="HIT prefix"
-            CACHE_STATE="HIT prefix (entri terbaru workflow ini dari commit sebelumnya): $CACHE_MATCHED"
+            CACHE_STATE="HIT prefix (hash berkas build berubah / entri lama per-commit; entri baru disimpan): $CACHE_MATCHED"
           else
             CACHE_SHORT="MISS"
             CACHE_STATE="MISS (tak ada entri: build DINGIN, dependensi diunduh penuh)"
           fi
           case "$CACHE_SAVE_OUTCOME" in
-            success) SAVE_STATE="tersimpan (kunci gradle-v1-android-artifact-${COMMIT_SHA:0:7}...)" ;;
+            success) SAVE_STATE="tersimpan (kunci ${CACHE_KEY_USED:-n/a})" ;;
             skipped)
-              if [ "$CACHE_HIT" = "true" ]; then SAVE_STATE="dilewati (HIT persis)"
+              if [ "$CACHE_HIT" = "true" ]; then SAVE_STATE="dilewati (HIT persis: hash berkas build sama)"
               elif [ "$CACHE_PREP_SAVE" = "false" ]; then SAVE_STATE="dilewati (cache < 200 MB, dianggap tak lengkap)"
               else SAVE_STATE="dilewati (run dibatalkan / langkah ukur gagal)"; fi ;;
             failure) SAVE_STATE="GAGAL disimpan (lihat anotasi/log langkah Save Gradle cache)" ;;
