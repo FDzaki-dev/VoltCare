@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -18,6 +19,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +56,9 @@ fun DrainScreen() {
     var refreshTrigger by remember { mutableIntStateOf(0) }
     var hibernateEnabled by remember { mutableStateOf(HibernateWhitelistStore.isEnabled(context)) }
     var whitelist by remember { mutableStateOf(HibernateWhitelistStore.getAll(context)) }
+    // Batch 1.0.12 (#34): konfirmasi sebelum Auto-Hibernate benar-benar dijadwalkan.
+    // rememberSaveable: dialog tidak hilang saat rotasi/recreate; status aktif tetap dari store.
+    var showHibernateConfirm by rememberSaveable { mutableStateOf(false) }
     // Pending #19 (2/2): true hanya kalau Shizuku aktif DAN dumpsys batterystats berhasil
     // di-parse jadi minimal 1 baris mAh riil - menentukan apakah hint "data riil" ditampilkan.
     var hasRealDrainData by remember { mutableStateOf(false) }
@@ -128,8 +134,12 @@ fun DrainScreen() {
                             checked = hibernateEnabled,
                             enabled = whitelist.isNotEmpty(),
                             onCheckedChange = { checked ->
-                                if (checked) HibernateWorker.schedule(context) else HibernateWorker.cancel(context)
-                                hibernateEnabled = checked
+                                if (checked) {
+                                    showHibernateConfirm = true
+                                } else {
+                                    HibernateWorker.cancel(context)
+                                    hibernateEnabled = false
+                                }
                             }
                         )
                     }
@@ -249,6 +259,28 @@ fun DrainScreen() {
                 }
             }
         }
+    }
+
+    if (showHibernateConfirm) {
+        AlertDialog(
+            onDismissRequest = { showHibernateConfirm = false },
+            title = { Text("Aktifkan Auto-Hibernate?") },
+            text = {
+                Text(
+                    "Tiap 30 menit, VoltCare akan menghentikan paksa (force stop) ${whitelist.size} app di " +
+                        "whitelist. App yang dihentikan berhenti berjalan sampai dibuka lagi, dan notifikasinya " +
+                        "bisa tertunda. Hasil bersifat best-effort. Matikan kapan saja lewat switch ini."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showHibernateConfirm = false
+                    HibernateWorker.schedule(context)
+                    hibernateEnabled = true
+                }) { Text("Aktifkan") }
+            },
+            dismissButton = { TextButton(onClick = { showHibernateConfirm = false }) { Text("Batal") } }
+        )
     }
 }
 

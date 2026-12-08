@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.12] - 2026-12-08
+### Added
+- #34 Drain Analyzer: menyalakan switch "Auto-Hibernate Terjadwal" kini membuka dialog "Aktifkan Auto-Hibernate?" ("Aktifkan" / "Batal") yang menjelaskan force stop tiap 30 menit pada app whitelist; penjadwalan baru dimulai setelah "Aktifkan". Mematikan switch tetap langsung. Hanya `DrainScreen.kt`; dialog tahan rotasi (`rememberSaveable`).
+### Note
+- NOT VERIFIED di CI (kompilasi, lintDebug, detekt, ArchUnit) dan di device. Harapan laporan berikutnya: lint tetap 14, peringatan kompilator 0.
+- Terverifikasi sebelumnya: Batch 1.0.11 lolos CI (run 11: lint 14, semua alat exit 0, peringatan kompilator 0); release run #99 SUKSES, `assembleRelease` 141 dtk, cache HIT persis.
+
 ## [v1.0.58-batch1.0.11] - 2026-12-08
 ### Added
 - #33 Tes Baterai (Stress Test): menekan Kembali (gestur/tombol sistem atau tombol "< Kembali") saat tes RUNNING kini membuka dialog "Keluar dari tes?" ("Lanjutkan Tes" / "Keluar"). Sebelumnya keluar langsung membatalkan tes tanpa pemberitahuan dan hasil sesi hilang. Hanya `StressTestScreen.kt`; wake lock tetap dilepas oleh efek yang sudah ada.
