@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,7 +69,7 @@ import com.voltcare.app.util.AlarmPlayer
  */
 class AlarmActivity : ComponentActivity() {
 
-    private var ruleId by mutableStateOf(-1L)
+    private var ruleId by mutableLongStateOf(-1L)
     private var ruleLabel by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {

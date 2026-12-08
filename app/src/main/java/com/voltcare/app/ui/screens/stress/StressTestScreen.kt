@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,7 +48,7 @@ private enum class StressState { IDLE, RUNNING, FINISHED }
 fun StressTestScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var testState by remember { mutableStateOf(StressState.IDLE) }
-    var remainingSec by remember { mutableStateOf(TEST_DURATION_SEC) }
+    var remainingSec by remember { mutableIntStateOf(TEST_DURATION_SEC) }
     var startSnapshot by remember { mutableStateOf<BatterySnapshot?>(null) }
     var currentSnapshot by remember { mutableStateOf(BatteryUtils.readSnapshot(context)) }
     var pluggedDuringTest by remember { mutableStateOf(false) }

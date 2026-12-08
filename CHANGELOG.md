@@ -1,6 +1,16 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.9] - 2026-12-08
+### Fixed
+- 3 lint `AutoboxingStateCreation`: `AlarmActivity.ruleId` -> `mutableLongStateOf`; `DrainScreen.refreshTrigger` dan `StressTestScreen.remainingSec` -> `mutableIntStateOf` (tanpa boxing; delegasi `by` tetap).
+- 9 lint `UnusedResources`: `colors.xml` (5 warna `pv_*`) dihapus; 4 string `tab_*` dihapus (tak ada referensi di source/res).
+- 2 lint `TypographyEllipsis`: `update_checking_title` dan `update_downloading_title` memakai `&#8230;` (…) bukan `...`.
+### Note
+- NOT VERIFIED di CI (kompilasi, lintDebug, detekt) dan di device. Harapan laporan berikutnya: lint 31 -> 17.
+- Hasil terverifikasi sebelumnya: Batch 1.0.8 lolos CI (peringatan kompilator 0, lint 31); release run #96 cache HIT persis 1375 MB, `assembleRelease` 117 dtk (dari 186 dtk di run dingin #95).
+- Sisa: Batch 1.0.10 (ikon mipmap-anydpi + monochrome). Disengaja: BatteryLife, OldTargetApi, 12 GradleDependency.
+
 ## [v1.0.58-batch1.0.8] - 2026-12-08
 ### Fixed
 - 2 peringatan kompilator Kotlin: `UpdateScreen.kt` `LinearProgressIndicator(progress = Float)` deprecated -> bentuk lambda `progress = { ... }` (material3 1.2.1); `RulesScreen.kt` `getParcelableExtra(String)` deprecated -> `IntentCompat.getParcelableExtra(intent, name, Uri::class.java)`.

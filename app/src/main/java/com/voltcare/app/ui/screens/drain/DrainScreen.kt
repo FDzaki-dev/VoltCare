@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,7 +50,7 @@ fun DrainScreen() {
     val context = LocalContext.current
     var hasPermission by remember { mutableStateOf(UsageStatsHelper.hasUsageAccessPermission(context)) }
     var apps by remember { mutableStateOf<List<AppUsageInfo>>(emptyList()) }
-    var refreshTrigger by remember { mutableStateOf(0) }
+    var refreshTrigger by remember { mutableIntStateOf(0) }
     var hibernateEnabled by remember { mutableStateOf(HibernateWhitelistStore.isEnabled(context)) }
     var whitelist by remember { mutableStateOf(HibernateWhitelistStore.getAll(context)) }
     // Pending #19 (2/2): true hanya kalau Shizuku aktif DAN dumpsys batterystats berhasil
