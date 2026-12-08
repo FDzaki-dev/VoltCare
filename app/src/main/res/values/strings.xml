@@ -11,11 +11,15 @@
     <string name="update_up_to_date_body">VoltCare Anda sudah menggunakan versi paling baru.</string>
     <string name="update_available_title">Update Tersedia: v%1$s (build %2$d)</string>
     <string name="update_no_notes">Tidak ada catatan rilis.</string>
-    <string name="update_download">Unduh</string>
+    <string name="update_download">Unduh &amp; Pasang</string>
     <string name="update_downloading_title">Mengunduh&#8230; %1$d%%</string>
     <string name="update_ready_title">Siap Dipasang</string>
     <string name="update_ready_body">APK selesai diunduh. Lanjutkan instalasi lewat installer sistem?</string>
     <string name="update_install">Instal</string>
+    <string name="update_installing_title">Memasang update&#8230;</string>
+    <string name="update_installing_body">Unduhan selesai. Pemasangan berjalan otomatis; VoltCare menutup sendiri saat pembaruan terpasang.</string>
+    <string name="update_auto_install_failed">Pemasangan otomatis gagal: %1$s</string>
+    <string name="update_install_permission_note">Pemasangan otomatis butuh izin “Install unknown apps” untuk VoltCare. Ketuk Instal untuk membuka pengaturannya.</string>
     <string name="update_failed_title">Gagal Update</string>
     <string name="update_close">Tutup</string>
     <string name="update_cancel">Batal</string>

@@ -1,7 +1,10 @@
 package com.voltcare.app.ui.screens.update
 
 import android.app.Application
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
@@ -16,11 +19,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.voltcare.app.R
+import com.voltcare.app.util.SilentInstaller
 import com.voltcare.app.util.UpdateManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +43,10 @@ sealed class UpdateUiState {
     data object UpToDate : UpdateUiState()
     data class Available(val info: UpdateManager.UpdateInfo) : UpdateUiState()
     data class Downloading(val info: UpdateManager.UpdateInfo, val percent: Int) : UpdateUiState()
-    data class ReadyToInstall(val file: File) : UpdateUiState()
+    /** Batch 1.0.21: unduhan selesai, pemasangan otomatis ([SilentInstaller]) sedang berjalan. */
+    data class Installing(val file: File) : UpdateUiState()
+    /** Alur manual (installer sistem). [note] = alasan pemasangan otomatis tak jalan, null bila tidak ada. */
+    data class ReadyToInstall(val file: File, val note: String? = null) : UpdateUiState()
     data class Failed(val message: String) : UpdateUiState()
 }
 
@@ -81,9 +89,28 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             }) {
-                is UpdateManager.DownloadResult.Success -> _uiState.value = UpdateUiState.ReadyToInstall(result.file)
+                is UpdateManager.DownloadResult.Success -> installDownloaded(result.file)
                 is UpdateManager.DownloadResult.Failed -> _uiState.value = UpdateUiState.Failed(result.message)
             }
+        }
+    }
+
+    /**
+     * Batch 1.0.21: dipanggil otomatis begitu unduhan selesai (satu coroutine dengan unduhan, jadi [cancelUpdate]
+     * ikut menghentikannya). Pemasangan sukses/konfirmasi sistem/dibatalkan user -> dialog ditutup; izin
+     * "Install unknown apps" belum ada atau pemasangan otomatis gagal -> jatuh ke dialog manual lama (installer sistem).
+     */
+    private suspend fun installDownloaded(file: File) {
+        _uiState.value = UpdateUiState.Installing(file)
+        val app = getApplication<Application>()
+        _uiState.value = when (val result = SilentInstaller.install(app, file)) {
+            is SilentInstaller.Result.Installed,
+            is SilentInstaller.Result.UserActionRequested,
+            is SilentInstaller.Result.Cancelled -> UpdateUiState.Idle
+            is SilentInstaller.Result.PermissionRequired ->
+                UpdateUiState.ReadyToInstall(file, app.getString(R.string.update_install_permission_note))
+            is SilentInstaller.Result.Failed ->
+                UpdateUiState.ReadyToInstall(file, app.getString(R.string.update_auto_install_failed, result.message))
         }
     }
 
@@ -141,6 +168,18 @@ fun UpdateCheckAction(viewModel: UpdateViewModel = viewModel()) {
             title = { Text(stringResource(R.string.update_downloading_title, s.percent)) },
             text = { LinearProgressIndicator(progress = { s.percent / 100f }, modifier = Modifier.fillMaxWidth()) }
         )
+        is UpdateUiState.Installing -> AlertDialog(
+            onDismissRequest = { },
+            confirmButton = { TextButton(onClick = { viewModel.cancelUpdate() }) { Text(stringResource(R.string.update_close)) } },
+            title = { Text(stringResource(R.string.update_installing_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.update_installing_body))
+                    Spacer(Modifier.height(16.dp))
+                    CircularProgressIndicator()
+                }
+            }
+        )
         is UpdateUiState.ReadyToInstall -> AlertDialog(
             onDismissRequest = { viewModel.dismiss() },
             confirmButton = {
@@ -155,7 +194,10 @@ fun UpdateCheckAction(viewModel: UpdateViewModel = viewModel()) {
             },
             dismissButton = { TextButton(onClick = { viewModel.dismiss() }) { Text(stringResource(R.string.update_close)) } },
             title = { Text(stringResource(R.string.update_ready_title)) },
-            text = { Text(stringResource(R.string.update_ready_body)) }
+            text = {
+                val body = stringResource(R.string.update_ready_body)
+                Text(if (s.note.isNullOrBlank()) body else "${s.note}\n\n$body")
+            }
         )
         is UpdateUiState.Failed -> AlertDialog(
             onDismissRequest = { viewModel.dismiss() },

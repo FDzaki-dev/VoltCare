@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 
 /**
@@ -31,6 +32,8 @@ import java.io.InputStreamReader
 object ShizukuManager {
 
     const val PERMISSION_REQUEST_CODE = 9001
+
+    private const val STREAM_BUFFER_BYTES = 64 * 1024
 
     /** State ringkas untuk ditampilkan di UI (Pending Queue - belum diwiring ke layar mana pun). */
     sealed class State {
@@ -121,21 +124,52 @@ object ShizukuManager {
             return ShellResult(-1, "", "Shizuku belum aktif atau izin belum diberikan")
         }
         return try {
-            val newProcessMethod = Shizuku::class.java.getDeclaredMethod(
-                "newProcess",
-                Array<String>::class.java,
-                Array<String>::class.java,
-                String::class.java
-            )
-            newProcessMethod.isAccessible = true
-            @Suppress("UNCHECKED_CAST")
-            val process = newProcessMethod.invoke(null, command, null, null) as Process
+            val process = startShellProcess(command)
             val stdout = BufferedReader(InputStreamReader(process.inputStream, Charsets.UTF_8)).readText()
             val stderr = BufferedReader(InputStreamReader(process.errorStream, Charsets.UTF_8)).readText()
             val exitCode = process.waitFor()
             ShellResult(exitCode, stdout, stderr)
         } catch (e: Throwable) {
             ShellResult(-1, "", "Shizuku exec gagal: ${e.message}")
+        }
+    }
+
+    /** Mulai proses shell lewat Shizuku.newProcess() (reflection, lihat KDoc [execShellCommand]). Caller wajib cek [hasPermission]. */
+    private fun startShellProcess(command: Array<String>): Process {
+        val newProcessMethod = Shizuku::class.java.getDeclaredMethod(
+            "newProcess",
+            Array<String>::class.java,
+            Array<String>::class.java,
+            String::class.java
+        )
+        newProcessMethod.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val process = newProcessMethod.invoke(null, command, null, null) as Process
+        return process
+    }
+
+    /**
+     * Batch 1.0.21: pasang APK tanpa dialog (`pm install -r -S <ukuran>`) dengan hak shell Shizuku. APK dialirkan
+     * dari proses VoltCare ke stdin `pm` per 64KB (tidak dimuat utuh ke RAM, dan tidak bergantung pada hak baca
+     * proses shell ke folder `Android/data` milik VoltCare). Blocking: panggil dari `Dispatchers.IO`. Sukses bila
+     * exit code 0 DAN keluaran memuat "Success" (dicek pemanggil). Saat VoltCare memperbarui dirinya sendiri, proses
+     * app dimatikan sistem begitu pemasangan selesai, sehingga hasil ini mungkin tak pernah terbaca.
+     * Tidak pernah throw ke caller.
+     */
+    fun installApkSilently(apk: File): ShellResult {
+        if (!hasPermission()) {
+            return ShellResult(-1, "", "Shizuku belum aktif atau izin belum diberikan")
+        }
+        return try {
+            val process = startShellProcess(arrayOf("pm", "install", "-r", "-S", apk.length().toString()))
+            process.outputStream.use { stdin ->
+                apk.inputStream().use { input -> input.copyTo(stdin, STREAM_BUFFER_BYTES) }
+            }
+            val stdout = BufferedReader(InputStreamReader(process.inputStream, Charsets.UTF_8)).readText()
+            val stderr = BufferedReader(InputStreamReader(process.errorStream, Charsets.UTF_8)).readText()
+            ShellResult(process.waitFor(), stdout, stderr)
+        } catch (e: Throwable) {
+            ShellResult(-1, "", "Shizuku install gagal: ${e.message}")
         }
     }
 

@@ -1,6 +1,18 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.21] - 2026-12-09
+### Added
+- Silent install: begitu unduhan update selesai, pemasangan berjalan otomatis tanpa ketukan "Instal". Dengan Shizuku aktif dan diizinkan, APK dipasang diam-diam (`pm install`, APK dialirkan ke stdin). Tanpa Shizuku, dipakai `PackageInstaller` dengan `USER_ACTION_NOT_REQUIRED` (Android 12+): OS memasang diam-diam bila syaratnya terpenuhi, bila tidak dialog konfirmasi sistem tampil otomatis. Dialog baru "Memasang update" selama proses.
+- Setelah update terpasang, `BatteryMonitorService` dijalankan lagi otomatis (`MY_PACKAGE_REPLACED` di `BootReceiver`), tanpa menunggu app dibuka manual.
+### Changed
+- Tombol dialog update "Unduh" -> "Unduh & Pasang". Bila izin "Install unknown apps" belum diberikan atau pemasangan otomatis gagal, muncul dialog manual lama (tombol Instal ke installer sistem) dengan keterangan alasan.
+### Note
+- Berkas: `util/SilentInstaller.kt` (baru), `util/ShizukuManager.kt` (`installApkSilently`, `startShellProcess` diekstrak tanpa ubah logika), `ui/screens/update/UpdateScreen.kt`, `res/values/strings.xml`, `AndroidManifest.xml` (Protected, edit parsial: izin `UPDATE_PACKAGES_WITHOUT_USER_ACTION` + action `MY_PACKAGE_REPLACED`), `receiver/BootReceiver.kt`. `UpdateManager.kt`, alur cek/unduh/Batal, signing, versionName (tetap 1.0.58) tidak berubah.
+- Setelah pemasangan sukses proses VoltCare dimatikan sistem (UI tertutup sendiri, buka manual). Pemasangan diam via session adalah keputusan OS/OEM, tidak dijamin.
+- NOT VERIFIED di CI (kompilasi, lintDebug, detekt, ArchUnit, SpotBugs) dan di device. Harapan laporan berikutnya: lint 15, SpotBugs 0, detekt 0, ArchUnit 10/0, peringatan kompilator 0.
+- Terverifikasi sebelumnya: Batch 1.0.20 lolos CI run 20 (semua alat exit 0; SpotBugs 0, detekt/detektDebug 0, ArchUnit 10/0, tes 1, lint 15, peringatan kompilator 0).
+
 ## [v1.0.58-batch1.0.20] - 2026-12-08
 ### Added
 - Saklar "Sembunyikan dari Recent Apps" (kartu di Dashboard, default mati). Dinyalakan: VoltCare tidak tampil di daftar aplikasi terbaru; dimatikan: tampil lagi. Berlaku langsung tanpa restart dan tetap setelah app ditutup paksa atau perangkat dihidupkan ulang (pilihan disimpan, diterapkan ulang tiap `MainActivity` dibuat). Memakai `ActivityManager.AppTask.setExcludeFromRecents` hanya pada task `MainActivity`; layar alarm tidak terpengaruh.
