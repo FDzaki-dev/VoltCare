@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.17] - 2026-12-08
+### Changed
+- #42 (bagian 1/2) Dashboard dan Riwayat kini mengumpulkan state ViewModel dengan `collectAsStateWithLifecycle()` (sebelumnya `collectAsState()`): koleksi berhenti saat app di background dan lanjut saat kembali, tanpa mengubah tampilan atau logika. Dependensi baru `androidx.lifecycle:lifecycle-runtime-compose:2.8.4` (sejajar lifecycle 2.8.4 yang sudah ada).
+### Note
+- Berkas: `app/build.gradle.kts` (Protected, edit parsial 1 baris), `DashboardScreen.kt`, `HistoryScreen.kt`. Sisa 3 layar (`RulesScreen.kt`, `UpdateScreen.kt`, `ShizukuStatusAction.kt`) menyusul di batch berikutnya.
+- NOT VERIFIED di CI (kompilasi, resolusi dependensi, lintDebug, detekt, ArchUnit, SpotBugs) dan di device (rotasi, background/foreground). Harapan laporan berikutnya: lint 15 (14 + 1 GradleDependency untuk dependensi baru, disengaja), SpotBugs 0, peringatan kompilator 0.
+- Terverifikasi sebelumnya: Batch 1.0.16 lolos CI run 16 (semua alat exit 0; SpotBugs 0, detekt/detektDebug 0, ArchUnit 10/0, tes 1, lint 14, peringatan kompilator 0).
+
 ## [v1.0.58-batch1.0.16] - 2026-12-08
 ### Added
 - #37 Drain Analyzer: tombol "Force Stop" per app kini membuka dialog "Hentikan paksa <app>?" ("Hentikan" / "Batal") sebelum app dihentikan; sebelumnya aksi langsung jalan. Eksekusi (`killBackgroundApp`), snackbar hasil, dan refresh daftar tidak berubah, hanya dipindah ke tombol "Hentikan". Hanya `DrainScreen.kt`; dialog tahan rotasi (`rememberSaveable`).

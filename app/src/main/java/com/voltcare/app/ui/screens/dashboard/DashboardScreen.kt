@@ -13,12 +13,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
@@ -27,8 +27,8 @@ fun DashboardScreen(
     startAction: @Composable () -> Unit = {},
     endAction: @Composable () -> Unit = {}
 ) {
-    val state by viewModel.uiState.collectAsState()
-    val calibrating by viewModel.calibrationInProgress.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val calibrating by viewModel.calibrationInProgress.collectAsStateWithLifecycle()
 
     // TIDAK pakai Scaffold di sini -- screen ini sudah dibungkus Scaffold di NavGraph.kt.
     // Insets/systemBars sudah dikonsumsi SATU KALI di titik itu (Aturan Emas: hindari
