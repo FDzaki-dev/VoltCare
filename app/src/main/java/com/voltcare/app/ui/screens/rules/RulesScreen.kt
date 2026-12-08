@@ -43,7 +43,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.voltcare.app.data.db.entity.RuleEntity
 
@@ -64,7 +64,7 @@ import com.voltcare.app.data.db.entity.RuleEntity
  */
 @Composable
 fun RulesScreen(viewModel: RulesViewModel = viewModel()) {
-    val rules by viewModel.rules.collectAsState()
+    val rules by viewModel.rules.collectAsStateWithLifecycle()
     var editingRule by remember { mutableStateOf<RuleEntity?>(null) }
     var showForm by remember { mutableStateOf(false) }
     var showPreset by remember { mutableStateOf(false) }

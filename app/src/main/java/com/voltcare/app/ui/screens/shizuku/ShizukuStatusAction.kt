@@ -10,13 +10,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.voltcare.app.R
 import com.voltcare.app.ui.theme.VcAmber
@@ -62,7 +62,7 @@ class ShizukuStatusViewModel(application: Application) : AndroidViewModel(applic
 
 @Composable
 fun ShizukuStatusAction(viewModel: ShizukuStatusViewModel = viewModel()) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDialog by remember { mutableStateOf(false) }
 
     // Re-cek status tiap kali Composable ini masuk komposisi (mis. balik dari app Shizuku).

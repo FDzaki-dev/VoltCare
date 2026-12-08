@@ -12,12 +12,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.voltcare.app.R
@@ -106,7 +106,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
 @Composable
 fun UpdateCheckAction(viewModel: UpdateViewModel = viewModel()) {
     val context = LocalContext.current
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     IconButton(onClick = { viewModel.checkForUpdate() }) {
         Icon(Icons.Filled.SystemUpdate, contentDescription = stringResource(R.string.update_check_action))

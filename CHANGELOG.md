@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.18] - 2026-12-08
+### Changed
+- #42 (bagian 2/2) layar Aturan, dialog Update, dan ikon status Shizuku kini memakai `collectAsStateWithLifecycle()` (sebelumnya `collectAsState()`): koleksi state berhenti saat app di background dan lanjut saat kembali, tanpa mengubah tampilan atau logika. Dengan ini tidak ada lagi `collectAsState()` di source.
+### Note
+- Berkas: `RulesScreen.kt`, `UpdateScreen.kt`, `ShizukuStatusAction.kt`. `app/build.gradle.kts` tidak diubah (dependensi `lifecycle-runtime-compose` sudah ada sejak Batch 1.0.17). Proses cek/unduh update tetap berjalan di ViewModel, tidak bergantung koleksi UI.
+- NOT VERIFIED di CI (kompilasi, lintDebug, detekt, ArchUnit, SpotBugs) dan di device (rotasi, background/foreground). Harapan laporan berikutnya: lint tetap 15, SpotBugs 0, peringatan kompilator 0.
+- Terverifikasi sebelumnya: Batch 1.0.17 lolos CI run 17 (semua alat exit 0; SpotBugs 0, detekt/detektDebug 0, ArchUnit 10/0, tes 1, lint 15 = 14 + 1 GradleDependency disengaja untuk `lifecycle-runtime-compose`, peringatan kompilator 0; dependensi baru ter-resolve).
+
 ## [v1.0.58-batch1.0.17] - 2026-12-08
 ### Changed
 - #42 (bagian 1/2) Dashboard dan Riwayat kini mengumpulkan state ViewModel dengan `collectAsStateWithLifecycle()` (sebelumnya `collectAsState()`): koleksi berhenti saat app di background dan lanjut saat kembali, tanpa mengubah tampilan atau logika. Dependensi baru `androidx.lifecycle:lifecycle-runtime-compose:2.8.4` (sejajar lifecycle 2.8.4 yang sudah ada).
