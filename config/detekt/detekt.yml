@@ -1,0 +1,114 @@
+# Batch 1.0.1 — adaptasi `config/detekt/detekt.yml` Sortify (asal Boomly Batch 142) ke VoltCare. NON-BLOCKING
+# (ignoreFailures=true di app/build.gradle.kts). Dipakai task `detekt` (tanpa type-resolution) dan
+# jadi dasar task `detektDebug` (lihat detekt-typed.yml).
+# Mode WHITELIST: buildUponDefaultConfig=false → rule yang TIDAK terdaftar di sini = MATI.
+# Isi: potensi bug logika/mekanisme yang bisa diamati tanpa type-resolution (task `detekt` polos
+# tidak punya type-resolution; rule yang butuh itu diam-diam tidak jalan, jadi SENGAJA tidak
+# didaftarkan). Rule gaya/naming/kompleksitas SENGAJA mati: Compose (fun PascalCase, layar
+# ratusan baris: RulesScreen.kt 497 baris, DrainScreen.kt 333 baris di Batch 1.0.0) cuma bikin noise. `catch (e: Exception)` lebar
+# (42 titik di source Batch 1.0.0, terbanyak di util/AlarmPlayer 8, util/ShizukuManager 7, BatteryMonitorService 6; sisanya
+# UpdateManager, AlarmCheckReceiver, MainActivity, CrashLogger, dst.) SENGAJA diterima
+# karena fail-safe by design (PROJECT_STATE: monitorLoop dibungkus try-catch, logger tak boleh menyebabkan crash tambahan)
+# → TooGenericExceptionCaught/SwallowedException tidak diaktifkan. Nama rule salah ketik = config validation gagal
+# (lihat log CI), bukan diam-diam hilang. Tambah rule baru HANYA kalau punya bukti temuan nyata, jangan "biar lengkap".
+# Plugin detekt = 1.23.6 (dibangun thd Kotlin 1.9.23; proyek Kotlin 1.9.24). Sortify memakai 1.23.8 karena Kotlin 2.x: JANGAN
+# disamakan, 1.23.8 dibangun thd Kotlin 2.0.21 (selisih besar dari Kotlin proyek).
+# STATUS: NOT VERIFIED — belum pernah dijalankan di VoltCare (tanpa Gradle/SDK di sandbox); daftar rule yang sama sudah
+# dijalankan Sortify di CI-nya (detekt 1.23.6 lalu 1.23.8). Baru terverifikasi setelah laporan CI VoltCare pertama.
+
+potential-bugs:
+  active: true
+  CastToNullableType:
+    active: true
+  EqualsAlwaysReturnsTrueOrFalse:
+    active: true
+  EqualsWithHashCodeExist:
+    active: true
+  # Source VoltCare Batch 1.0.0: 0 titik exit proses (grep exitProcess / System.exit / Runtime.exit / Process.killProcess).
+  # `util/CrashLogger.kt` mendelegasikan ke handler bawaan (`defaultHandler?.uncaughtException`) tanpa exit sendiri, jadi TIDAK ada
+  # pengecualian: exit baru di mana pun akan langsung dilaporkan.
+  ExitOutsideMain:
+    active: true
+  ExplicitGarbageCollectionCall:
+    active: true
+  InvalidRange:
+    active: true
+  IteratorHasNextCallsNextMethod:
+    active: true
+  IteratorNotThrowingNoSuchElementException:
+    active: true
+  MapGetWithNotNullAssertionOperator:
+    active: true
+  MissingPackageDeclaration:
+    active: true
+  UnconditionalJumpStatementInLoop:
+    active: true
+  UnsafeCallOnNullableType:
+    active: true
+  UselessPostfixExpression:
+    active: true
+  WrongEqualsTypeParameter:
+    active: true
+
+coroutines:
+  active: true
+  GlobalCoroutineUsage:
+    active: true
+
+exceptions:
+  active: true
+  ExceptionRaisedInUnexpectedLocation:
+    active: true
+  InstanceOfCheckForException:
+    active: true
+  NotImplementedDeclaration:
+    active: true
+  ObjectExtendsThrowable:
+    active: true
+  PrintStackTrace:
+    active: true
+  RethrowCaughtException:
+    active: true
+  ReturnFromFinally:
+    active: true
+  ThrowingExceptionFromFinally:
+    active: true
+  ThrowingExceptionInMain:
+    active: true
+  ThrowingNewInstanceOfSameException:
+    active: true
+
+# Catch kosong diizinkan kalau variabelnya `_` / `ignore*` / `expected*` (default rule).
+empty-blocks:
+  active: true
+  EmptyCatchBlock:
+    active: true
+  EmptyDoWhileBlock:
+    active: true
+  EmptyElseBlock:
+    active: true
+  EmptyFinallyBlock:
+    active: true
+  EmptyForBlock:
+    active: true
+  EmptyIfBlock:
+    active: true
+  EmptyTryBlock:
+    active: true
+  EmptyWhenBlock:
+    active: true
+  EmptyWhileBlock:
+    active: true
+
+# Guard Threading yang bisa dicek lewat import (tanpa type-resolution): GlobalScope & runBlocking
+# (blocking main / coroutine liar), AsyncTask (deprecated). Source VoltCare Batch 1.0.0: 0 pemakaian ketiganya
+# (grep), jadi rule ini = penjaga regresi, bukan temuan. SENGAJA tanpa pengecualian: pemakaian baru harus terlihat
+# di laporan sampai ada keputusan eksplisit.
+style:
+  active: true
+  ForbiddenImport:
+    active: true
+    imports:
+      - 'kotlinx.coroutines.GlobalScope'
+      - 'kotlinx.coroutines.runBlocking'
+      - 'android.os.AsyncTask'

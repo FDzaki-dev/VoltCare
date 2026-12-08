@@ -1,7 +1,14 @@
+import io.gitlab.arturbosch.detekt.Detekt
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
+    // [Batch 1.0.1, adaptasi CI Sortify] detekt dideklarasikan di modul ini (bukan root), NON-BLOCKING, hanya dipanggil workflow
+    // android-artifact.yml (release.yml tidak menyentuh task detekt). Versi 1.23.6 = dibangun thd Kotlin 1.9.23 (proyek 1.9.24);
+    // Sortify memakai 1.23.8 karena Kotlin 2.x. Plugin ini hanya menambah task: kode/APK tidak berubah.
+    // Rollback: hapus baris ini, import Detekt di atas, serta blok `detekt {}`/`tasks.withType<Detekt>` di bawah.
+    id("io.gitlab.arturbosch.detekt") version "1.23.6"
 }
 
 android {
@@ -79,6 +86,15 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    // [Batch 1.0.1, adaptasi Sortify Batch 1.0.94] `lintDebug` menjalankan analisis terpisah untuk sumber tes (lintAnalyzeDebugUnitTest dst.);
+    // sejak Batch ini ada `src/test` (ArchitectureTest). `ignoreTestSources = true` = saran resmi tim lint untuk mempercepat. Konsekuensi (dokumentasi DSL):
+    // pemeriksaan khusus file tes dan penghitungan pemakaian resource dari file tes ikut hilang; satu-satunya tes saat ini (ArchitectureTest) tidak memakai `R.*`.
+    // Dibawa HANYA ini dari blok `lint {}` Sortify: `checkReleaseBuilds = false` SENGAJA TIDAK dibawa (mengubah gerbang lintVital pada
+    // `assembleRelease` = perilaku rilis; satu variabel risiko per batch). Rollback: hapus blok ini.
+    lint {
+        ignoreTestSources = true
+    }
 }
 
 dependencies {
@@ -134,8 +150,36 @@ dependencies {
     implementation("dev.rikka.shizuku:provider:13.1.5")
 
     testImplementation("junit:junit:4.13.2")
+    // [Batch 1.0.1] ArchUnit core (JUnit4 polos, report-only) -- dipakai ArchitectureTest.kt; lihat android-artifact.yml. Versi 1.3.0 = baseline
+    // Sortify sebelum dinaikkan ke 1.5.1 (Batch 1.0.56 Sortify, hanya demi lint NewerVersionAvailable); 1.5.1 belum terbukti membaca Kotlin 1.9.24.
+    // Rollback: hapus baris ini dan app/src/test/java/com/voltcare/app/ArchitectureTest.kt.
+    testImplementation("com.tngtech.archunit:archunit:1.3.0")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+// [Batch 1.0.1, adaptasi CI Sortify/Boomly Batch 142/164] detekt NON-BLOCKING, mode WHITELIST (config/detekt/detekt.yml).
+// `detekt` = tanpa type-resolution; `detektDebug` = type-resolution + rule tambahan (config/detekt/detekt-typed.yml).
+// Dipakai HANYA workflow android-artifact.yml (laporan non-blocking); release.yml tidak memanggil task ini.
+detekt {
+    buildUponDefaultConfig = false
+    config.setFrom(rootProject.files("config/detekt/detekt.yml"))
+    ignoreFailures = true
+}
+
+tasks.withType<Detekt>().configureEach {
+    reports {
+        xml.required.set(true)
+    }
+    if (name == "detektDebug") {
+        config.setFrom(rootProject.files("config/detekt/detekt.yml", "config/detekt/detekt-typed.yml"))
+    }
+}
+
+// [Batch 1.0.1, adaptasi CI Sortify/Boomly Batch 201] SpotBugs report-only: skrip hanya dimuat bila `-Pvoltcare.spotbugs=true`
+// (workflow android-artifact.yml). Build/rilis/lint/detekt/tes biasa tidak menyentuh file ini.
+if (providers.gradleProperty("voltcare.spotbugs").orNull == "true") {
+    apply(from = rootProject.file("config/spotbugs/spotbugs.gradle.kts"))
 }

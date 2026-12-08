@@ -2,7 +2,7 @@
 (Live state saja: fakta aktif terverifikasi. Riwayat Batch 1–95 lengkap: `docs/archive/PROJECT_STATE_Batch1-95.md`)
 
 ## [RESUME POINT]
-`[Restrukturisasi PROJECT_STATE] -> [SELESAI: docs-only, 0 perubahan kode; CI & perilaku device NOT VERIFIED] -> [Push Batch 1.0.0, pastikan CI hijau; lanjut UX #33 (BackHandler StressTest RUNNING)]`
+`[Adaptasi konfigurasi CI Sortify -> VoltCare] -> [SELESAI di source Batch 1.0.1: workflow laporan android-artifact.yml + detekt/SpotBugs/ArchUnit/lint; CI laporan pertama & build rilis pasca-perubahan NOT VERIFIED] -> [Push Batch 1.0.1, pastikan release.yml tetap hijau, unduh artifact VLT_laporan-untuk-claude_run<N> dan triase; lanjut UX #33 (BackHandler StressTest RUNNING)]`
 
 ---
 
@@ -11,7 +11,7 @@
 - **Identitas:** `applicationId`/namespace `com.voltcare.app` • repo `FDzaki-dev/VoltCare` • folder Termux `~/projects/VoltCare` • remote `https://github.com/FDzaki-dev/VoltCare.git`. Path/nama `PowerVaultHealthPro` = historis, tidak berlaku.
 - **Versi:** `versionName` `1.0.58`; `versionCode` AUTO dari `GITHUB_RUN_NUMBER` (fallback 1). `minSdk` 29, `targetSdk`/`compileSdk` 34 (Protected, tidak diubah). Compose BOM 2024.06.00, material3 1.2.1, Room DB v4 (`voltcare_db`), OkHttp 4.12.0, WorkManager 2.9.1, Shizuku 13.1.5. R8 minify + shrinkResources aktif (release).
 - **Basis source:** ZIP `VoltCare-1_0_58-87` = isi fitur terakhir **Batch 95** (2026-09-01). Tag rilis `v1.0.58-87` tersirat dari nama ZIP (inferensi, belum dikonfirmasi user).
-- **Penomoran:** Batch lama 1–95 = riwayat (archive). Pipeline v1.0 mulai **Batch 1.0.0** (restrukturisasi ini); tidak mengubah Git history/tag, Gradle version, signing, identitas app.
+- **Penomoran:** Batch lama 1–95 = riwayat (archive). Pipeline v1.0 mulai **Batch 1.0.0** (restrukturisasi, build hijau menurut user); **Batch 1.0.1** = adaptasi konfigurasi CI (versionName tetap 1.0.58: tanpa fitur/fix app). Tidak mengubah Git history/tag, Gradle version, signing, identitas app.
 - **UI:** 4 tab (Dashboard, Riwayat, Penguras, Aturan) + StressTest (FAB Dashboard) + dialog Update (ikon kanan header) + status Shizuku (ikon kiri header) + `AlarmActivity` (layar alarm full-screen).
 - **Fitur aktif:** Dashboard live + Kalibrasi 3× (Health% riil) + Cycle presisi • Riwayat adaptif + CSV • Drain Analyzer (proxy waktu pakai; mAh riil via Shizuku; Force Stop; Auto-Hibernate 30 mnt + whitelist) • Aturan cerdas (PERCENT_ABOVE/BELOW, TEMP_ABOVE, requireCharging, hari aktif, ALARM/NOTIFY, nada custom, loop, preset Batas Charge) • Alarm full-screen ala jam • In-app updater (GitHub Release) • Shizuku opsional • Crash logger `Documents/VoltCare/logs/`.
 
@@ -23,7 +23,9 @@
 
 **Protected (edit parsial, dilarang structural rewrite):** `AndroidManifest.xml`, `app/build.gradle.kts`, `settings.gradle.kts`, root `build.gradle.kts`, `MainActivity.kt`, `VoltCareApplication.kt`, `NavGraph.kt`, `AppDatabase.kt` + 3 Entity + 3 DAO, `release.keystore`, `.gitignore`, `.gitattributes`, `.github/workflows/release.yml`.
 
-**Signing/CI:** sumber kebenaran signing = GitHub Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEYALIAS`, `KEY_PASSWORD`); `release.keystore` gitignored, jangan regenerate. `release.yml`: stale-run guard, signed-APK guard, artifact `log_fail_<ver>_<run>`, release notes dari `git log`. Gradle wrapper JAR tidak ada → CI memakai `gradle` langsung.
+**Signing/CI:** sumber kebenaran signing = GitHub Secrets; `release.keystore` gitignored, jangan regenerate. `release.yml` membaca nama LAMA `ANDROID_KEYSTORE_BASE64`/`ANDROID_KEYSTORE_PASSWORD`/`ANDROID_KEY_ALIAS`/`ANDROID_KEY_PASSWORD` DAHULU, lalu nama BOX B (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEYALIAS`/`KEY_ALIAS`, `KEY_PASSWORD`) sebagai cadangan (urutan sengaja: menjalankan ulang BOX B tidak boleh menggeser signing selama nama lama terisi). `release.yml`: stale-run guard, signed-APK guard, artifact `log_fail_<ver>_<run>` (retensi 7 hari), release notes dari `git log`. Gradle wrapper JAR tidak ada → CI memakai `gradle` 8.7 langsung.
+- **CI analisis (non-blocking, terpisah dari rilis):** `.github/workflows/android-artifact.yml` (push `main` + manual, `ubuntu-24.04`) menjalankan detekt, `detektDebug` (typed), `lintDebug`, ArchUnit (`ArchitectureTest`), SpotBugs (`-Pvoltcare.spotbugs=true`), `testDebugUnitTest`, lalu merakit satu berkas `laporan-untuk-claude.txt` → artifact `VLT_laporan-untuk-claude_run<N>` (retensi 7 hari). Konfigurasi: `config/detekt/{detekt,detekt-typed}.yml` (mode whitelist, detekt 1.23.6), `config/spotbugs/{spotbugs.gradle.kts,exclude.xml}` (baseline noise Kotlin saja; triase per-temuan Sortify TIDAK dibawa). `NOT VERIFIED` ≠ bersih. `release.yml` tidak memanggil satu pun task analisis.
+- **Cakupan Batch 1.0.1:** menyentuh 11 berkas (6 baru: workflow laporan, 2 yml detekt, 2 berkas SpotBugs, `ArchitectureTest.kt`; 5 diedit: `app/build.gradle.kts`, `release.yml`, `PROJECT_STATE.md`, `CHANGELOG.md`, `FILE_MANIFEST.txt`) karena permintaan eksplisit adaptasi konfigurasi CI; 0 berkas kode UI/service/receiver/data diubah.
 
 **Arsitektur alarm (wajib konsisten, jangan drift)**
 - `BatteryMonitorService.fireAlert()` ≡ `AlarmCheckReceiver.postAlertNotification()`: channel, kategori, `setOngoing`/`setAutoCancel` (ALARM → ongoing), full-screen intent, `ALERT_NOTIF_BASE_ID`=2000 (konstanta ini juga diduplikasi di `AlarmActivity.kt`). Ubah satu → ubah semuanya.
@@ -52,7 +54,8 @@
 - `BatteryStatsParser`: format `dumpsys batterystats` tidak terdokumentasi; tervalidasi 1 device (Transsion XOS).
 - Health% = heuristik 87% sampai kalibrasi selesai; kapasitas desain default 5000 mAh (hardcode). Rule lama PERCENT_BELOW + `requireCharging=true` tidak dimigrasi (user edit manual).
 - `app/schemas/` belum ada di source (belum ter-commit) → riwayat skema JSON v1–v4 belum tersimpan.
-- `release.yml` belum selaras "CI First" (belum ada `testDebugUnitTest`/`lintDebug`/`spotbugsDebug` non-blocking, `laporan-untuk-claude.txt`, retensi 7 hari; `log_fail` masih 14 hari).
+- **NOT VERIFIED (Batch 1.0.1, belum ada run CI):** (a) plugin detekt 1.23.6 dideklarasikan di `app/build.gradle.kts` sehingga ikut di-resolve OLEH BUILD RILIS; gagal resolve/tak kompatibel dengan Gradle 8.7 + AGP 8.5.2 = `release.yml` merah (rollback: hapus 1 baris plugin, import `Detekt`, blok `detekt {}`/`tasks.withType<Detekt>`); (b) workflow laporan memakai versi action Sortify (checkout v7, setup-java v6, setup-gradle v6, cache v5, upload-artifact v7) yang belum pernah jalan di repo ini — kegagalan hanya membuat laporan `NOT VERIFIED`, bukan APK merah; (c) ArchUnit 1.3.0 membaca kelas Kotlin 1.9.24 (cek `CLASSES=` dan status `OK` di laporan); (d) nama secret GitHub yang benar-benar terisi tidak bisa diperiksa dari source (build hijau Batch 1.0.0 menyiratkan nama `ANDROID_*` terisi).
+- `release.yml` (Protected) belum mengadopsi hardening rilis Sortify (publish cadangan `gh`, unggah APK sebagai artifact sebelum Release, `make_latest`, pin `ubuntu-24.04`, naik versi action) — SENGAJA ditunda (satu variabel risiko per batch; tag rilis VoltCare unik per run sehingga skenario "Latest macet" Sortify tidak berlaku).
 
 ## 4. Antrian terbuka
 - **#33 (MED)** `BackHandler` saat StressTest RUNNING — `StressTestScreen.kt`.
@@ -61,8 +64,10 @@
 - **#37 (LOW)** Dialog konfirmasi Force Stop (opsional) — `DrainScreen.kt`.
 - **Temuan audit #8 (LOW, tanpa nomor)** `contentDescription` duplikat `NavigationBarItem` — `NavGraph.kt`.
 - **Restyle iOS (roadmap):** #38 NavigationBar translucent/blur • #39 Cupertino AlertDialog/action sheet • #40 Switch/Button iOS • #41 squircle Shape (opsional).
-- **Housekeeping:** selaraskan `release.yml` dengan CI First; commit `app/schemas/` setelah build pertama sukses.
+- **Housekeeping:** triase laporan CI pertama (`VLT_laporan-untuk-claude_run<N>`: detekt, lint, SpotBugs, ArchUnit, tes) — tambah `<Match>` SpotBugs/aturan detekt HANYA bila terbukti; commit `app/schemas/` setelah build pertama sukses.
+- **#42 (LOW)** UI memakai `collectAsState()` (4 layar: Dashboard, History, Rules, Update) sedangkan guard Android §3 meminta `collectAsStateWithLifecycle`; butuh dependensi `androidx.lifecycle:lifecycle-runtime-compose` (belum dideklarasikan) — batch terpisah, tes rotasi/lifecycle di device.
+- **Opsional (hanya jika user minta):** hardening publish rilis ala Sortify (lihat Risiko), `lint { checkReleaseBuilds = false }` (mengubah gerbang lintVital rilis).
 - **Dormant (hanya jika user minta eksplisit):** P1 audit eksternal Batch 57 — bahasa teknis Drain, onboarding izin, deskripsi metrik Dashboard, tooltip ikon header, copy Stress Test. `FEATURE_PARITY_GOALS.md`: tuntas kecuali #8 (platform-limited).
 
 ## 5. Dokumen
-`CHANGELOG.md` (rilis) • `UX_AUDIT.md` (audit UX Batch 80) • `FEATURE_PARITY_GOALS.md` (matrix gap) • `FILE_MANIFEST.txt` (disinkronkan Batch 1.0.0) • `docs/archive/PROJECT_STATE_Batch1-95.md` (riwayat).
+`CHANGELOG.md` (rilis) • `UX_AUDIT.md` (audit UX Batch 80) • `FEATURE_PARITY_GOALS.md` (matrix gap) • `FILE_MANIFEST.txt` (disinkronkan Batch 1.0.1) • `docs/archive/PROJECT_STATE_Batch1-95.md` (riwayat) • `config/` (detekt, SpotBugs) • `.github/workflows/android-artifact.yml` (laporan CI).

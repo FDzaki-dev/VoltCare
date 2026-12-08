@@ -49,13 +49,17 @@ jobs:
           VERSION_NAME=$(grep -m1 'versionName = ' app/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
           echo "version=$VERSION_NAME" >> "$GITHUB_OUTPUT"
 
+      # [Batch 1.0.1, adaptasi Sortify build.yml] Nama secret ganda: nama LAMA (ANDROID_KEYSTORE_*, ANDROID_KEY_*) didahulukan = perilaku Batch 1.0.0
+      # (hijau) TIDAK berubah selama nama itu terisi; nama BOX B (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEYALIAS, KEY_PASSWORD) hanya cadangan bila
+      # nama lama kosong. Urutan ini SENGAJA terbalik dari Sortify (nama baru didahulukan): VoltCare melarang regenerasi keystore (identitas signing),
+      # jadi menjalankan ulang BOX B tidak boleh diam-diam menggeser tanda tangan APK selama secret lama masih ada.
       - name: Decode release keystore
         run: |
           mkdir -p keystore
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > keystore/release.keystore
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 }}" | base64 -d > keystore/release.keystore
 
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 }}
 
       # continue-on-error + log direkam ke file (bukan cuma stdout job) supaya step
       # berikutnya bisa cek status build sekaligus upload log lengkapnya sbg artifact
@@ -65,9 +69,9 @@ jobs:
         continue-on-error: true
         env:
           ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/keystore/release.keystore
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.KEYALIAS || secrets.KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.KEY_PASSWORD }}
         run: gradle :app:assembleRelease --no-daemon 2>&1 | tee gradle-build.log
 
       # --- Compile Failure Log Capture (Pending Queue #9) ---
@@ -79,7 +83,7 @@ jobs:
         with:
           name: log_fail_${{ steps.version.outputs.version }}_${{ github.run_number }}
           path: gradle-build.log
-          retention-days: 14
+          retention-days: 7
 
       - name: Abort on build failure
         if: steps.build.outcome == 'failure'

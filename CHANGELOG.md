@@ -1,6 +1,17 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.1] - 2026-12-08
+### Added
+- Workflow laporan non-blocking `.github/workflows/android-artifact.yml` (adaptasi konfigurasi Sortify): detekt, `detektDebug` (typed), `lintDebug`, ArchUnit, SpotBugs, tes unit dalam invocation Gradle terpisah, dirakit jadi satu berkas `laporan-untuk-claude.txt` (artifact `VLT_laporan-untuk-claude_run<N>`, retensi 7 hari). Berjalan paralel dengan `release.yml`; tidak memengaruhi APK/Release. Hasil yang tak terbentuk dicatat `NOT VERIFIED`, bukan lulus.
+- `config/detekt/detekt.yml` + `detekt-typed.yml` (mode whitelist, plugin detekt 1.23.6), `config/spotbugs/spotbugs.gradle.kts` (JavaExec CLI SpotBugs 4.8.6, hanya dimuat dengan `-Pvoltcare.spotbugs=true`) + `exclude.xml` (hanya baseline noise Kotlin/Compose; triase per-temuan Sortify tidak dibawa).
+- `ArchitectureTest.kt` (ArchUnit 1.3.0, report-only): 10 aturan batas lapisan (data/util/ui/service/receiver), larangan DAO/AppDatabase langsung dari layar Compose, lokasi `@Entity`/`@Dao` (selaras aturan keep R8), larangan `GlobalScope`/`AsyncTask`.
+### Changed
+- `app/build.gradle.kts` (edit parsial): plugin detekt 1.23.6, dependensi `testImplementation` ArchUnit, `lint { ignoreTestSources = true }`, blok konfigurasi detekt, pemuatan skrip SpotBugs bersyarat. Kode aplikasi tidak berubah (`versionName` tetap 1.0.58).
+- `release.yml` (edit parsial): retensi artifact `log_fail_*` 14 -> 7 hari; secret keystore membaca nama lama `ANDROID_*` dahulu, lalu nama BOX B (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEYALIAS`/`KEY_ALIAS`, `KEY_PASSWORD`) sebagai cadangan.
+### Note
+- NOT VERIFIED: belum ada run CI setelah perubahan ini. Plugin detekt ikut di-resolve build rilis (rollback: hapus baris plugin + blok detekt). Perilaku device tidak tersentuh (0 berkas kode UI/service/receiver/data diubah).
+
 ## [v1.0.58-batch1.0.0] - 2026-12-08
 ### Changed
 - Docs-only (0 perubahan kode, `versionName` tetap 1.0.58): `PROJECT_STATE.md` direstrukturisasi jadi live state ringkas (identitas, konvensi, risiko terbuka, antrian, satu `[RESUME POINT]`); riwayat Batch 1-95 dipindah verbatim ke `docs/archive/PROJECT_STATE_Batch1-95.md`. `FILE_MANIFEST.txt` disinkronkan dengan struktur nyata (sebelumnya basi sejak Batch 22). Penomoran Batch pipeline v1.0 mulai 1.0.0.

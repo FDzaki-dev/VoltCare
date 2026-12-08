@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Batch 1.0.1 — filter SpotBugs REPORT-ONLY untuk VoltCare (adaptasi BASELINE `config/spotbugs/exclude.xml` Sortify Batch 1.0.0,
+     asal Boomly Batch 201 dari template SONIX Batch 574). Hanya membuang NOISE khas bytecode Kotlin/Compose yang POLANYA sendiri sintetis
+     (kelas hasil generator, null-check kompilator, lambda anonim, dsb.) supaya `laporan-untuk-claude.txt` tetap ringkas.
+     SENGAJA TIDAK dibawa dari Sortify: seluruh blok triase per-temuan Batch 1.0.5 sampai 1.0.72 (A-H, DM_EXIT FileOpsUserService,
+     ST_WRITE_TO_STATIC ShizukuManager/DepthBakery, NP_NULL_ON_SOME_PATH per kelas, RV_RETURN_VALUE_IGNORED FileSorter/UpdateRepository, dst.).
+     Blok itu hasil pencocokan satu per satu terhadap temuan + sumber SORTIFY (nama kelas com.elprompter.promptvault.*); di VoltCare belum ada
+     bukti, sehingga menyaringnya = menyembunyikan temuan yang belum terverifikasi. Setelah laporan CI VoltCare pertama (daftar aturan + titik
+     temuan ada di laporan-untuk-claude.txt), triase per pattern dan tambahkan blok `<Match>` HANYA bila terbukti bukan bug nyata (dibatasi ke kelasnya).
+     Dipakai hanya lewat `gradle spotbugsDebug -Pvoltcare.spotbugs=true` (workflow `android-artifact.yml`); build/rilis biasa tidak menyentuh file ini.
+     STATUS: NOT VERIFIED di VoltCare — belum pernah dijalankan. Blok baseline di bawah sudah berjalan di CI Boomly/Sortify (SARIF terbentuk),
+     tetapi regex `Class` dan perilaku Kotlin 1.9.24 / Compose compiler 1.5.14 di VoltCare baru terbukti setelah laporan pertama. -->
+<FindBugsFilter>
+    <!-- Kelas hasil generator: resource R, singleton Compose, lambda/inline sintetis. -->
+    <Match>
+        <Class name="~.*\.R(\$.*)?"/>
+    </Match>
+    <Match>
+        <Class name="~.*ComposableSingletons.*"/>
+    </Match>
+    <Match>
+        <Class name="~.*\$\$inlined\$.*"/>
+    </Match>
+    <Match>
+        <Class name="~.*\$\$ExternalSyntheticLambda.*"/>
+    </Match>
+
+    <!-- Null-check yang disisipkan kompilator Kotlin (Intrinsics.checkNotNull*) dibaca sebagai "redundant". -->
+    <Match>
+        <Bug pattern="RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE,RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE"/>
+    </Match>
+
+    <!-- Kotlin tidak punya checked exception: `catch (e: Exception)` / `catch (e: RuntimeException)` wajar
+         (VoltCare punya 42 titik di source Batch 1.0.0, fail-safe by design; sengaja diterima, lihat config/detekt/detekt.yml). -->
+    <Match>
+        <Bug pattern="REC_CATCH_EXCEPTION"/>
+    </Match>
+
+    <!-- Store lokal "mati" hasil ekspansi fungsi inline / destructuring Kotlin. -->
+    <Match>
+        <Bug pattern="DLS_DEAD_LOCAL_STORE,DLS_DEAD_LOCAL_STORE_OF_NULL"/>
+    </Match>
+
+    <!-- Lambda/objek anonim Kotlin yang menangkap `this`, data class yang mengembalikan List/array apa adanya,
+         properti `lateinit`. -->
+    <Match>
+        <Bug pattern="SIC_INNER_SHOULD_BE_STATIC_ANON,SIC_INNER_SHOULD_BE_STATIC,SIC_INNER_SHOULD_BE_STATIC_NEEDS_THIS"/>
+    </Match>
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    </Match>
+    <Match>
+        <Bug pattern="UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR"/>
+    </Match>
+
+    <!-- Cast generik hasil `as`/smart-cast di lambda Compose. -->
+    <Match>
+        <Bug pattern="BC_UNCONFIRMED_CAST,BC_UNCONFIRMED_CAST_OF_RETURN_VALUE"/>
+    </Match>
+
+    <!-- Metode privat yang hanya dipanggil dari lambda/akses sintetis. -->
+    <Match>
+        <Bug pattern="UPM_UNCALLED_PRIVATE_METHOD"/>
+    </Match>
+
+    <!-- Field `$stable` yang disisipkan Compose compiler tiap kelas dibaca "tak pernah dibaca". Hanya field bernama
+         `$stable`: UUF lain (bila ada) TETAP dilaporkan. -->
+    <Match>
+        <Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/>
+        <Field name="$stable"/>
+    </Match>
+</FindBugsFilter>

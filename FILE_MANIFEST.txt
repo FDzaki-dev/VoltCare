@@ -1,4 +1,4 @@
-VoltCare - File Manifest (Batch 1.0.0)
+VoltCare - File Manifest (Batch 1.0.1)
 Generated: 2026-12-08
 
 ROOT
@@ -19,6 +19,11 @@ docs/archive/
 
 .github/workflows/
   release.yml
+  android-artifact.yml        (laporan CI non-blocking -> laporan-untuk-claude.txt)
+
+config/
+  detekt/{detekt,detekt-typed}.yml
+  spotbugs/{spotbugs.gradle.kts,exclude.xml}
 
 keystore/
   release.keystore            (gitignored - signing source of truth = GitHub Secrets)
@@ -26,6 +31,7 @@ keystore/
 app/
   build.gradle.kts
   proguard-rules.pro
+  src/test/java/com/voltcare/app/ArchitectureTest.kt
   src/main/AndroidManifest.xml
   src/main/res/values/{strings,colors,themes}.xml
   src/main/res/xml/{backup_rules,data_extraction_rules,file_paths}.xml

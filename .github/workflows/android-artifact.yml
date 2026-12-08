@@ -1,0 +1,597 @@
+name: Android CI Artifact for Claude
+
+# Batch 1.0.1 — adaptasi `android-artifact.yml` Sortify (Batch 1.0.86-1.0.97; asal Boomly Batch 199/201/222/291/320, template SONIX) ke VoltCare.
+# Menghasilkan SATU berkas teks ringkas `laporan-untuk-claude.txt` sebagai SATU-SATUNYA artifact resmi workflow ini
+# (upload-artifact, retensi 7 hari, nama `VLT_laporan-untuk-claude_run<N>`; VLT = singkatan VoltCare). Penanda proyek
+# (PROJECT/APP_NAME/APPLICATION_ID/GRADLE_ROOT_PROJECT/RESUME_POINT/COMMIT_SUBJECT/COMMIT) dan baris `DETEKT_TYPED_DIAG`
+# ada di kepala laporan, jadi aturan triase "cek penanda dulu" tetap berlaku.
+#
+# Workflow TERPISAH dari `release.yml` (build + release APK, Protected): runner sendiri dan berjalan paralel, jadi tidak
+# mengambil jatah waktu build/rilis, dan kegagalan di sini TIDAK memengaruhi APK/Release. Semua langkah analisis
+# NON-BLOCKING; alat yang tak jalan / laporan yang tak terbentuk dicatat `NOT VERIFIED` (alat gagal != lulus) — TIDAK PERNAH "bersih".
+# Sesuai konstitusi pipeline "CI First": ArchUnit/tes unit (testDebugUnitTest --continue), Android Lint (lintDebug --continue),
+# SpotBugs (spotbugsDebug --continue); detekt (polos + typed) ikut sebagai jaring tambahan dari konfigurasi Sortify.
+#
+# Beda dari Sortify (alasan, semua dibaca dari source VoltCare Batch 1.0.0):
+#  - Gradle: TANPA wrapper. VoltCare tidak menyimpan `gradlew`/wrapper JAR (PROJECT_STATE: CI memakai `gradle` langsung), jadi
+#    langkah bootstrap + cache wrapper Sortify dibuang; `setup-gradle` memasang Gradle 8.7 (versi yang sama dengan `release.yml`).
+#    `--no-configuration-cache` tetap dipakai ArchUnit/SpotBugs: gradle.properties VoltCare tidak menyalakan CC, jadi flag itu
+#    tak berefek (aman) dan menjaga workflow ini tetap benar bila CC dinyalakan kelak.
+#  - Android SDK: TANPA langkah `sdkmanager`. compileSdk VoltCare = 34 (Protected) dan `release.yml` hijau tanpa memasang platform,
+#    artinya platform 34 sudah ada di image runner; Sortify memasang platform 37.1 karena compileSdk-nya memang tidak ada di image.
+#  - Paket/kelas: ArchUnit = `com.voltcare.app.ArchitectureTest` (app/src/test/java/com/voltcare/app/); properti SpotBugs =
+#    `-Pvoltcare.spotbugs=true`; prefiks artifact = `VLT`; workflow saudara = `release.yml` (bukan `build.yml`).
+#  - Detail isu lint dibaca dari `lint-results-debug.xml` (parser awk per blok <issue>), BUKAN `.txt` (tak ada `lint { textReport }`).
+#  - Varian DEBUG semua (ArchUnit, SpotBugs, detekt, `detektDebug` typed, lintDebug, tes, kompilasi Kotlin) supaya TIDAK
+#    perlu keystore/secret dan kompilasi dipakai bersama.
+#  - SpotBugs lewat `config/spotbugs/spotbugs.gradle.kts` (JavaExec CLI, bukan plugin), di-apply hanya dgn `-Pvoltcare.spotbugs=true`.
+#  - ArchUnit = tes `ArchitectureTest` (JUnit4 polos, report-only, selalu menulis laporannya); status dibaca dari berkas laporan
+#    tesnya, BUKAN grep nama kelas di log.
+#  - Urutan invocation Gradle TERPISAH (kegagalan satu tak menjatuhkan yang lain): detekt+lint (gerbang proyek),
+#    detektDebug (task/rule typed yang salah tak boleh mematikan yang lama), ArchUnit, SpotBugs, tes unit terakhir
+#    (tes yang macet tak menghilangkan hasil lain).
+#  - Semua invocation `--no-build-cache`: tugas kompilasi dari cache TIDAK mencetak peringatan -> tanpa ini 0
+#    peringatan bisa berarti "dari cache", bukan "bersih". Tak ada tugas `compileDebugKotlin` yang benar-benar
+#    dieksekusi -> peringatan kompilator `NOT VERIFIED`.
+#  - Retensi artifact 7 hari. Pemicu: push `main` + manual (selaras `release.yml`).
+#    RUN_NUMBER di laporan = counter workflow ini, BUKAN versionCode APK (itu counter `release.yml`) -> cocokkan build lewat COMMIT.
+#  - Laporan memuat bagian `WAKTU KOMPILASI & CACHE` (detik tiap invocation Gradle, selisih waktu antar header task, jumlah task
+#    jalan/up-to-date/dari-cache, unduhan dependensi, status cache HIT/MISS, ukuran ~/.gradle/caches, durasi per langkah workflow
+#    lewat API Actions dan langkah workflow saudara `release.yml` pada commit yang sama; bisa belum selesai).
+# Versi action (checkout v7, setup-java v6, setup-gradle v6, cache v5, upload-artifact v7) disalin dari workflow Sortify yang hijau di
+# CI-nya; DI VoltCare belum pernah jalan. `release.yml` (Protected) SENGAJA tidak ikut dinaikkan (satu variabel risiko per batch).
+# STATUS: NOT VERIFIED — belum ada run CI setelah adaptasi ini (sandbox tanpa Gradle/SDK/Maven); hanya sintaks YAML dan parser awk
+# bawaan Sortify yang diperiksa. Laporan CI pertama menentukan: nama rule detekt, versi plugin detekt 1.23.6 vs Gradle 8.7/AGP 8.5.2,
+# SpotBugs SARIF, dan apakah ArchUnit 1.3.0 membaca kelas Kotlin VoltCare (`CLASSES=` di berkas laporannya).
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+concurrency:
+  group: android-artifact-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  # `actions: read`: laporan membaca durasi per langkah run ini (dan run release.yml commit yang sama) dari API Actions.
+  actions: read
+
+jobs:
+  report:
+    # Label DIPIN ke `ubuntu-24.04` (bukan `ubuntu-latest`), mengikuti workflow Sortify: GitHub memindah `ubuntu-latest` ke Ubuntu 26.04
+    # bertahap 19 Okt - 19 Nov 2026, dan image 26.04 membawa JDK/Gradle/SDK berbeda. `release.yml` VoltCare (Protected) masih `ubuntu-latest`
+    # dan hijau di Batch 1.0.0; menyeragamkannya = batch terpisah (satu variabel risiko per batch). Pindah ke `ubuntu-26.04` juga batch terpisah.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Cache Gradle User Home dipegang `actions/cache` langsung (kunci PER WORKFLOW + per commit = selalu disimpan baru, `restore-keys` prefix =
+      # entri terbaru workflow ini); `setup-gradle` hanya memasang Gradle 8.7 (`cache-disabled: true`). Alasan (temuan Sortify Batch 1.0.86): cache
+      # bawaan setup-gradle memakai kunci dari hash berkas *.gradle* TANPA restore-keys dan tak disimpan ulang bila kunci sama; dua workflow paralel
+      # pada push yang sama bisa berebut kunci yang sama ("Unable to reserve cache"). Di VoltCare `release.yml` memakai cache bawaan setup-gradle@v3,
+      # kunci di sini berbeda, jadi tidak bentrok; pemisahan ini hanya menjaga cache workflow laporan tak bergantung pada workflow rilis.
+      # Tetap open-source. Output restore (`cache-hit`, `cache-matched-key`) dibaca laporan.
+      # Rollback: hapus 3 langkah cache (restore, ukur+hentikan daemon, simpan) dan hapus `cache-disabled: true`.
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.7 (cache dipegang actions/cache)
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.7"
+          cache-disabled: true
+
+      - name: Restore Gradle cache
+        id: gradle_cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.gradle/caches
+          key: gradle-v1-android-artifact-${{ github.sha }}
+          restore-keys: |
+            gradle-v1-android-artifact-
+
+      - name: Catat ukuran cache Gradle (setelah restore)
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-timing"
+          MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
+          echo "${MB:-0}" > "$RUNNER_TEMP/ci-timing/cache-mb-restore.txt"
+          echo "$(nproc 2>/dev/null || echo '?') vCPU, $(free -m 2>/dev/null | awk '/^Mem:/ {print $2}') MB RAM" > "$RUNNER_TEMP/ci-timing/runner.txt"
+          echo "Gradle caches setelah restore: ${MB:-0} MB"
+
+      # 1. Lima invocation Gradle TERPISAH (kegagalan satu tak menjatuhkan yang lain). Exit code disimpan ke
+      #    berkas; langkah ini SELALU sukses. Urutan: lint/detekt dulu (gerbang proyek), tes unit terakhir.
+      #    [Batch 1.0.86] Tiap invocation dibungkus `timed_gradle`: detik dinding ke `$RUNNER_TEMP/ci-timing/invocations.txt`, dan keluaran Gradle
+      #    (tetap utuh ke berkas log lewat `tee -p`) dialirkan ke `task-gaps.pl` yang mencatat saat TIAP header `> Task` muncul. Selisih antar header
+      #    berurutan = PERKIRAAN lama task (paralel/penundaan header bisa menggeser); tanpa perl, invocation jalan polos seperti sebelumnya.
+      - name: detekt + lintDebug + detektDebug + ArchUnit + SpotBugs + tes unit (NON-BLOCKING)
+        id: analysis
+        continue-on-error: true
+        timeout-minutes: 50
+        run: |
+          set +e
+          TDIR="$RUNNER_TEMP/ci-timing"
+          mkdir -p "$TDIR"
+          : > "$TDIR/invocations.txt"
+          : > gradle-exit.txt
+          cat > "$TDIR/task-gaps.pl" <<'PERL'
+          use strict;
+          use warnings;
+          use Time::HiRes qw(time);
+          my $t0 = time;
+          my (@name, @at);
+          while (my $line = <STDIN>) {
+            if ($line =~ /^> Task (\S+)/) { push @name, $1; push @at, time - $t0; }
+          }
+          my $end = time - $t0;
+          printf "START %.0f\n", (@at ? $at[0] : $end);
+          my @gap;
+          for my $i (0 .. $#name) {
+            my $next = $i < $#name ? $at[$i + 1] : $end;
+            my $nn = $i < $#name ? $name[$i + 1] : "(akhir)";
+            push @gap, [$next - $at[$i], "$name[$i] -> $nn"];
+          }
+          my $shown = 0;
+          for my $g (sort { $b->[0] <=> $a->[0] } @gap) {
+            last if $shown >= 8 || $g->[0] < 3;
+            printf "%.0f\t%s\n", $g->[0], $g->[1];
+            $shown++;
+          }
+          printf "END %.0f\n", $end;
+          PERL
+          timed_gradle() {
+            name="$1"; log="$2"; key="$3"; shift 3
+            t0=$(date +%s)
+            if command -v perl > /dev/null 2>&1 && [ -s "$TDIR/task-gaps.pl" ]; then
+              gradle "$@" 2>&1 | tee -p "$log" | perl "$TDIR/task-gaps.pl" > "$TDIR/tasks-$name.txt" 2>/dev/null
+              code=${PIPESTATUS[0]}
+            else
+              gradle "$@" > "$log" 2>&1
+              code=$?
+            fi
+            t1=$(date +%s)
+            echo "$key=$code" >> gradle-exit.txt
+            echo "$name|$((t1 - t0))|$code" >> "$TDIR/invocations.txt"
+          }
+          timed_gradle static gradle-static.log STATIC_EXIT detekt lintDebug --continue --no-build-cache
+          timed_gradle typed gradle-typed.log TYPED_EXIT detektDebug --continue --no-build-cache
+          timed_gradle arch gradle-arch.log ARCH_EXIT testDebugUnitTest --tests "com.voltcare.app.ArchitectureTest" --continue --no-build-cache --no-configuration-cache
+          timed_gradle spotbugs gradle-spotbugs.log SPOTBUGS_EXIT spotbugsDebug -Pvoltcare.spotbugs=true --continue --no-build-cache --no-configuration-cache
+          timed_gradle test gradle-test.log TEST_EXIT testDebugUnitTest --continue --no-build-cache
+          cat gradle-exit.txt
+          exit 0
+
+      # [Batch 1.0.86] Simpan cache Gradle User Home SEBELUM laporan dirakit (supaya durasi simpan ikut tercatat). Hentikan daemon dulu agar berkas cache
+      # tidak ditulis separuh. Gerbang ukuran: < 200 MB = restore/unduhan jelas tak lengkap (mis. plugin tak ter-resolve) -> JANGAN simpan (entri rusak
+      # akan jadi `restore-keys` run berikutnya). Tak disimpan bila restore HIT persis (re-run commit yang sama) atau run dibatalkan.
+      - name: Ukur cache Gradle + hentikan daemon (sebelum simpan)
+        id: cache_prep
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          gradle --stop > /dev/null 2>&1 || true
+          mkdir -p "$RUNNER_TEMP/ci-timing"
+          MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
+          MB=${MB:-0}
+          echo "$MB" > "$RUNNER_TEMP/ci-timing/cache-mb-end.txt"
+          echo "Gradle caches sebelum simpan: $MB MB"
+          if [ "$MB" -ge 200 ]; then
+            echo "save=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "save=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Cache Gradle hanya $MB MB (< 200 MB): dianggap tak lengkap, TIDAK disimpan."
+          fi
+
+      - name: Save Gradle cache
+        id: gradle_cache_save
+        if: ${{ !cancelled() && steps.cache_prep.outputs.save == 'true' && steps.gradle_cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.gradle/caches
+          key: gradle-v1-android-artifact-${{ github.sha }}
+
+      # 2. Rakit laporan ringkas. Status tiap alat HANYA dari berkas laporan yang benar-benar ada.
+      - name: Create Compact Report for Claude
+        if: always()
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ID: ${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+          REF_NAME: ${{ github.ref_name }}
+          REPO_FULL: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          CACHE_RESTORE_OUTCOME: ${{ steps.gradle_cache.outcome }}
+          CACHE_HIT: ${{ steps.gradle_cache.outputs.cache-hit }}
+          CACHE_MATCHED: ${{ steps.gradle_cache.outputs.cache-matched-key }}
+          CACHE_SAVE_OUTCOME: ${{ steps.gradle_cache_save.outcome }}
+          CACHE_PREP_SAVE: ${{ steps.cache_prep.outputs.save }}
+        run: |
+          set +e
+          DET_XML=app/build/reports/detekt/detekt.xml
+          DETT_XML=$(find app/build/reports/detekt -maxdepth 1 -name '*.xml' ! -name 'detekt.xml' 2>/dev/null | head -n 1)
+          LINT_XML=app/build/reports/lint-results-debug.xml
+          TEST_DIR=app/build/test-results/testDebugUnitTest
+          ARCH=app/build/reports/archunit/archunit-report.txt
+          SARIF=app/build/reports/spotbugs/spotbugs.sarif
+          STATIC_EXIT=$(sed -n 's/^STATIC_EXIT=//p' gradle-exit.txt 2>/dev/null | head -n 1)
+          TYPED_EXIT=$(sed -n 's/^TYPED_EXIT=//p' gradle-exit.txt 2>/dev/null | head -n 1)
+          TEST_EXIT=$(sed -n 's/^TEST_EXIT=//p' gradle-exit.txt 2>/dev/null | head -n 1)
+          ARCH_EXIT=$(sed -n 's/^ARCH_EXIT=//p' gradle-exit.txt 2>/dev/null | head -n 1)
+          SPOTBUGS_EXIT=$(sed -n 's/^SPOTBUGS_EXIT=//p' gradle-exit.txt 2>/dev/null | head -n 1)
+          STATIC_EXIT=${STATIC_EXIT:-n/a}
+          TYPED_EXIT=${TYPED_EXIT:-n/a}
+          TEST_EXIT=${TEST_EXIT:-n/a}
+          ARCH_EXIT=${ARCH_EXIT:-n/a}
+          SPOTBUGS_EXIT=${SPOTBUGS_EXIT:-n/a}
+          A_VIOL=""
+          : > report-arch.tmp
+          : > report-sarif.tmp
+          : > report-static.tmp
+          : > report-test.tmp
+          : > report-kwarn.tmp
+
+          # Kutipan akar masalah dari log Gradle (tanpa baris stack frame): blok FAILURE/"What went wrong",
+          # baris kompilasi `e:`, task FAILED, lalu ekor log.
+          excerpt() {
+            [ -f "$1" ] || { echo "(log $1 tidak ada)"; return; }
+            echo "-- AKAR MASALAH (kutipan $1) --"
+            sed -n '/^FAILURE:/,/^\* Try:/p' "$1" | grep -v -E '^\s+at ' | head -n 60
+            grep -E '^e: |^> Task .* FAILED|Script compilation error|Could not resolve|Unresolved reference|No such file' "$1" | head -n 30
+            echo "-- EKOR LOG $1 (40 baris terakhir, tanpa stack frame) --"
+            grep -v -E '^\s+at ' "$1" | tail -n 40
+          }
+
+          # detekt_report <label> <xml> <berkas-detail>: cetak 1 baris ringkasan, detail temuan ditambahkan ke
+          # <berkas-detail>. Status 1 = laporan XML tidak ada (NOT VERIFIED).
+          detekt_report() {
+            label="$1"; xml="$2"; out="$3"
+            if [ -n "$xml" ] && [ -f "$xml" ]; then
+              n=$(grep -c '<error ' "$xml" 2>/dev/null)
+              n=${n:-0}
+              if [ "$n" = "0" ]; then
+                echo "$label: LULUS (0 temuan)"
+              else
+                echo "$label: $n temuan"
+                {
+                  echo "$label (maks 60):"
+                  awk 'function dec(x) { gsub(/&quot;/, "\"", x); gsub(/&apos;/, "\047", x); gsub(/&lt;/, "<", x); gsub(/&gt;/, ">", x); gsub(/&amp;/, "\\&", x); return x } /<file name=/ { match($0, /name="[^"]*"/); f = substr($0, RSTART + 6, RLENGTH - 7); sub(/.*\/com\/voltcare\/app\//, "", f) } /<error / { match($0, /line="[0-9]+"/); l = substr($0, RSTART + 6, RLENGTH - 7); match($0, /message="[^"]*"/); m = dec(substr($0, RSTART + 9, RLENGTH - 10)); match($0, /source="[^"]*"/); s = substr($0, RSTART + 8, RLENGTH - 9); print "- " s " @ " f ":" l " - " substr(m, 1, 140) }' "$xml" | head -n 60
+                } >> "$out"
+              fi
+              return 0
+            fi
+            echo "$label: NOT VERIFIED (laporan XML tidak terbentuk; lihat kutipan log)"
+            echo "Laporan XML $label tidak ada." >> "$out"
+            return 1
+          }
+
+          # --- ArchUnit (Batch 201): baris [PASS] dibuang, hanya header + pelanggaran. Status HANYA dari berkas laporan
+          #     yang ditulis `ArchitectureTest` (ARCHUNIT_STATUS=OK); tak ada berkas / status bukan OK -> NOT VERIFIED ---
+          NEED_ARCH_LOG=0
+          if [ -s "$ARCH" ]; then
+            A_STATUS=$(sed -n 's/^ARCHUNIT_STATUS=//p' "$ARCH" | head -n 1)
+            if [ "$A_STATUS" = "OK" ]; then
+              A_VIOL=$(sed -n 's/^VIOLATIONS=//p' "$ARCH" | head -n 1)
+              A_RULES=$(sed -n 's/^RULES=//p' "$ARCH" | head -n 1)
+              if [ "$A_VIOL" = "0" ]; then
+                ARCH_SUMMARY="ArchUnit: LULUS (${A_RULES:-?} aturan, 0 pelanggaran)"
+              else
+                ARCH_SUMMARY="ArchUnit: ${A_VIOL:-?} PELANGGARAN"
+              fi
+            else
+              ARCH_SUMMARY="ArchUnit: NOT VERIFIED (alat gagal jalan)"
+              NEED_ARCH_LOG=1
+            fi
+            grep -v '^\[PASS\] ' "$ARCH" > report-arch.tmp
+          else
+            ARCH_SUMMARY="ArchUnit: NOT VERIFIED (laporan tidak terbentuk: tes dilewati/gagal; lihat kutipan log)"
+            echo "Berkas $ARCH tidak ada." > report-arch.tmp
+            NEED_ARCH_LOG=1
+          fi
+          if [ "$NEED_ARCH_LOG" = "1" ] || [ "$ARCH_EXIT" != "0" ]; then
+            { echo ""; excerpt gradle-arch.log; } >> report-arch.tmp
+          fi
+
+          # --- SpotBugs (SARIF, Batch 201): 1 baris per titik, duplikat digabung "xN" ---
+          NEED_SB_LOG=0
+          if [ -s "$SARIF" ] && jq -e '.runs' "$SARIF" > /dev/null 2>&1 && S_COUNT=$(jq '[.runs[].results[]?] | length' "$SARIF" 2>/dev/null) && [ -n "$S_COUNT" ]; then
+            if [ "$S_COUNT" = "0" ]; then
+              SARIF_SUMMARY="SpotBugs: LULUS (0 temuan)"
+            else
+              SARIF_SUMMARY="SpotBugs: $S_COUNT temuan"
+            fi
+            {
+              if [ "$S_COUNT" -gt 0 ]; then
+                echo "Per aturan (terbanyak dulu):"
+                jq -r '[.runs[].results[]?] | group_by(.ruleId) | map({r: .[0].ruleId, n: length}) | sort_by(-.n)[] | "  \(.n)x \(.r)"' "$SARIF" 2>/dev/null | head -n 40
+                echo ""
+                echo "Titik temuan per aturan (maks 80 lokasi/aturan, pesan SpotBugs dipotong 160 karakter; noise Kotlin disaring di config/spotbugs/exclude.xml):"
+                jq -r '[.runs[].results[]?] | map({r: .ruleId, k: "\(.locations[0].physicalLocation.artifactLocation.uri // "?"):\(.locations[0].physicalLocation.region.startLine // 0)", m: ((.message.text // "") | gsub("\\s+"; " ") | .[0:160]), l: ((.locations[0].logicalLocations // []) | map(.fullyQualifiedName // .name // "") | map(select(. != "")) | unique | join(","))}) | group_by(.r) | sort_by(-length)[] | "[\(.[0].r)] \(length)x -- lokasi (maks 80):", (group_by(.k) | .[:80][] | "  - \(.[0].k)" + (if length > 1 then " x\(length)" else "" end) + " :: " + .[0].m + (if (.[0].l // "") != "" then " :: " + .[0].l else "" end))' "$SARIF" 2>/dev/null
+              fi
+            } > report-sarif.tmp
+          else
+            SARIF_SUMMARY="SpotBugs: NOT VERIFIED (SARIF tidak terbentuk / tidak valid / jq gagal; lihat kutipan log)"
+            echo "Berkas $SARIF tidak ada atau tidak bisa dibaca." > report-sarif.tmp
+            NEED_SB_LOG=1
+          fi
+          if [ "$NEED_SB_LOG" = "1" ] || [ "$SPOTBUGS_EXIT" != "0" ]; then
+            { echo ""; excerpt gradle-spotbugs.log; } >> report-sarif.tmp
+          fi
+
+          # --- detekt polos + detekt typed (detektDebug) + lintDebug ---
+          NEED_STATIC_LOG=0
+          NEED_TYPED_LOG=0
+          DET_SUMMARY=$(detekt_report "detekt" "$DET_XML" report-static.tmp) || NEED_STATIC_LOG=1
+          DETT_SUMMARY=$(detekt_report "detekt typed (detektDebug)" "$DETT_XML" report-static.tmp) || NEED_TYPED_LOG=1
+          DETEKT_TYPED_DIAG=$(grep -h -m1 'DETEKT_TYPED_DIAG' gradle-typed.log 2>/dev/null | head -n 1 | cut -c1-200)
+          DETEKT_TYPED_DIAG=${DETEKT_TYPED_DIAG:-n/a}
+          if [ -f "$LINT_XML" ]; then
+            LNT=$(grep -c -E '<issue([[:space:]]|$)' "$LINT_XML" 2>/dev/null)
+            LNE=$(grep -c -E 'severity="(Error|Fatal)"' "$LINT_XML" 2>/dev/null)
+            LNW=$(grep -c 'severity="Warning"' "$LINT_XML" 2>/dev/null)
+            LNI=$(grep -c 'severity="Informational"' "$LINT_XML" 2>/dev/null)
+            LNT=${LNT:-0}
+            LNE=${LNE:-0}
+            LNW=${LNW:-0}
+            LNI=${LNI:-0}
+            if [ "$LNT" = "0" ]; then
+              LINT_SUMMARY="lintDebug: LULUS (0 isu)"
+            else
+              LINT_SUMMARY="lintDebug: $LNT isu ($LNE error, $LNW warning, $LNI info)"
+              {
+                echo "lintDebug (maks 60; Fatal/Error dulu; dari lint-results-debug.xml):"
+                awk 'BEGIN { RS = "</issue>" } function dec(x) { gsub(/&quot;/, "\"", x); gsub(/&apos;/, "\047", x); gsub(/&lt;/, "<", x); gsub(/&gt;/, ">", x); gsub(/&amp;/, "\\&", x); return x } { if (!match($0, /[ \t\n]id="[^"]*"/)) next; id = substr($0, RSTART + 5, RLENGTH - 6); sev = "?"; if (match($0, /[ \t\n]severity="[^"]*"/)) sev = substr($0, RSTART + 11, RLENGTH - 12); msg = ""; if (match($0, /[ \t\n]message="[^"]*"/)) msg = dec(substr($0, RSTART + 10, RLENGTH - 11)); loc = "?"; li = index($0, "<location"); if (li > 0) { rest = substr($0, li); f = "?"; l = "0"; if (match(rest, /file="[^"]*"/)) f = substr(rest, RSTART + 6, RLENGTH - 7); if (match(rest, /line="[0-9]+"/)) l = substr(rest, RSTART + 6, RLENGTH - 7); sub(/.*\/com\/voltcare\/app\//, "", f); sub(/.*\/app\/src\//, "src/", f); loc = f ":" l } rank = 3; if (sev == "Fatal") rank = 0; else if (sev == "Error") rank = 1; else if (sev == "Warning") rank = 2; print rank " - " sev " " id " @ " loc " - " substr(msg, 1, 140) }' "$LINT_XML" 2>/dev/null | sort -s -k1,1n | cut -c3- | head -n 60
+              } >> report-static.tmp
+            fi
+          else
+            LINT_SUMMARY="lintDebug: NOT VERIFIED (lint-results-debug.xml tidak terbentuk; lihat kutipan log)"
+            echo "Berkas $LINT_XML tidak ada." >> report-static.tmp
+            NEED_STATIC_LOG=1
+          fi
+          if [ "$NEED_STATIC_LOG" = "1" ] || [ "$STATIC_EXIT" != "0" ]; then
+            { echo ""; excerpt gradle-static.log; } >> report-static.tmp
+          fi
+          if [ "$NEED_TYPED_LOG" = "1" ] || [ "$TYPED_EXIT" != "0" ]; then
+            { echo ""; excerpt gradle-typed.log; } >> report-static.tmp
+          fi
+
+          # --- Tes unit (JUnit XML Gradle): status HANYA dari laporan tes, bukan dari nama kelas di log ---
+          NEED_TEST_LOG=0
+          if ls "$TEST_DIR"/*.xml > /dev/null 2>&1; then
+            T_SUM=$(awk '/<testsuite / { match($0, / tests="[0-9]+"/); t += substr($0, RSTART + 8, RLENGTH - 9); match($0, / failures="[0-9]+"/); f += substr($0, RSTART + 11, RLENGTH - 12); match($0, / errors="[0-9]+"/); e += substr($0, RSTART + 9, RLENGTH - 10); match($0, / skipped="[0-9]+"/); s += substr($0, RSTART + 10, RLENGTH - 11) } END { print t + 0, f + 0, e + 0, s + 0 }' "$TEST_DIR"/*.xml)
+            set -- $T_SUM
+            T_TOTAL=${1:-0}; T_FAIL=$(( ${2:-0} + ${3:-0} )); T_SKIP=${4:-0}
+            if [ "$T_TOTAL" = "0" ]; then
+              TEST_SUMMARY="Tes unit: NOT VERIFIED (0 tes dieksekusi; lihat kutipan log)"
+              NEED_TEST_LOG=1
+            elif [ "$T_FAIL" = "0" ]; then
+              TEST_SUMMARY="Tes unit: LULUS ($T_TOTAL tes, $T_SKIP dilewati)"
+            else
+              TEST_SUMMARY="Tes unit: GAGAL ($T_FAIL gagal dari $T_TOTAL tes)"
+              {
+                echo "Tes gagal (maks 40):"
+                awk 'function dec(x) { gsub(/&quot;/, "\"", x); gsub(/&apos;/, "\047", x); gsub(/&lt;/, "<", x); gsub(/&gt;/, ">", x); gsub(/&amp;/, "\\&", x); return x } /<testcase / { match($0, /classname="[^"]*"/); c = substr($0, RSTART + 11, RLENGTH - 12); match($0, / name="[^"]*"/); n = dec(substr($0, RSTART + 7, RLENGTH - 8)); sub(/.*\./, "", c) } /<(failure|error) / { match($0, /message="[^"]*"/); m = dec(substr($0, RSTART + 9, RLENGTH - 10)); print "- " c "." n ": " substr(m, 1, 160) }' "$TEST_DIR"/*.xml | head -n 40
+              } >> report-test.tmp
+            fi
+          else
+            TEST_SUMMARY="Tes unit: NOT VERIFIED (laporan tes tidak terbentuk: kompilasi/tes gagal sebelum jalan; lihat kutipan log)"
+            echo "Direktori $TEST_DIR tidak ada / kosong." >> report-test.tmp
+            NEED_TEST_LOG=1
+          fi
+          if [ "$NEED_TEST_LOG" = "1" ] || { [ "$TEST_EXIT" != "0" ] && [ "${T_FAIL:-0}" = "0" ]; }; then
+            { echo ""; excerpt gradle-test.log; } >> report-test.tmp
+          fi
+
+          # --- Peringatan kompilator Kotlin: baris `w: file://...`, tanpa kode tes, dedupe ---
+          if grep -q -E '^> Task :app:compileDebugKotlin$' gradle-static.log gradle-typed.log gradle-arch.log gradle-spotbugs.log gradle-test.log 2>/dev/null; then
+            grep -h '^w: file://' gradle-static.log gradle-typed.log gradle-arch.log gradle-spotbugs.log gradle-test.log 2>/dev/null | grep -v -E '/src/(test|androidTest)/' | sed -E 's#^w: file://.*/com/voltcare/app/#w: #' | cut -c1-140 | sort -u > kwarn.list
+            KW=$(wc -l < kwarn.list | tr -d ' ')
+            KW=${KW:-0}
+            if [ "$KW" = "0" ]; then
+              KWARN_SUMMARY="Peringatan kompilator Kotlin: LULUS (0)"
+            else
+              KWD=$(grep -c 'deprecated' kwarn.list)
+              KWD=${KWD:-0}
+              KWARN_SUMMARY="Peringatan kompilator Kotlin: $KW ($KWD deprecated, $((KW - KWD)) lainnya)"
+              {
+                if [ "$((KW - KWD))" -gt 0 ]; then
+                  echo "Selain deprecated (maks 40):"
+                  grep -v 'deprecated' kwarn.list | head -n 40
+                fi
+                if [ "$KWD" -gt 0 ]; then
+                  echo "Deprecated (maks 40):"
+                  grep 'deprecated' kwarn.list | head -n 40
+                fi
+              } > report-kwarn.tmp
+            fi
+          else
+            KWARN_SUMMARY="Peringatan kompilator Kotlin: NOT VERIFIED (tak ada tugas :app:compileDebugKotlin yang dieksekusi / log tidak ada)"
+            echo "Tak ada baris '> Task :app:compileDebugKotlin' yang dieksekusi di gradle-static.log / gradle-typed.log / gradle-arch.log / gradle-spotbugs.log / gradle-test.log." > report-kwarn.tmp
+          fi
+
+          # --- WAKTU KOMPILASI & CACHE (Batch 1.0.86). Semua NON-BLOCKING: sumber data hilang -> baris `NOT VERIFIED`, bukan angka karangan. ---
+          TDIR="$RUNNER_TEMP/ci-timing"
+          : > report-timing.tmp
+          fmt_s() {
+            case "${1:-}" in ''|*[!0-9]*) echo "n/a"; return ;; esac
+            if [ "$1" -ge 60 ]; then echo "$(($1 / 60))m$(printf '%02d' $(($1 % 60)))s"; else echo "${1}s"; fi
+          }
+          # steps_report <run_id>: 1 baris status job + durasi tiap langkah SELESAI (>= 1 dtk) dari API Actions. Status 1 = API tak terbaca.
+          steps_report() {
+            out=$(timeout 40 gh api "repos/$REPO_FULL/actions/runs/$1/jobs" --jq '.jobs[0] | "JOB\t\(.name)\t\(.status)\t\(.conclusion // "-")\t\(((now - (.started_at | fromdateiso8601)) | floor))", ((.steps // [])[] | select(.started_at != null and .completed_at != null) | "STEP\t\((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601))\t\(.conclusion // "?")\t\(.name)")' 2>/dev/null) || return 1
+            [ -n "$out" ] || return 1
+            printf '%s\n' "$out" | awk -F'\t' '$1 == "JOB" { printf "  job \"%s\": %s", $2, $3; if ($3 == "in_progress") printf " (sudah %ss berjalan)", $5; else printf "/%s", $4; printf "\n" } $1 == "STEP" && $2 >= 1 { printf "  - %s: %ss%s\n", $4, $2, ($3 == "success" ? "" : " [" $3 "]") }'
+          }
+          # gradle_line <nama> <log> <label>: wall-clock invocation + baris BUILD Gradle + hitungan task + unduhan dependensi + status configuration cache.
+          gradle_line() {
+            row=$(grep -m1 "^$1|" "$TDIR/invocations.txt" 2>/dev/null)
+            if [ -z "$row" ]; then echo "- $3: NOT VERIFIED (invocation tidak tercatat)"; return; fi
+            secs=$(echo "$row" | cut -d'|' -f2)
+            rc=$(echo "$row" | cut -d'|' -f3)
+            bl=$(grep -h -m1 -E '^BUILD (SUCCESSFUL|FAILED)' "$2" 2>/dev/null | cut -c1-60)
+            tot=$(grep -c '^> Task ' "$2" 2>/dev/null); tot=${tot:-0}
+            utd=$(grep -c -E '^> Task .* (UP-TO-DATE|NO-SOURCE|SKIPPED)$' "$2" 2>/dev/null); utd=${utd:-0}
+            fcc=$(grep -c -E '^> Task .* FROM-CACHE$' "$2" 2>/dev/null); fcc=${fcc:-0}
+            dl=$(grep -c '^Download ' "$2" 2>/dev/null); dl=${dl:-0}
+            cc=$(grep -h -m1 -E '^Configuration cache entry (stored|reused)' "$2" 2>/dev/null | sed -E 's/^Configuration cache entry (stored|reused).*/\1/')
+            echo "- $3: $(fmt_s "$secs") (exit $rc) · ${bl:-baris BUILD tak ada} · task $tot (jalan $((tot - utd - fcc)), up-to-date $utd, dari-cache $fcc) · unduhan dependensi $dl · configuration cache: ${cc:-n/a}"
+            if [ -s "$TDIR/tasks-$1.txt" ]; then
+              st=$(sed -n 's/^START //p' "$TDIR/tasks-$1.txt" | head -n 1)
+              echo "    sebelum task pertama (konfigurasi + resolve + unduh): $(fmt_s "$st")"
+              awk -F'\t' 'NF == 2 && $1 + 0 >= 5 { printf "    ~%ss  %s\n", $1, $2 }' "$TDIR/tasks-$1.txt" | head -n 5
+            fi
+          }
+
+          CACHE_MB_RESTORE=$(cat "$TDIR/cache-mb-restore.txt" 2>/dev/null)
+          CACHE_MB_END=$(cat "$TDIR/cache-mb-end.txt" 2>/dev/null)
+          if [ "$CACHE_RESTORE_OUTCOME" != "success" ]; then
+            CACHE_SHORT="NOT VERIFIED"
+            CACHE_STATE="NOT VERIFIED (langkah restore: ${CACHE_RESTORE_OUTCOME:-tidak jalan})"
+          elif [ "$CACHE_HIT" = "true" ]; then
+            CACHE_SHORT="HIT persis"
+            CACHE_STATE="HIT persis (kunci commit ini sudah ada)"
+          elif [ -n "$CACHE_MATCHED" ]; then
+            CACHE_SHORT="HIT prefix"
+            CACHE_STATE="HIT prefix (entri terbaru workflow ini dari commit sebelumnya): $CACHE_MATCHED"
+          else
+            CACHE_SHORT="MISS"
+            CACHE_STATE="MISS (tak ada entri: build DINGIN, dependensi diunduh penuh)"
+          fi
+          case "$CACHE_SAVE_OUTCOME" in
+            success) SAVE_STATE="tersimpan (kunci gradle-v1-android-artifact-${COMMIT_SHA:0:7}...)" ;;
+            skipped)
+              if [ "$CACHE_HIT" = "true" ]; then SAVE_STATE="dilewati (HIT persis)"
+              elif [ "$CACHE_PREP_SAVE" = "false" ]; then SAVE_STATE="dilewati (cache < 200 MB, dianggap tak lengkap)"
+              else SAVE_STATE="dilewati (run dibatalkan / langkah ukur gagal)"; fi ;;
+            failure) SAVE_STATE="GAGAL disimpan (lihat anotasi/log langkah Save Gradle cache)" ;;
+            *) SAVE_STATE="NOT VERIFIED (${CACHE_SAVE_OUTCOME:-langkah tak jalan})" ;;
+          esac
+          INV_SUM=$(awk -F'|' '{ t += $2 } END { print t + 0 }' "$TDIR/invocations.txt" 2>/dev/null)
+          if JOB_LINES=$(steps_report "$RUN_ID"); then JOB_API_OK=0; else JOB_API_OK=1; fi
+          {
+            echo "Satuan: detik dinding (wall-clock). Langkah \"post\" (penutupan action) berjalan SETELAH laporan dirakit, jadi tidak tercatat di sini."
+            echo "Cache Gradle: $CACHE_STATE"
+            echo "  ukuran ~/.gradle/caches: ${CACHE_MB_RESTORE:-n/a} MB setelah restore -> ${CACHE_MB_END:-n/a} MB sebelum simpan · simpan: $SAVE_STATE"
+            echo "Runner: $(cat "$TDIR/runner.txt" 2>/dev/null || echo 'n/a (NOT VERIFIED)')"
+            echo "Invocation Gradle (jumlah $(fmt_s "$INV_SUM")); \"~Ns A -> B\" = selisih waktu header task A ke header berikutnya = PERKIRAAN lama A (paralel bisa menggeser):"
+            gradle_line static gradle-static.log "detekt + lintDebug"
+            gradle_line typed gradle-typed.log "detektDebug (typed)"
+            gradle_line arch gradle-arch.log "ArchUnit"
+            gradle_line spotbugs gradle-spotbugs.log "SpotBugs"
+            gradle_line test gradle-test.log "tes unit"
+            echo "Langkah workflow ini (API Actions, langkah selesai >= 1 dtk):"
+            if [ "$JOB_API_OK" = "0" ] && [ -n "$JOB_LINES" ]; then echo "$JOB_LINES"; else echo "  NOT VERIFIED (API Actions tak terbaca; token/izin/jaringan)"; fi
+            SIB_ID=$(timeout 40 gh api "repos/$REPO_FULL/actions/workflows/release.yml/runs?head_sha=$COMMIT_SHA&per_page=1" --jq '.workflow_runs[0].id // empty' 2>/dev/null)
+            echo "Workflow saudara release.yml (commit sama; rilis APK, kompilasi release/R8; bisa BELUM selesai saat laporan dirakit):"
+            if [ -n "$SIB_ID" ]; then
+              if SIB_LINES=$(steps_report "$SIB_ID") && [ -n "$SIB_LINES" ]; then echo "$SIB_LINES"; else echo "  NOT VERIFIED (run $SIB_ID ada tetapi langkahnya tak terbaca)"; fi
+            else
+              echo "  NOT VERIFIED (run release.yml untuk commit ini tak ditemukan)"
+            fi
+          } >> report-timing.tmp
+          if [ "$JOB_API_OK" = "0" ]; then
+            JOB_ELAPSED=$(printf '%s\n' "$JOB_LINES" | sed -n '1s/.*sudah \([0-9]*\)s berjalan.*/\1/p')
+          fi
+          TIMING_SUMMARY="Waktu & cache: job $(fmt_s "${JOB_ELAPSED:-}") · invocation Gradle $(fmt_s "$INV_SUM") · cache Gradle $CACHE_SHORT (${CACHE_MB_RESTORE:-n/a} MB)"
+
+          APP_NAME=$(grep -m1 'name="app_name"' app/src/main/res/values/strings.xml 2>/dev/null | sed -E 's/.*>([^<]*)<.*/\1/')
+          APPLICATION_ID=$(grep -m1 'applicationId' app/build.gradle.kts 2>/dev/null | sed -E 's/.*"([^"]+)".*/\1/')
+          GRADLE_ROOT=$(grep -m1 'rootProject.name' settings.gradle.kts 2>/dev/null | sed -E 's/.*"([^"]+)".*/\1/')
+          RESUME_POINT=$(awk '/^## \[RESUME POINT\]/{f=1;next} f&&NF{print;exit}' PROJECT_STATE.md 2>/dev/null | cut -c1-200)
+          COMMIT_SUBJECT=$(git log -1 --pretty=%s 2>/dev/null | cut -c1-120)
+
+          {
+            echo "=== LAPORAN EVALUASI UNTUK CLAUDE ==="
+            echo "Dibuat (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo ""
+            echo "--- PENANDA PROYEK (WAJIB cocok sebelum dipakai) ---"
+            echo "PROJECT=$REPO_NAME"
+            echo "APP_NAME=${APP_NAME:-n/a}"
+            echo "APPLICATION_ID=${APPLICATION_ID:-n/a}"
+            echo "GRADLE_ROOT_PROJECT=${GRADLE_ROOT:-n/a}"
+            echo "RESUME_POINT=${RESUME_POINT:-n/a}"
+            echo "COMMIT_SUBJECT=${COMMIT_SUBJECT:-n/a}"
+            echo "COMMIT=$COMMIT_SHA"
+            echo "BRANCH=$REF_NAME"
+            echo "RUN_NUMBER=$RUN_NUMBER (counter workflow laporan; BUKAN versionCode APK) · RUN_ID=$RUN_ID"
+            echo "DETEKT_TYPED_DIAG=$DETEKT_TYPED_DIAG"
+            echo "Gradle exit: detekt+lintDebug=$STATIC_EXIT · detektDebug=$TYPED_EXIT · ArchUnit=$ARCH_EXIT · SpotBugs=$SPOTBUGS_EXIT · tes unit=$TEST_EXIT"
+            echo ""
+            echo "--- RINGKASAN ---"
+            echo "$ARCH_SUMMARY"
+            echo "$SARIF_SUMMARY"
+            echo "$DET_SUMMARY"
+            echo "$DETT_SUMMARY"
+            echo "$LINT_SUMMARY"
+            echo "$TEST_SUMMARY"
+            echo "$KWARN_SUMMARY"
+            echo "$TIMING_SUMMARY"
+            echo "Catatan: NOT VERIFIED = alat tidak jalan / laporan tidak ada; BUKAN berarti bersih."
+            echo ""
+            echo "--- WAKTU KOMPILASI & CACHE ---"
+            cat report-timing.tmp
+            if [ "$A_VIOL" != "0" ] || [ "$NEED_ARCH_LOG" = "1" ] || [ "$ARCH_EXIT" != "0" ]; then
+              echo ""
+              echo "--- ARSITEKTUR (ARCHUNIT) ---"
+              cat report-arch.tmp
+            fi
+            if [ -s report-sarif.tmp ]; then
+              echo ""
+              echo "--- KUALITAS KODE (SPOTBUGS · SARIF) ---"
+              cat report-sarif.tmp
+            fi
+            if [ -s report-static.tmp ]; then
+              echo ""
+              echo "--- STATIC ANALYSIS (DETEKT · LINT) ---"
+              cat report-static.tmp
+            fi
+            if [ -s report-test.tmp ]; then
+              echo ""
+              echo "--- TES UNIT ---"
+              cat report-test.tmp
+            fi
+            if [ -s report-kwarn.tmp ]; then
+              echo ""
+              echo "--- PERINGATAN KOMPILATOR KOTLIN ---"
+              cat report-kwarn.tmp
+            fi
+          } > laporan-untuk-claude.txt
+
+          echo "::notice::$ARCH_SUMMARY · $SARIF_SUMMARY · $DET_SUMMARY · $DETT_SUMMARY · $LINT_SUMMARY · $TEST_SUMMARY · $KWARN_SUMMARY · $TIMING_SUMMARY"
+          {
+            echo "### 🔎 Laporan untuk Claude (non-blocking)"
+            echo ""
+            echo "- $ARCH_SUMMARY"
+            echo "- $SARIF_SUMMARY"
+            echo "- $DET_SUMMARY"
+            echo "- $DETT_SUMMARY"
+            echo "- $LINT_SUMMARY"
+            echo "- $TEST_SUMMARY"
+            echo "- $KWARN_SUMMARY"
+            echo "- $TIMING_SUMMARY"
+            echo "- Artifact: \`VLT_laporan-untuk-claude_run${RUN_NUMBER}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat laporan-untuk-claude.txt
+
+      # 3. Artifact resmi GitHub (berkas tunggal .txt; mudah diunduh di HP lalu diunggah ke Claude).
+      - name: Upload Report for Claude
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          # Nama artifact pakai SINGKATAN proyek `VLT` (= VoltCare) + jenis berkas + nomor run, supaya UI GitHub tidak memotong nama dan
+          # menutupi info setelahnya. Pola yang sama dgn Boomly (AEP) dan Sortify (SRT).
+          name: VLT_laporan-untuk-claude_run${{ github.run_number }}
+          path: laporan-untuk-claude.txt
+          retention-days: 7
+          if-no-files-found: warn
