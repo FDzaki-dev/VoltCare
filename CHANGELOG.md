@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.15] - 2026-12-08
+### Fixed
+- Temuan audit #8 (UX_AUDIT): ikon `NavigationBarItem` di bar tab bawah tidak lagi memakai `contentDescription = tab.label` (duplikat dengan label yang sudah tampil, sehingga TalkBack membaca nama tab dua kali). Kini `contentDescription = null` (ikon dekoratif); nama tab dibaca sekali dari label. Hanya `NavGraph.kt` (1 baris, Protected, edit parsial).
+### Note
+- NOT VERIFIED di CI dan di device (TalkBack). Harapan laporan berikutnya: lint 14, SpotBugs 0, peringatan kompilator 0.
+- Terverifikasi sebelumnya: Batch 1.0.14 lolos CI run 14 (SpotBugs 0 = filter terbukti; detekt 0, ArchUnit 10/0, tes 1, lint 14, peringatan kompilator 0).
+
 ## [v1.0.58-batch1.0.14] - 2026-12-08
 ### Fixed
 - `config/spotbugs/exclude.xml`: filter 1 titik SpotBugs dari laporan CI run 13 (`SA_FIELD_SELF_ASSIGNMENT` pada `UpdateViewModel$startDownload$1.L$0`, sumber `UpdateScreen.kt:75`). Penyebab: `L$0` adalah field spill state-machine coroutine buatan kompilator Kotlin; titik suspend kedua (`previous?.join()`, Batch 1.0.13) membuat variabel yang sama di-spill dua kali. Dibatasi ke pola kelas `UpdateViewModel$startDownload$N` + field `L$0`.

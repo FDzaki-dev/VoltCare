@@ -75,7 +75,8 @@ fun VoltCareNavGraph() {
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(tabIcon(tab), contentDescription = tab.label) },
+                        // Batch 1.0.15 (audit #8): ikon dekoratif; nama tab dibaca sekali dari `label` di bawah.
+                        icon = { Icon(tabIcon(tab), contentDescription = null) },
                         label = { Text(tab.label) }
                     )
                 }
