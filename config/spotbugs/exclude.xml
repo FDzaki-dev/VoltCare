@@ -153,4 +153,17 @@
     <Match>
         <Bug pattern="NM_METHOD_NAMING_CONVENTION"/>
     </Match>
+
+    <!-- Batch 1.0.14 (run 13, 1 titik): SA_FIELD_SELF_ASSIGNMENT di UpdateScreen.kt:75 (`previous?.join()` dalam `startDownload`), field
+         `com.voltcare.app.ui.screens.update.UpdateViewModel$startDownload$1.L$0`. Bukti: (1) `L$0` = field spill state-machine coroutine buatan
+         kompilator Kotlin, bukan kode tulisan tangan (pencarian `L$0` di source kosong); `$startDownload$1` = suspend-lambda dari
+         `viewModelScope.launch` di startDownload. (2) Batch 1.0.12 (satu titik suspend: downloadUpdate) = SpotBugs 0; Batch 1.0.13 menambah titik
+         suspend kedua `previous?.join()` (baris 75 = baris temuan), sehingga kompilator men-spill variabel yang sama dua kali ke `L$0`.
+         (3) Source baris 69-88 tidak berisi assignment `x = x`. Dibatasi ke pola kelas `UpdateViewModel$startDownload$N` + field `L$0`;
+         assignment diri di kode tulisan tangan tetap dilaporkan. -->
+    <Match>
+        <Bug pattern="SA_FIELD_SELF_ASSIGNMENT"/>
+        <Class name="~com\.voltcare\.app\.ui\.screens\.update\.UpdateViewModel\$startDownload\$\d+"/>
+        <Field name="L$0"/>
+    </Match>
 </FindBugsFilter>

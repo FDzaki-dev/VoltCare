@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.14] - 2026-12-08
+### Fixed
+- `config/spotbugs/exclude.xml`: filter 1 titik SpotBugs dari laporan CI run 13 (`SA_FIELD_SELF_ASSIGNMENT` pada `UpdateViewModel$startDownload$1.L$0`, sumber `UpdateScreen.kt:75`). Penyebab: `L$0` adalah field spill state-machine coroutine buatan kompilator Kotlin; titik suspend kedua (`previous?.join()`, Batch 1.0.13) membuat variabel yang sama di-spill dua kali. Dibatasi ke pola kelas `UpdateViewModel$startDownload$N` + field `L$0`.
+### Note
+- 0 kode app, 0 perubahan perilaku; versionName tetap 1.0.58. Efek filter (SpotBugs -> 0) NOT VERIFIED sampai laporan CI berikutnya; harapan: lint 14, peringatan kompilator 0.
+- Terverifikasi sebelumnya: Batch 1.0.13 lolos CI run 13 (detekt/detektDebug 0, ArchUnit 10/0, tes 1, lint 14, peringatan kompilator 0); satu-satunya sisa adalah temuan SpotBugs di atas.
+
 ## [v1.0.58-batch1.0.13] - 2026-12-08
 ### Added
 - #36 In-app updater: dialog "Mengecek pembaruan..." dan "Mengunduh..." kini punya tombol "Batal". Batal menghentikan cek/unduh, menutup dialog, dan menghapus APK parsial; progress yang tertinggal tidak memunculkan dialog lagi. Unduhan baru menunggu unduhan lama yang dibatalkan benar-benar berhenti (mencegah dua penulis ke berkas APK yang sama).
