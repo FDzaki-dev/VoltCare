@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.13] - 2026-12-08
+### Added
+- #36 In-app updater: dialog "Mengecek pembaruan..." dan "Mengunduh..." kini punya tombol "Batal". Batal menghentikan cek/unduh, menutup dialog, dan menghapus APK parsial; progress yang tertinggal tidak memunculkan dialog lagi. Unduhan baru menunggu unduhan lama yang dibatalkan benar-benar berhenti (mencegah dua penulis ke berkas APK yang sama).
+### Note
+- Berkas: `UpdateScreen.kt` (ViewModel + dialog), `UpdateManager.kt` (`ensureActive()` di loop unduh; `CancellationException` dilempar ulang setelah hapus APK parsial), `strings.xml` (`update_cancel`). Dialog menutup seketika; permintaan jaringan yang sedang menunggu berhenti paling lambat saat timeout OkHttp (connect 15 dtk / read 20 dtk).
+- NOT VERIFIED di CI (kompilasi, lintDebug, detekt, ArchUnit) dan di device. Harapan laporan berikutnya: lint tetap 14, peringatan kompilator 0.
+- Terverifikasi sebelumnya: Batch 1.0.12 lolos CI (run 12: lint 14, semua alat exit 0, peringatan kompilator 0).
+
 ## [v1.0.58-batch1.0.12] - 2026-12-08
 ### Added
 - #34 Drain Analyzer: menyalakan switch "Auto-Hibernate Terjadwal" kini membuka dialog "Aktifkan Auto-Hibernate?" ("Aktifkan" / "Batal") yang menjelaskan force stop tiap 30 menit pada app whitelist; penjadwalan baru dimulai setelah "Aktifkan". Mematikan switch tetap langsung. Hanya `DrainScreen.kt`; dialog tahan rotasi (`rememberSaveable`).

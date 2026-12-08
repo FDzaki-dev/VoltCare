@@ -18,6 +18,7 @@
     <string name="update_install">Instal</string>
     <string name="update_failed_title">Gagal Update</string>
     <string name="update_close">Tutup</string>
+    <string name="update_cancel">Batal</string>
 
     <string name="shizuku_status_action">Status Shizuku</string>
     <string name="shizuku_not_installed_title">Shizuku Belum Terpasang</string>

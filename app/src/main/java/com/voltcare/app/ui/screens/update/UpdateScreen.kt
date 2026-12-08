@@ -22,9 +22,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.voltcare.app.R
 import com.voltcare.app.util.UpdateManager
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -40,17 +43,21 @@ sealed class UpdateUiState {
 }
 
 /**
- * ViewModel in-app updater. Murni orkestrasi ke [UpdateManager] (Batch 19/20, tidak disentuh
- * di batch ini) — cek rilis, download dengan progress, lalu trigger install.
+ * ViewModel in-app updater. Murni orkestrasi ke [UpdateManager] — cek rilis, download dengan
+ * progress, lalu trigger install. Batch 1.0.13 (#36): cek/unduh yang sedang berjalan bisa dibatalkan
+ * lewat [cancelUpdate].
  */
 class UpdateViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
     val uiState: StateFlow<UpdateUiState> = _uiState.asStateFlow()
 
+    private var checkJob: Job? = null
+    private var downloadJob: Job? = null
+
     fun checkForUpdate() {
         _uiState.value = UpdateUiState.Checking
-        viewModelScope.launch {
+        checkJob = viewModelScope.launch {
             _uiState.value = when (val result = UpdateManager.checkForUpdate(getApplication())) {
                 is UpdateManager.UpdateCheckResult.Available -> UpdateUiState.Available(result.info)
                 is UpdateManager.UpdateCheckResult.UpToDate -> UpdateUiState.UpToDate
@@ -61,14 +68,30 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
 
     fun startDownload(info: UpdateManager.UpdateInfo) {
         _uiState.value = UpdateUiState.Downloading(info, 0)
-        viewModelScope.launch {
+        // Tunggu unduhan sebelumnya yang sudah dibatalkan tapi bacaan jaringannya belum kembali, supaya
+        // dua unduhan tidak menulis/menghapus berkas APK yang sama bersamaan.
+        val previous = downloadJob
+        downloadJob = viewModelScope.launch {
+            previous?.join()
             when (val result = UpdateManager.downloadUpdate(getApplication(), info) { percent ->
-                _uiState.value = UpdateUiState.Downloading(info, percent)
+                // Abaikan progress dari unduhan yang sudah dibatalkan, jangan sampai menghidupkan dialog lagi.
+                if (isActive) {
+                    _uiState.update { current ->
+                        if (current is UpdateUiState.Downloading) UpdateUiState.Downloading(info, percent) else current
+                    }
+                }
             }) {
                 is UpdateManager.DownloadResult.Success -> _uiState.value = UpdateUiState.ReadyToInstall(result.file)
                 is UpdateManager.DownloadResult.Failed -> _uiState.value = UpdateUiState.Failed(result.message)
             }
         }
+    }
+
+    /** Batalkan cek/unduh yang sedang berjalan lalu tutup dialog (state kembali Idle). */
+    fun cancelUpdate() {
+        checkJob?.cancel()
+        downloadJob?.cancel()
+        _uiState.value = UpdateUiState.Idle
     }
 
     fun dismiss() {
@@ -93,7 +116,7 @@ fun UpdateCheckAction(viewModel: UpdateViewModel = viewModel()) {
         is UpdateUiState.Idle -> Unit
         is UpdateUiState.Checking -> AlertDialog(
             onDismissRequest = { },
-            confirmButton = { },
+            confirmButton = { TextButton(onClick = { viewModel.cancelUpdate() }) { Text(stringResource(R.string.update_cancel)) } },
             title = { Text(stringResource(R.string.update_checking_title)) },
             text = { CircularProgressIndicator() }
         )
@@ -114,7 +137,7 @@ fun UpdateCheckAction(viewModel: UpdateViewModel = viewModel()) {
         )
         is UpdateUiState.Downloading -> AlertDialog(
             onDismissRequest = { },
-            confirmButton = { },
+            confirmButton = { TextButton(onClick = { viewModel.cancelUpdate() }) { Text(stringResource(R.string.update_cancel)) } },
             title = { Text(stringResource(R.string.update_downloading_title, s.percent)) },
             text = { LinearProgressIndicator(progress = { s.percent / 100f }, modifier = Modifier.fillMaxWidth()) }
         )

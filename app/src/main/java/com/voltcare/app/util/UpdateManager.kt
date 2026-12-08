@@ -6,7 +6,9 @@ import android.net.Uri
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -204,6 +206,8 @@ object UpdateManager {
                 val source = responseBody.source()
                 destFile.sink().buffer().use { sink ->
                     while (true) {
+                        // Batch 1.0.13 (#36): berhenti segera bila unduhan dibatalkan user (tombol Batal).
+                        ensureActive()
                         // Baca max BUFFER_SIZE (8KB) per iterasi ke buffer internal sink,
                         // lalu emit() ke disk — TIDAK PERNAH menampung seluruh body di RAM.
                         val read = source.read(sink.buffer, BUFFER_SIZE)
@@ -223,6 +227,10 @@ object UpdateManager {
 
                 DownloadResult.Success(destFile)
             }
+        } catch (e: CancellationException) {
+            // Dibatalkan user: buang file parsial lalu lempar ulang supaya coroutine benar-benar berhenti.
+            if (destFile.exists() && !destFile.delete()) Log.w(TAG, "Gagal menghapus file parsial: ${destFile.name}")
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Gagal download update", e)
             // buang file parsial, jangan sisakan sampah
