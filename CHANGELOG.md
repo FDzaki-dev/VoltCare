@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.19] - 2026-12-08
+### Docs
+- Housekeeping dokumen, 0 kode app, 0 perubahan perilaku: `PROJECT_STATE.md` disinkronkan dengan laporan CI run 18 dan dirampingkan (hasil laporan CI + run release Batch 1.0.5-1.0.17 dipindah verbatim ke `docs/archive/PROJECT_STATE_CI-history_Batch1.0.5-1.0.17.md`; fakta aktifnya diringkas di bagian 2). `FILE_MANIFEST.txt` memuat arsip baru.
+### Note
+- versionName tetap 1.0.58. Tidak ada item antrean aktif; langkah berikut = uji device Batch 1.0.11-1.0.18 atau permintaan user (roadmap restyle iOS #38-#41 / opsional).
+- Terverifikasi sebelumnya: Batch 1.0.18 lolos CI run 18 (semua alat exit 0; SpotBugs 0, detekt/detektDebug 0, ArchUnit 10/0, tes 1, lint 15, peringatan kompilator 0). #42 tuntas: tidak ada sisa `collectAsState()` di source.
+
 ## [v1.0.58-batch1.0.18] - 2026-12-08
 ### Changed
 - #42 (bagian 2/2) layar Aturan, dialog Update, dan ikon status Shizuku kini memakai `collectAsStateWithLifecycle()` (sebelumnya `collectAsState()`): koleksi state berhenti saat app di background dan lanjut saat kembali, tanpa mengubah tampilan atau logika. Dengan ini tidak ada lagi `collectAsState()` di source.

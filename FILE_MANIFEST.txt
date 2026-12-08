@@ -16,6 +16,7 @@ ROOT
 
 docs/archive/
   PROJECT_STATE_Batch1-95.md  (riwayat lengkap, verbatim)
+  PROJECT_STATE_CI-history_Batch1.0.5-1.0.17.md  (hasil CI + release Batch 1.0.5-1.0.17, verbatim; Batch 1.0.19)
 
 .github/workflows/
   release.yml
