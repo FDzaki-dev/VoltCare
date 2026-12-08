@@ -7,19 +7,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.voltcare.app.util.HapticHelper
+import com.voltcare.app.util.RecentsHelper
 
 @Composable
 fun DashboardScreen(
@@ -112,6 +121,8 @@ fun DashboardScreen(
                 )
             }
 
+            RecentsToggleCard()
+
             Button(
                 onClick = { viewModel.startCalibration() },
                 enabled = !calibrating,
@@ -119,6 +130,53 @@ fun DashboardScreen(
             ) {
                 Text(if (calibrating) "Kalibrasi berjalan..." else "Mulai Kalibrasi")
             }
+    }
+}
+
+/**
+ * Batch 1.0.20: saklar "Sembunyikan dari Recent Apps". Seluruh baris bisa disentuh (`toggleable`, role Switch) sehingga
+ * TalkBack membaca satu kontrol; `Switch` hanya visual. Status dibaca dari [RecentsHelper] (SharedPreferences) tiap
+ * komposisi baru, jadi tahan rotasi dan process recreation.
+ */
+@Composable
+private fun RecentsToggleCard() {
+    val context = LocalContext.current
+    var excluded by remember { mutableStateOf(RecentsHelper.isExcluded(context)) }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = excluded,
+                    role = Role.Switch,
+                    onValueChange = { checked ->
+                        excluded = checked
+                        HapticHelper.toggle(context, checked)
+                        RecentsHelper.setExcluded(context, checked)
+                    }
+                )
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Sembunyikan dari Recent Apps",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = if (excluded) {
+                        "Aktif: VoltCare tidak tampil di daftar aplikasi terbaru. Pemantauan baterai tetap berjalan."
+                    } else {
+                        "Mati: VoltCare tampil di daftar aplikasi terbaru."
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            Switch(checked = excluded, onCheckedChange = null)
+        }
     }
 }
 

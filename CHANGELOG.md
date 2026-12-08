@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.20] - 2026-12-08
+### Added
+- Saklar "Sembunyikan dari Recent Apps" (kartu di Dashboard, default mati). Dinyalakan: VoltCare tidak tampil di daftar aplikasi terbaru; dimatikan: tampil lagi. Berlaku langsung tanpa restart dan tetap setelah app ditutup paksa atau perangkat dihidupkan ulang (pilihan disimpan, diterapkan ulang tiap `MainActivity` dibuat). Memakai `ActivityManager.AppTask.setExcludeFromRecents` hanya pada task `MainActivity`; layar alarm tidak terpengaruh.
+- Getar konfirmasi saat saklar ditekan (nyala = 2 denyut, mati = 1 denyut) via `Vibrator` amplitudo maksimum, bukan efek bawaan sistem yang di sebagian perangkat lemah atau tidak bergetar.
+### Note
+- Berkas: `util/RecentsHelper.kt` (baru), `util/HapticHelper.kt` (baru), `MainActivity.kt` (Protected, edit parsial: 1 import + 1 panggilan), `ui/screens/dashboard/DashboardScreen.kt`. Pemantauan baterai, alarm, dan `stopWithTask=false` tidak berubah. versionName tetap 1.0.58.
+- NOT VERIFIED di CI (kompilasi, lintDebug, detekt, ArchUnit, SpotBugs) dan di device (Recent Apps, tahan rotasi/tutup paksa, kekuatan getar). Harapan laporan berikutnya: lint 15, SpotBugs 0, detekt 0, peringatan kompilator 0.
+
 ## [v1.0.58-batch1.0.19] - 2026-12-08
 ### Docs
 - Housekeeping dokumen, 0 kode app, 0 perubahan perilaku: `PROJECT_STATE.md` disinkronkan dengan laporan CI run 18 dan dirampingkan (hasil laporan CI + run release Batch 1.0.5-1.0.17 dipindah verbatim ke `docs/archive/PROJECT_STATE_CI-history_Batch1.0.5-1.0.17.md`; fakta aktifnya diringkas di bagian 2). `FILE_MANIFEST.txt` memuat arsip baru.

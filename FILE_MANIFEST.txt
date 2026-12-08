@@ -58,5 +58,6 @@ app/src/main/java/com/voltcare/app/
   service/BatteryMonitorService.kt
   receiver/{BootReceiver,AlarmCheckReceiver}.kt
   util/{BatteryUtils,CrashLogger,UsageStatsHelper,CsvExporter}.kt
+  util/{RecentsHelper,HapticHelper}.kt  (Batch 1.0.20)
   util/{UpdateManager,ShizukuManager,BatteryStatsParser,HibernateWorker}.kt
   util/{AlarmPlayer,AutostartHelper}.kt

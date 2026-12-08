@@ -19,6 +19,7 @@ import com.voltcare.app.navigation.VoltCareNavGraph
 import com.voltcare.app.service.BatteryMonitorService
 import com.voltcare.app.ui.theme.VoltCareTheme
 import com.voltcare.app.util.AutostartHelper
+import com.voltcare.app.util.RecentsHelper
 
 class MainActivity : ComponentActivity() {
 
@@ -33,6 +34,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         super.onCreate(savedInstanceState)
+
+        // Batch 1.0.20: terapkan pilihan saklar "Sembunyikan dari Recent Apps" ke task ini.
+        RecentsHelper.applySaved(this)
 
         ensureNotificationPermissionThenStartService()
         requestIgnoreBatteryOptimization()
