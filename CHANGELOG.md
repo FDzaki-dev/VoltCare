@@ -1,6 +1,17 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.5] - 2026-12-08
+### Fixed
+- `release.yml`: kegagalan Gradle kini terdeteksi. Langkah build sebelumnya `gradle ... | tee gradle-build.log` di shell default (`bash -e`, tanpa pipefail menurut dokumentasi GitHub) sehingga exit code langkah = exit code `tee` (0) → `steps.build.outcome` tak pernah `failure` → artifact `log_fail_*` dan langkah Abort tak pernah terpicu; job baru gagal di "Verify APK is signed". Kini `shell: bash` + exit code Gradle dibaca eksplisit (`${PIPESTATUS[0]}`) dan langkah `exit` dengan kode itu. `--stacktrace` ditambahkan (hanya menambah keluaran saat gagal).
+### Added
+- `release.yml`: artifact `VLT_waktu-build_run<N>` (waktu dinding Gradle, baris BUILD, hitungan task jalan/up-to-date/dari-cache, unduhan, task gagal + galat `e:`; selalu diunggah) dan ringkasan waktu di halaman run; artifact `VLT_apk_v<ver>_run<N>` (APK signed, diunggah sebelum Release, `continue-on-error`); `log_fail_<ver>_<run>` kini juga membawa `build-timing.txt`. Retensi 7 hari.
+- `android-artifact.yml` (laporan CI): baris `release.yml: SUKSES/GAGAL/BELUM SELESAI/NOT VERIFIED` di RINGKASAN dan, bila job `release.yml` gagal, bagian `LOG GAGAL release.yml (KUTIPAN)` (anotasi `##[error]`, blok FAILURE Gradle, ekor keluaran Gradle tanpa stack frame) dari API log job; langkah gagal berdurasi <1 dtk kini tampil di daftar langkah.
+### Note
+- Kode aplikasi tidak berubah (`versionName` tetap 1.0.58).
+- Hasil laporan CI run 4 (Batch 1.0.4): SpotBugs 2 -> 0, semua alat analisis LULUS. `release.yml` pada commit yang sama GAGAL; AKAR KEGAGALAN BUILD NOT VERIFIED (log tak pernah terunggah).
+- NOT VERIFIED: perilaku langkah/artifact baru di runner GitHub (diuji lokal dengan `gradle`/`gh` tiruan saja).
+
 ## [v1.0.58-batch1.0.4] - 2026-12-08
 ### Changed
 - `config/spotbugs/exclude.xml`: filter 2 titik SpotBugs terakhir (`NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di `AlarmCheckReceiver.checkAndFire` dan `BatteryMonitorService.evaluateRules`), dibatasi Class+Method. Penyebab: `RuleDao.enabledOnce()` adalah `suspend` yang mengembalikan `List` non-null, diiterasi `forEach` inline (nomor baris laporan 338/489 di luar panjang berkas = kode hasil inline). Kode aplikasi tidak berubah.

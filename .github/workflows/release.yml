@@ -64,26 +64,89 @@ jobs:
       # continue-on-error + log direkam ke file (bukan cuma stdout job) supaya step
       # berikutnya bisa cek status build sekaligus upload log lengkapnya sbg artifact
       # sebelum job diberhentikan (Pending Queue #9, diminta user di Batch 15).
+      #
+      # [Batch 1.0.5] AKAR MASALAH artifact `log_fail_*` tak pernah muncul: `gradle ... | tee` berjalan di shell default (`bash -e {0}`,
+      # TANPA pipefail menurut dokumentasi GitHub), jadi exit code step = exit code `tee` (selalu 0) -> `steps.build.outcome` tak pernah
+      # `failure` -> upload log dilewati, job baru jatuh di "Verify APK is signed" (APK tak ada). Klaim Batch 16 "shell default sudah
+      # pipefail" tak pernah diuji (log Batch 22 = ZIP log dari UI, bukan artifact). Perbaikan: `shell: bash` + exit code Gradle dibaca
+      # EKSPLISIT lewat `${PIPESTATUS[0]}` (benar di shell mana pun) lalu step `exit` dengan kode itu. Step yang sama menulis
+      # `build-timing.txt` (waktu dinding Gradle, baris BUILD, hitungan task, task gagal) -> artifact `VLT_waktu-build_run<N>` + ringkasan run.
+      # `--stacktrace` hanya menambah keluaran SAAT gagal (bukan mengubah hasil build). Rollback: kembalikan `run:` satu baris + hapus 3 step upload baru.
       - name: Build signed release APK
         id: build
         continue-on-error: true
+        shell: bash
         env:
           ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/keystore/release.keystore
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.KEYALIAS || secrets.KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.KEY_PASSWORD }}
-        run: gradle :app:assembleRelease --no-daemon 2>&1 | tee gradle-build.log
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+        run: |
+          set +e
+          T0=$(date +%s)
+          gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle-build.log
+          RC=${PIPESTATUS[0]}
+          T1=$(date +%s)
+          RC=${RC:-1}
+          SECS=$((T1 - T0))
+          if [ "$RC" = "0" ]; then RESULT="SUKSES"; else RESULT="GAGAL (exit $RC)"; fi
+          BL=$(grep -h -m1 -E '^BUILD (SUCCESSFUL|FAILED)' gradle-build.log 2>/dev/null | cut -c1-60)
+          TOT=$(grep -c '^> Task ' gradle-build.log 2>/dev/null); TOT=${TOT:-0}
+          UTD=$(grep -c -E '^> Task .* (UP-TO-DATE|NO-SOURCE|SKIPPED)$' gradle-build.log 2>/dev/null); UTD=${UTD:-0}
+          FCC=$(grep -c -E '^> Task .* FROM-CACHE$' gradle-build.log 2>/dev/null); FCC=${FCC:-0}
+          DL=$(grep -c '^Download ' gradle-build.log 2>/dev/null); DL=${DL:-0}
+          {
+            echo "=== WAKTU KOMPILASI RELEASE APK ==="
+            echo "Dibuat (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Hasil: $RESULT"
+            echo "Versi: ${VERSION_NAME:-n/a} · run #${GITHUB_RUN_NUMBER:-n/a} · commit ${GITHUB_SHA:-n/a}"
+            echo "Gradle assembleRelease (wall-clock): ${SECS}s · ${BL:-baris BUILD tak ada}"
+            echo "Task: total $TOT (jalan $((TOT - UTD - FCC)), up-to-date $UTD, dari-cache $FCC) · unduhan dependensi $DL"
+            echo "Runner: $(nproc 2>/dev/null || echo '?') vCPU, $(free -m 2>/dev/null | awk '/^Mem:/ {print $2}') MB RAM"
+            if [ "$RC" != "0" ]; then
+              echo "Task gagal:"
+              grep -E '^> Task .* FAILED' gradle-build.log 2>/dev/null | head -n 10
+              echo "Galat kompilasi (e:, maks 15):"
+              grep -E '^e: ' gradle-build.log 2>/dev/null | head -n 15
+            fi
+          } > build-timing.txt
+          {
+            echo "### ⏱ Build release APK: $RESULT"
+            echo ""
+            echo '```'
+            cat build-timing.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$RC"
+
+      # [Batch 1.0.5] Waktu kompilasi SELALU diunggah (sukses maupun gagal), berkas teks kecil.
+      - name: Upload build timing artifact
+        if: ${{ !cancelled() && hashFiles('build-timing.txt') != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: VLT_waktu-build_run${{ github.run_number }}
+          path: build-timing.txt
+          retention-days: 7
+          if-no-files-found: warn
 
       # --- Compile Failure Log Capture (Pending Queue #9) ---
       # Upload sbg GitHub Actions artifact (BUKAN Release, sesuai permintaan user)
       # supaya debug hotfix berikutnya tidak perlu user download log manual dari UI Actions.
+      # [Batch 1.0.5] Kini benar-benar terpicu (lihat catatan di step build). `continue-on-error` agar kegagalan upload tak
+      # menutupi step "Abort" di bawah; berkas ringkasan waktu ikut dibundel.
       - name: Upload failure log artifact
         if: steps.build.outcome == 'failure'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: log_fail_${{ steps.version.outputs.version }}_${{ github.run_number }}
-          path: gradle-build.log
+          path: |
+            gradle-build.log
+            build-timing.txt
           retention-days: 7
+          if-no-files-found: warn
 
       - name: Abort on build failure
         if: steps.build.outcome == 'failure'
@@ -122,6 +185,18 @@ jobs:
           mv "$SRC" "$DIR/$NEW_NAME"
           echo "path=$DIR/$NEW_NAME" >> "$GITHUB_OUTPUT"
           echo "Asset di-rename jadi: $NEW_NAME"
+
+      # [Batch 1.0.5] APK signed juga diunggah sbg Actions artifact SEBELUM tahap Release, supaya build tetap bisa diambil walau publikasi
+      # Release gagal. `continue-on-error`: jalur Release (produksi) tak boleh terganggu artifact tambahan. APK sudah terkompresi -> level 0.
+      - name: Upload APK artifact
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: VLT_apk_v${{ steps.version.outputs.version }}_run${{ github.run_number }}
+          path: ${{ steps.rename.outputs.path }}
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: warn
 
       - name: Clean up keystore
         if: always()
