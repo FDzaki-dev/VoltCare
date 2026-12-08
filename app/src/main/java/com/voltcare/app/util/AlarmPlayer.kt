@@ -97,15 +97,11 @@ object AlarmPlayer {
             ensureAudibleAlarmVolume(context)
             val uri: Uri = resolveUri(customSoundUri)
             val ringtone = RingtoneManager.getRingtone(context, uri) ?: return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                ringtone.audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                ringtone.isLooping = loop
-            }
+            ringtone.audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            ringtone.isLooping = loop
             ringtone.play()
             activeRingtone = ringtone
             activeRuleId = ruleId
@@ -211,19 +207,14 @@ object AlarmPlayer {
             if (!vibrator.hasVibrator()) return
             activeVibrator = vibrator
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val effect = if (loop) {
-                    // Pola getar-jeda diulang terus (repeat index 0) selaras nada yang looping,
-                    // dihentikan bareng stop() saat user pencet "Matikan Alarm".
-                    VibrationEffect.createWaveform(longArrayOf(700, 300), 0)
-                } else {
-                    VibrationEffect.createOneShot(700, VibrationEffect.DEFAULT_AMPLITUDE)
-                }
-                vibrator.vibrate(effect)
+            val effect = if (loop) {
+                // Pola getar-jeda diulang terus (repeat index 0) selaras nada yang looping,
+                // dihentikan bareng stop() saat user pencet "Matikan Alarm".
+                VibrationEffect.createWaveform(longArrayOf(700, 300), 0)
             } else {
-                @Suppress("DEPRECATION")
-                if (loop) vibrator.vibrate(longArrayOf(0, 700, 300), 0) else vibrator.vibrate(700)
+                VibrationEffect.createOneShot(700, VibrationEffect.DEFAULT_AMPLITUDE)
             }
+            vibrator.vibrate(effect)
         } catch (e: Throwable) {
             // Fail-safe.
         }

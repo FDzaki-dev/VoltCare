@@ -116,7 +116,7 @@ fun UpdateCheckAction(viewModel: UpdateViewModel = viewModel()) {
             onDismissRequest = { },
             confirmButton = { },
             title = { Text(stringResource(R.string.update_downloading_title, s.percent)) },
-            text = { LinearProgressIndicator(progress = s.percent / 100f, modifier = Modifier.fillMaxWidth()) }
+            text = { LinearProgressIndicator(progress = { s.percent / 100f }, modifier = Modifier.fillMaxWidth()) }
         )
         is UpdateUiState.ReadyToInstall -> AlertDialog(
             onDismissRequest = { viewModel.dismiss() },

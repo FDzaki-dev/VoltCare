@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.8] - 2026-12-08
+### Fixed
+- 2 peringatan kompilator Kotlin: `UpdateScreen.kt` `LinearProgressIndicator(progress = Float)` deprecated -> bentuk lambda `progress = { ... }` (material3 1.2.1); `RulesScreen.kt` `getParcelableExtra(String)` deprecated -> `IntentCompat.getParcelableExtra(intent, name, Uri::class.java)`.
+- 4 lint `ObsoleteSdkInt` (minSdk 29): `AlarmPlayer.kt` (cek `LOLLIPOP`, `P`, `O` dihapus; cabang `vibrate` pra-O dibuang) dan `VoltCareApplication.kt` (guard `< O` + import `Build` dihapus).
+### Note
+- Perilaku tak berubah yang diharapkan; NOT VERIFIED di runner (kompilasi, lintDebug, detekt) dan di device. Harapan laporan CI berikutnya: peringatan kompilator 2 -> 0, lint 35 -> 31.
+- Data run #95 (Batch 1.0.7 hijau, cache MISS pertama): `assembleRelease` 186 dtk, ±49 dtk di `lintVitalRelease`; kandidat hemat waktu berikutnya.
+- Sisa warning lint (AutoboxingStateCreation, UnusedResources, TypographyEllipsis, ikon mipmap) dibagi ke Batch 1.0.9 dan 1.0.10 agar tiap batch <= 5 berkas.
+
 ## [v1.0.58-batch1.0.7] - 2026-12-08
 ### Fixed
 - `release.yml`: job MERAH di run #94 walau APK + Release sukses. Penyebab (dari log job): `gradle-home-cache-cleanup: true` (Batch 1.0.6) membuat post-step `setup-gradle@v3` menjalankan Gradle 9.9.3 dengan init-script yang gagal (`Cannot get the value of write-only property 'removeUnusedEntriesOlderThan'`). Opsi dibuang.
