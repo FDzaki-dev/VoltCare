@@ -8,8 +8,11 @@
      bukti, sehingga menyaringnya = menyembunyikan temuan yang belum terverifikasi. Setelah laporan CI VoltCare pertama (daftar aturan + titik
      temuan ada di laporan-untuk-claude.txt), triase per pattern dan tambahkan blok `<Match>` HANYA bila terbukti bukan bug nyata (dibatasi ke kelasnya).
      Dipakai hanya lewat `gradle spotbugsDebug -Pvoltcare.spotbugs=true` (workflow `android-artifact.yml`); build/rilis biasa tidak menyentuh file ini.
-     STATUS: NOT VERIFIED di VoltCare — belum pernah dijalankan. Blok baseline di bawah sudah berjalan di CI Boomly/Sortify (SARIF terbentuk),
-     tetapi regex `Class` dan perilaku Kotlin 1.9.24 / Compose compiler 1.5.14 di VoltCare baru terbukti setelah laporan pertama. -->
+     STATUS (Batch 1.0.2): SpotBugs TERBUKTI jalan di VoltCare (laporan CI run 1: SARIF terbentuk, 195 temuan setelah baseline di bawah).
+     Blok "Batch 1.0.2" di akhir berkas = triase laporan run 1; tiap blok menyebut buktinya. Efek penyaringan (jumlah temuan turun) NOT VERIFIED
+     sampai laporan run berikutnya; sisa temuan di laporan itu = belum ditriase / nyata. -->
+<!-- Catatan pembacaan bukti: nomor baris di luar panjang berkas sumber (mis. `RulesScreen.kt:516` padahal berkas 498 baris) = kode hasil inline
+     fungsi Kotlin/Compose (peta baris virtual kompilator), bukan kode tulisan tangan. -->
 <FindBugsFilter>
     <!-- Kelas hasil generator: resource R, singleton Compose, lambda/inline sintetis. -->
     <Match>
@@ -68,5 +71,67 @@
     <Match>
         <Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/>
         <Field name="$stable"/>
+    </Match>
+
+    <!-- ===== Batch 1.0.2: triase laporan CI run 1 (VoltCare). Hanya yang TERBUKTI dari laporan + sumber. ===== -->
+
+    <!-- NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE (103x di run 1; 92 titik terdaftar, daftar laporan dipotong di 80 lokasi).
+         Bukti: 92/92 titik terdaftar ada pada parameter sintetis kompilator (`$composer` Compose / `p2` Continuation suspend-lambda), 85 di
+         metode `invoke` lambda + 7 di fasad top-level `*Kt` (fungsi @Composable). Tidak satu pun pada parameter bernama tulisan tangan.
+         Dibatasi ke dua bentuk itu; parameter bernama di metode biasa tetap dilaporkan. -->
+    <Match>
+        <Bug pattern="NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE"/>
+        <Or>
+            <Method name="invoke"/>
+            <Class name="~com\.voltcare\.app\..*Kt"/>
+        </Or>
+    </Match>
+
+    <!-- BC_VACUOUS_INSTANCEOF (19x) + BC_BAD_CAST_TO_ABSTRACT_COLLECTION (13x): 32/32 titik berada di nomor baris DI LUAR panjang berkas sumber
+         (mis. RulesScreen.kt:516-518 pada berkas 498 baris, HistoryViewModel.kt:231 pada 194 baris) = hasil inline stdlib/Compose
+         (`map`/`filter`/`mapTo` -> `destination$iv$iv`, wrapper lambda), bukan kode tulisan tangan. -->
+    <Match>
+        <Bug pattern="BC_VACUOUS_INSTANCEOF,BC_BAD_CAST_TO_ABSTRACT_COLLECTION"/>
+    </Match>
+
+    <!-- NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE pada layar Compose (30 dari 33 titik): baris sumbernya semua pemanggilan @Composable / lambda
+         `onClick` / `remember` (TextButton, AlertDialog, FloatingActionButton, LaunchedEffect, `if (showForm)`, ...) = memoisasi lambda
+         dan `Composer.rememberedValue()` buatan Compose compiler. Dua titik `toFloatOrNull()` (RulesScreen.kt:177, 292) dicek: semua
+         pemakaian dijaga (`parsedPercent?.let(onSave)`, `parsedValue ?: 0f`). Dibatasi ke fasad `*Kt` layar + lambda-nya (ViewModel TIDAK ikut). -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Class name="~com\.voltcare\.app\.ui\.screens\..*Kt(\$.*)?"/>
+    </Match>
+
+    <!-- DashboardViewModel.kt:59 (+ NP_NONNULL_PARAM_VIOLATION baris 0 pada lambda collect yang sama): `recentLogs` = hasil `suspend` DAO
+         (`sinceOnce`) bertipe List non-null di Kotlin; Kotlin menandai return `Object` fungsi suspend sebagai @Nullable (COROUTINE_SUSPENDED),
+         sehingga hasilnya dibaca "mungkin null" saat diteruskan ke estimateRemainingMinutes(List, Int). Fitur "Sisa Pakai" sudah dipakai
+         sejak lama tanpa crash. Dibatasi ke satu kelas. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE,NP_NONNULL_PARAM_VIOLATION"/>
+        <Class name="~com\.voltcare\.app\.ui\.screens\.dashboard\.DashboardViewModel(\$.*)?"/>
+    </Match>
+
+    <!-- BatteryMonitorService: 7/7 NP_NULL_ON_SOME_PATH (baris 114, 204, 243, 261, 279, 319, 331) adalah dereferensi `db.` dan
+         `private lateinit var db: AppDatabase` (baris 76). Akses lateinit disisipi `Intrinsics.throwUninitializedPropertyAccessException`
+         yang tidak dikenal SpotBugs sebagai "tidak kembali". Dibatasi ke satu kelas + 6 metode itu. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH"/>
+        <Class name="com.voltcare.app.service.BatteryMonitorService"/>
+        <Method name="~onCreate|onDestroy|sampleAndPersist|processCalibrationSample|processCycleTracking|evaluateRules"/>
+    </Match>
+
+    <!-- AlarmPlayer = Kotlin `object` (AlarmPlayer.kt:63): properti jadi field static, metode jadi metode instance pada SATU singleton, dan
+         `@Synchronized` mengunci singleton itu = lock yang sama untuk semua pemanggil. ST_WRITE_TO_STATIC (4x) + SSD (2x) tidak berlaku.
+         Dibatasi ke satu kelas. -->
+    <Match>
+        <Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD,SSD_DO_NOT_USE_INSTANCE_LOCK_ON_SHARED_STATIC_DATA"/>
+        <Class name="com.voltcare.app.util.AlarmPlayer"/>
+    </Match>
+
+    <!-- NM_METHOD_NAMING_CONVENTION (3x): VoltCareNavGraph, UpdateCheckAction, VoltCareTheme = fungsi @Composable (PascalCase wajib menurut
+         pedoman Compose). Penamaan fungsi Kotlin lain dijaga detekt. -->
+    <Match>
+        <Bug pattern="NM_METHOD_NAMING_CONVENTION"/>
     </Match>
 </FindBugsFilter>

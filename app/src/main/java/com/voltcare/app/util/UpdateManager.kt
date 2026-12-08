@@ -3,7 +3,6 @@ package com.voltcare.app.util
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
@@ -132,7 +131,7 @@ object UpdateManager {
                         val asset = assets.getJSONObject(i)
                         val name = asset.optString("name", "")
                         if (name.endsWith(".apk", ignoreCase = true)) {
-                            apkUrl = asset.optString("browser_download_url", null)
+                            apkUrl = asset.optString("browser_download_url", "")
                             apkSize = asset.optLong("size", 0L)
                             break
                         }
@@ -180,7 +179,8 @@ object UpdateManager {
         info: UpdateInfo,
         onProgress: (Int) -> Unit
     ): DownloadResult = withContext(Dispatchers.IO) {
-        val destDir = File(context.getExternalFilesDir(null), "updates").apply { mkdirs() }
+        val destDir = File(context.getExternalFilesDir(null), "updates")
+        if (!destDir.isDirectory && !destDir.mkdirs()) Log.w(TAG, "Gagal membuat folder updates: $destDir")
         val destFile = File(destDir, "VoltCare_${info.latestVersionName}.apk")
 
         try {
@@ -225,17 +225,18 @@ object UpdateManager {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Gagal download update", e)
-            if (destFile.exists()) destFile.delete() // buang file parsial, jangan sisakan sampah
+            // buang file parsial, jangan sisakan sampah
+            if (destFile.exists() && !destFile.delete()) Log.w(TAG, "Gagal menghapus file parsial: ${destFile.name}")
             DownloadResult.Failed(e.message ?: "Unknown error")
         }
     }
 
     /**
-     * Cek apakah izin "Install unknown apps" sudah diberikan untuk VoltCare (API 26+).
-     * Di bawah API 26 tidak perlu izin eksplisit (dikontrol lewat dialog sistem saat install).
+     * Cek apakah izin "Install unknown apps" sudah diberikan untuk VoltCare (minSdk 29 >= API 26,
+     * jadi `canRequestPackageInstalls()` selalu tersedia).
      */
     fun canRequestInstallPackages(context: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+        context.packageManager.canRequestPackageInstalls()
 
     /** Intent untuk membuka halaman izin "Install unknown apps" khusus VoltCare. */
     fun installPermissionSettingsIntent(context: Context): Intent =

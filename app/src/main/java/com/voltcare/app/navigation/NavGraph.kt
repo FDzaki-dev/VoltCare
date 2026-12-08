@@ -4,11 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Rule
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -45,7 +45,10 @@ sealed class VcTab(val route: String, val label: String) {
     data object Rules : VcTab("rules", "Aturan")
 
     companion object {
-        val all = listOf(Dashboard, History, Drain, Rules)
+        // Batch 1.0.2: `by lazy` (bukan inisialisasi eager di <clinit> VcTab). Eager `listOf(Dashboard, ...)` membaca
+        // `Dashboard.INSTANCE` saat VcTab masih diinisialisasi; bila `VcTab.Dashboard` disentuh LEBIH DULU dari `VcTab.all`,
+        // elemen pertama = null (SpotBugs IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION).
+        val all: List<VcTab> by lazy { listOf(Dashboard, History, Drain, Rules) }
     }
 }
 
@@ -117,6 +120,6 @@ fun VoltCareNavGraph() {
 private fun tabIcon(tab: VcTab) = when (tab) {
     VcTab.Dashboard -> Icons.Filled.BatteryChargingFull
     VcTab.History -> Icons.Filled.BarChart
-    VcTab.Drain -> Icons.Filled.TrendingDown
-    VcTab.Rules -> Icons.Filled.Rule
+    VcTab.Drain -> Icons.AutoMirrored.Filled.TrendingDown
+    VcTab.Rules -> Icons.AutoMirrored.Filled.Rule
 }

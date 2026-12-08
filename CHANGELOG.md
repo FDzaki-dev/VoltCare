@@ -1,6 +1,16 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.2] - 2026-12-08
+### Fixed
+- `VcTab.all` (`NavGraph.kt`) kini `by lazy`. Sebelumnya `listOf(Dashboard, ...)` dievaluasi di inisialisasi kelas `VcTab`; bila `VcTab.Dashboard` tersentuh lebih dulu dari `VcTab.all`, elemen pertama list = null (SpotBugs `IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION`). Selama ini aman hanya karena urutan komposisi Scaffold (bottomBar sebelum NavHost); perilaku normal tidak berubah.
+- `UpdateManager.kt`: `optString("browser_download_url", null)` -> fallback `""` (peringatan kompilator "Nothing? vs String"; jalur "asset .apk tidak ada" tetap sama lewat `isNullOrBlank()`); hasil `mkdirs()`/`delete()` kini dibaca dan dicatat `Log.w` bila gagal (SpotBugs `RV_RETURN_VALUE_IGNORED_BAD_PRACTICE`); `canRequestInstallPackages()` tanpa cek `SDK_INT < O` (minSdk 29; lint `ObsoleteSdkInt`) + impor `Build` dibuang.
+### Changed
+- `NavGraph.kt`: ikon `TrendingDown`/`Rule` -> `Icons.AutoMirrored.Filled.*` (2 peringatan deprecated kompilator; tampilan LTR sama).
+- `config/spotbugs/exclude.xml`: blok triase laporan CI run 1, tiap blok menyebut buktinya (parameter sintetis `$composer`/Continuation, kode hasil inline di luar panjang berkas, memoisasi Compose, `lateinit db`, `object AlarmPlayer`, fungsi @Composable PascalCase). Dibatasi per bentuk/kelas; target laporan 195 -> sekitar 17 temuan.
+### Note
+- NOT VERIFIED: belum ada run CI setelah perubahan ini (kompilasi `by lazy`/impor `automirrored`, tab bawah di device, alur update, efek filter SpotBugs). `versionName` tetap 1.0.58 (hardening internal, tanpa perubahan perilaku yang terlihat). Sisa temuan nyata tapi kecil ada di PROJECT_STATE.md (Housekeeping).
+
 ## [v1.0.58-batch1.0.1] - 2026-12-08
 ### Added
 - Workflow laporan non-blocking `.github/workflows/android-artifact.yml` (adaptasi konfigurasi Sortify): detekt, `detektDebug` (typed), `lintDebug`, ArchUnit, SpotBugs, tes unit dalam invocation Gradle terpisah, dirakit jadi satu berkas `laporan-untuk-claude.txt` (artifact `VLT_laporan-untuk-claude_run<N>`, retensi 7 hari). Berjalan paralel dengan `release.yml`; tidak memengaruhi APK/Release. Hasil yang tak terbentuk dicatat `NOT VERIFIED`, bukan lulus.
