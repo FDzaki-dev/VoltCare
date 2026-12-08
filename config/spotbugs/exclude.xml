@@ -8,9 +8,9 @@
      bukti, sehingga menyaringnya = menyembunyikan temuan yang belum terverifikasi. Setelah laporan CI VoltCare pertama (daftar aturan + titik
      temuan ada di laporan-untuk-claude.txt), triase per pattern dan tambahkan blok `<Match>` HANYA bila terbukti bukan bug nyata (dibatasi ke kelasnya).
      Dipakai hanya lewat `gradle spotbugsDebug -Pvoltcare.spotbugs=true` (workflow `android-artifact.yml`); build/rilis biasa tidak menyentuh file ini.
-     STATUS (Batch 1.0.2): SpotBugs TERBUKTI jalan di VoltCare (laporan CI run 1: SARIF terbentuk, 195 temuan setelah baseline di bawah).
-     Blok "Batch 1.0.2" di akhir berkas = triase laporan run 1; tiap blok menyebut buktinya. Efek penyaringan (jumlah temuan turun) NOT VERIFIED
-     sampai laporan run berikutnya; sisa temuan di laporan itu = belum ditriase / nyata. -->
+     STATUS (Batch 1.0.4): SpotBugs TERBUKTI jalan di VoltCare (run 1: 195 temuan setelah baseline di bawah; run 2 setelah blok Batch 1.0.2: 6;
+     run 3 setelah fix kode Batch 1.0.3: 2 = dua titik yang disaring blok Batch 1.0.4). Tiap blok di akhir berkas menyebut buktinya.
+     Efek blok Batch 1.0.4 (SpotBugs -> 0) NOT VERIFIED sampai laporan run berikutnya; sisa temuan di laporan = belum ditriase / nyata. -->
 <!-- Catatan pembacaan bukti: nomor baris di luar panjang berkas sumber (mis. `RulesScreen.kt:516` padahal berkas 498 baris) = kode hasil inline
      fungsi Kotlin/Compose (peta baris virtual kompilator), bukan kode tulisan tangan. -->
 <FindBugsFilter>
@@ -110,6 +110,25 @@
     <Match>
         <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE,NP_NONNULL_PARAM_VIOLATION"/>
         <Class name="~com\.voltcare\.app\.ui\.screens\.dashboard\.DashboardViewModel(\$.*)?"/>
+    </Match>
+
+    <!-- Batch 1.0.4 (run 3, 2 titik terakhir): AlarmCheckReceiver.checkAndFire (laporan baris 338, sumber baris 140:
+         `db.ruleDao().enabledOnce().forEach { ... }`) dan BatteryMonitorService.evaluateRules (laporan baris 489, sumber baris 331:
+         `rules.forEach { ... }`). `RuleDao.enabledOnce()` = `suspend fun ...: List<RuleEntity>` (non-null di Kotlin; Kotlin menandai return
+         `Object` fungsi suspend sebagai @Nullable), hasilnya diiterasi `forEach` inline: nomor baris 338 (berkas 337 baris) dan 489 (berkas 488 baris)
+         ada di luar panjang berkas = kode hasil inline. Pola sama dengan DashboardViewModel di atas. Dibatasi ke Class+Method masing-masing. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Or>
+            <And>
+                <Class name="com.voltcare.app.receiver.AlarmCheckReceiver"/>
+                <Method name="checkAndFire"/>
+            </And>
+            <And>
+                <Class name="com.voltcare.app.service.BatteryMonitorService"/>
+                <Method name="evaluateRules"/>
+            </And>
+        </Or>
     </Match>
 
     <!-- BatteryMonitorService: 7/7 NP_NULL_ON_SOME_PATH (baris 114, 204, 243, 261, 279, 319, 331) adalah dereferensi `db.` dan

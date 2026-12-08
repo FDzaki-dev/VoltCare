@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.4] - 2026-12-08
+### Changed
+- `config/spotbugs/exclude.xml`: filter 2 titik SpotBugs terakhir (`NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di `AlarmCheckReceiver.checkAndFire` dan `BatteryMonitorService.evaluateRules`), dibatasi Class+Method. Penyebab: `RuleDao.enabledOnce()` adalah `suspend` yang mengembalikan `List` non-null, diiterasi `forEach` inline (nomor baris laporan 338/489 di luar panjang berkas = kode hasil inline). Kode aplikasi tidak berubah.
+### Note
+- Hasil laporan CI run 3 (Batch 1.0.3): SpotBugs 6 -> 2 sesuai prediksi, kompilasi debug OK, detekt/ArchUnit/tes lulus. NOT VERIFIED: efek filter ini (SpotBugs harus 0) dan hasil `release.yml`. `versionName` tetap 1.0.58.
+
 ## [v1.0.58-batch1.0.3] - 2026-12-08
 ### Fixed
 - `UsageStatsHelper.kt`: jendela waktu `hours * 60 * 60 * 1000L` -> `hours * 3_600_000L` di `topAppsByForegroundUsage` dan `rawForegroundMsByPackage` (perkalian Int lalu cast ke Long, SpotBugs `ICAST_INTEGER_MULTIPLY_CAST_TO_LONG`; hasil identik).
