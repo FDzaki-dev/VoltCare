@@ -2,11 +2,13 @@ package com.voltcare.app.ui.screens.stress
 
 import android.content.Context
 import android.os.PowerManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +56,13 @@ fun StressTestScreen(onBack: () -> Unit) {
     var pluggedDuringTest by remember { mutableStateOf(false) }
     var wakeLock by remember { mutableStateOf<PowerManager.WakeLock?>(null) }
 
+    // [#33] Kembali (gestur/tombol sistem ATAU "< Kembali") saat tes RUNNING butuh konfirmasi: sebelumnya keluar langsung
+    // membatalkan tes diam-diam (DisposableEffect melepas wake lock, hasil sesi hilang). `remember(testState)` mereset flag
+    // tiap state berganti (selesai alami / dihentikan) agar dialog tak muncul lagi di tes berikutnya.
+    var showExitConfirm by remember(testState) { mutableStateOf(false) }
+    val isRunning = testState == StressState.RUNNING
+    BackHandler(enabled = isRunning) { showExitConfirm = true }
+
     // Fix (audit UX, terverifikasi lewat baca kode langsung): SEBELUMNYA
     // `val wakeLock = remember { acquirePartialWakeLock(context) }` mengambil wake lock SAAT
     // LAYAR INI PERTAMA KALI DI-COMPOSE - CPU tetap terjaga sia-sia begitu user cuma MEMBUKA
@@ -96,7 +105,7 @@ fun StressTestScreen(onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            TextButton(onClick = onBack) { Text("< Kembali") }
+            TextButton(onClick = { if (isRunning) showExitConfirm = true else onBack() }) { Text("< Kembali") }
             Text("Tes Baterai (Stress Test)", style = MaterialTheme.typography.headlineMedium)
             Text(
                 "Sesi tetap 10 menit. Mengukur laju drop persen baterai sebagai indikator " +
@@ -130,6 +139,21 @@ fun StressTestScreen(onBack: () -> Unit) {
                 )
             }
         }
+    }
+
+    if (showExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            title = { Text("Keluar dari tes?") },
+            text = { Text("Tes baterai sedang berjalan. Jika keluar sekarang, tes dibatalkan dan hasilnya hilang.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExitConfirm = false
+                    onBack()
+                }) { Text("Keluar") }
+            },
+            dismissButton = { TextButton(onClick = { showExitConfirm = false }) { Text("Lanjutkan Tes") } }
+        )
     }
 }
 

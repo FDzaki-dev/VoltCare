@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.11] - 2026-12-08
+### Added
+- #33 Tes Baterai (Stress Test): menekan Kembali (gestur/tombol sistem atau tombol "< Kembali") saat tes RUNNING kini membuka dialog "Keluar dari tes?" ("Lanjutkan Tes" / "Keluar"). Sebelumnya keluar langsung membatalkan tes tanpa pemberitahuan dan hasil sesi hilang. Hanya `StressTestScreen.kt`; wake lock tetap dilepas oleh efek yang sudah ada.
+### Note
+- NOT VERIFIED di CI (kompilasi, lintDebug, detekt, ArchUnit) dan di device. Harapan laporan berikutnya: lint tetap 14, peringatan kompilator 0.
+- Terverifikasi sebelumnya: Batch 1.0.10 lolos CI (lint 17 -> 14, semua alat exit 0); release run #98 cache HIT persis, `assembleRelease` 142 dtk.
+
 ## [v1.0.58-batch1.0.10] - 2026-12-08
 ### Fixed
 - Lint `ObsoleteSdkInt`: `res/mipmap-anydpi-v26/` dipindah ke `res/mipmap-anydpi/` (minSdk 29).
