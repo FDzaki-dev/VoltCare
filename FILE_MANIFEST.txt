@@ -49,6 +49,7 @@ app/src/main/java/com/voltcare/app/
   ui/screens/dashboard/{DashboardScreen,DashboardViewModel}.kt
   ui/screens/history/{HistoryScreen,HistoryViewModel}.kt
   ui/screens/drain/DrainScreen.kt
+  ui/screens/debug/DebugReportCard.kt  (Batch 1.0.24)
   ui/screens/rules/{RulesScreen,RulesViewModel}.kt
   ui/screens/stress/StressTestScreen.kt
   ui/screens/update/UpdateScreen.kt
@@ -63,3 +64,5 @@ app/src/main/java/com/voltcare/app/
   util/SilentInstaller.kt  (Batch 1.0.21)
   util/{UpdateManager,ShizukuManager,BatteryStatsParser,HibernateWorker}.kt
   util/{AlarmPlayer,AutostartHelper}.kt
+
+Batch 1.0.24 (baru): util/{LogcatCollector,LogcatAnalyzer}.kt, ui/screens/debug/DebugReportCard.kt, test/.../DiagnosticsTest.kt

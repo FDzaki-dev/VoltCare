@@ -61,6 +61,7 @@ import com.voltcare.app.ui.components.VcStatusChip
 import com.voltcare.app.ui.components.VcToggleRow
 import com.voltcare.app.ui.components.VcValueRowCard
 import com.voltcare.app.ui.components.vcStatusColor
+import com.voltcare.app.ui.screens.debug.DebugReportCard
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
 import com.voltcare.app.ui.theme.VcRed
@@ -130,6 +131,9 @@ fun DashboardScreen(
 
         VcSectionLabel("Pengaturan")
         RecentsToggleCard()
+
+        VcSectionLabel("Diagnostik")
+        DebugReportCard()
     }
 }
 

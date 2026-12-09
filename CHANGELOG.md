@@ -1,6 +1,16 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.24] - 2026-12-10
+### Fixed
+- Crash tab Penguras (`IllegalArgumentException: Key "com.transsion.deskclock" was already used`) saat daftar digulir setelah izin Akses Penggunaan diberikan: waktu foreground kini dijumlahkan per package sebelum ditampilkan.
+### Added
+- Laporan Debug (Dashboard > Diagnostik): satu ketukan mengambil snapshot logcat (bukan streaming), riwayat penyebab proses berhenti (`ApplicationExitInfo`), konteks perangkat/izin/pembatasan baterai, lalu menganalisisnya otomatis (verdict, temuan + saran, bukti mentah). Disimpan ke `Documents/VoltCare/logs/debug_*.txt` (retensi 20); bisa dibagikan atau disalin ringkasannya. Dengan Shizuku aktif ikut log sistem terfilter (penyebab app dimatikan) dan app-ops.
+- `crash_*.txt` kini memuat nomor build CI, PID/umur proses, dan ekor logcat sebelum crash.
+- `DiagnosticsTest.kt` (10 tes unit).
+### Note
+- Berkas: `util/UsageStatsHelper.kt`, `util/CrashLogger.kt`, `util/LogcatCollector.kt` (baru), `util/LogcatAnalyzer.kt` (baru), `ui/screens/debug/DebugReportCard.kt` (baru), `ui/screens/dashboard/DashboardScreen.kt`, `test/.../DiagnosticsTest.kt` (baru). NOT VERIFIED di CI dan device.
+
 ## [v1.0.58-batch1.0.23] - 2026-12-09
 ### Changed
 - Dashboard dirombak: hero level baterai (cincin + status charging + estimasi), grid metrik bertinggi seragam dengan status berwarna (Kesehatan, Suhu), kartu Siklus, Aksi Cepat (Tes Baterai, Kalibrasi Health), Pengaturan. Kartu "Sembunyikan dari Recent Apps" jadi baris saklar ringkas.

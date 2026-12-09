@@ -87,24 +87,46 @@ object UsageStatsHelper {
         val pm = context.packageManager
         val selfPackage = context.packageName
 
-        return stats
-            .filter { it.totalTimeInForeground > 0 && it.packageName != selfPackage }
-            .sortedByDescending { it.totalTimeInForeground }
+        // Batch 1.0.24 (fix crash `Key "com.transsion.deskclock" was already used` saat tab Penguras digulir):
+        // `queryUsageStats` boleh mengembalikan BEBERAPA `UsageStats` untuk package yang sama (satu per bucket
+        // interval yang beririsan dengan rentang), jadi daftar WAJIB dijumlahkan per package dulu. Tanpa itu,
+        // `items(key = packageName)` di DrainScreen menerima kunci ganda dan melempar IllegalArgumentException.
+        val foregroundByPackage = sumForegroundMsByPackage(
+            stats.map { it.packageName to it.totalTimeInForeground }
+        )
+
+        return foregroundByPackage.entries
+            .filter { it.value > 0 && it.key != selfPackage }
+            .sortedByDescending { it.value }
             .take(limit)
-            .mapNotNull { stat ->
+            .mapNotNull { entry ->
                 val appInfo = try {
-                    pm.getApplicationInfo(stat.packageName, 0)
+                    pm.getApplicationInfo(entry.key, 0)
                 } catch (e: PackageManager.NameNotFoundException) {
                     null
                 } ?: return@mapNotNull null
 
                 AppUsageInfo(
-                    packageName = stat.packageName,
+                    packageName = entry.key,
                     appLabel = pm.getApplicationLabel(appInfo).toString(),
-                    totalForegroundMs = stat.totalTimeInForeground,
+                    totalForegroundMs = entry.value,
                     isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
                 )
             }
+    }
+
+    /**
+     * Batch 1.0.24: jumlahkan waktu foreground per package dari pasangan (package, ms). Entri berdurasi <= 0 dibuang;
+     * urutan kemunculan pertama dipertahankan. Fungsi murni (tanpa Android) supaya bisa diuji unit; hasilnya dijamin
+     * satu entri per package (kunci unik untuk LazyColumn).
+     */
+    internal fun sumForegroundMsByPackage(entries: Iterable<Pair<String, Long>>): Map<String, Long> {
+        val totals = LinkedHashMap<String, Long>()
+        for ((packageName, ms) in entries) {
+            if (ms <= 0L) continue
+            totals[packageName] = (totals[packageName] ?: 0L) + ms
+        }
+        return totals
     }
 
     /**
