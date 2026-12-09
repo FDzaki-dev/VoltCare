@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -20,9 +21,12 @@ import com.voltcare.app.data.db.AppDatabase
 import com.voltcare.app.data.db.entity.BatteryLogEntity
 import com.voltcare.app.data.db.entity.CycleEntity
 import com.voltcare.app.data.db.entity.RuleEntity
+import com.voltcare.app.receiver.AlarmCheckReceiver
 import com.voltcare.app.util.AlarmPlayer
 import com.voltcare.app.util.BatterySnapshot
 import com.voltcare.app.util.BatteryUtils
+import com.voltcare.app.util.CrashLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +34,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Foreground service inti: membaca kondisi baterai berkala, menyimpan ke Room,
@@ -68,6 +73,21 @@ import java.util.Calendar
  * `setFullScreenIntent()` ke [AlarmActivity] baru, HANYA utk rule ALARM, guarded
  * `canUseFullScreenIntent()` (API 34+, fail-safe fallback ke notifikasi biasa kalau izin
  * dicabut user). Lihat KDoc lengkap di [AlarmActivity] & [canUseFullScreenIntent].
+ *
+ * Batch 1.0.22 (3 laporan user: alarm diam padahal syarat terpenuhi, notifikasi persisten boros baterai):
+ * 1. [batteryReceiver] SEBELUMNYA menjalankan seluruh [sampleAndPersist] (insert DB, tracking siklus +
+ *    kalibrasi, notify, DELETE retensi) di SETIAP broadcast `ACTION_BATTERY_CHANGED` - broadcast itu datang
+ *    tiap persen/suhu/voltase berubah (bisa belasan kali per menit saat charging). Selain boros CPU/IO/
+ *    notify, tiap panggilan menambah mAh siklus memakai interval 60 dtk TETAP, jadi hitungan siklus/health
+ *    menggelembung. Kini receiver hanya bereaksi pada perubahan persen / status charging / jenis colokan
+ *    dan HANYA mengevaluasi aturan + menyegarkan notifikasi ([onPowerStateChanged]); pencatatan, siklus,
+ *    dan kalibrasi hanya dari [monitorLoop] (60 dtk).
+ * 2. [updateNotification] tidak lagi `notify()` bila teksnya sama; notifikasi monitor memakai channel
+ *    IMPORTANCE_MIN (lihat VoltCareApplication) tanpa ikon status bar.
+ * 3. [sampleAndPersist] memisahkan tiap tahap ([runStage]) dan mengevaluasi aturan PERTAMA; exception tiap
+ *    tahap disimpan mentah lewat [CrashLogger.logCaught] (sebelumnya ditelan diam-diam).
+ * 4. [firedRuleIds] thread-safe (diakses bersamaan dari loop, receiver, dan observer Room).
+ * 5. [isConditionMet] = satu definisi kondisi aturan, dipakai juga AlarmCheckReceiver.
  */
 class BatteryMonitorService : Service() {
 
@@ -75,14 +95,43 @@ class BatteryMonitorService : Service() {
     private val scope = CoroutineScope(job)
     private lateinit var db: AppDatabase
 
-    /** Rule ID yang alarmnya SUDAH bunyi & belum re-arm (kondisi belum pernah balik false lagi). */
-    private val firedRuleIds = mutableSetOf<Long>()
+    /**
+     * Rule ID yang alarmnya SUDAH bunyi & belum re-arm (kondisi belum pernah balik false lagi).
+     * Batch 1.0.22: set thread-safe (`add()` atomik) - diakses bersamaan dari [monitorLoop], [batteryReceiver],
+     * dan [ruleTableObserver] (Dispatchers.Default multi-thread); sebelumnya `mutableSetOf()` biasa.
+     */
+    private val firedRuleIds: MutableSet<Long> = ConcurrentHashMap.newKeySet<Long>()
+
+    /** Batch 1.0.22: teks notifikasi monitor terakhir yang di-post (null = belum ada); lihat [updateNotification]. */
+    @Volatile private var lastNotificationText: String? = null
+
+    /** Batch 1.0.22: status daya terakhir yang diproses [batteryReceiver] (persen -2 / charging null = belum ada). */
+    private var lastPercent = -2
+    private var lastCharging: Boolean? = null
+    private var lastPlugged = -1
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            // Sticky intent sudah ditangani lewat BatteryUtils.readSnapshot; receiver ini
-            // memicu re-evaluasi cepat saat status berubah (colok/cabut charger dll).
-            scope.launch { sampleAndPersist() }
+            // Batch 1.0.22: broadcast ini datang tiap persen/suhu/voltase berubah - hanya perubahan persen,
+            // status charging, atau jenis colokan yang diteruskan (lihat KDoc class). Suhu/voltase cukup
+            // dibaca monitorLoop() tiap 60 dtk.
+            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+            val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+            val previousCharging = lastCharging
+            if (percent == lastPercent && charging == previousCharging && plugged == lastPlugged) return
+            lastPercent = percent
+            lastCharging = charging
+            lastPlugged = plugged
+            // Colok/cabut charger: rantai jaring pengaman ulang agar langsung memakai interval yang sesuai.
+            if (previousCharging != null && previousCharging != charging) {
+                AlarmCheckReceiver.schedule(applicationContext)
+            }
+            scope.launch { runStage("onPowerStateChanged") { onPowerStateChanged() } }
         }
     }
 
@@ -103,7 +152,7 @@ class BatteryMonitorService : Service() {
      */
     private val ruleTableObserver = object : androidx.room.InvalidationTracker.Observer("smart_rule") {
         override fun onInvalidated(tables: Set<String>) {
-            scope.launch { evaluateRulesNow() }
+            scope.launch { runStage("evaluateRulesNow") { evaluateRulesNow() } }
         }
     }
 
@@ -173,6 +222,7 @@ class BatteryMonitorService : Service() {
             AlarmPlayer.play(applicationContext, soundUri, loop, ruleId)
         } catch (e: Throwable) {
             // Fail-safe: gagal putar alarm tidak boleh crash service pemantauan utama.
+            CrashLogger.logCaught(applicationContext, "BatteryMonitorService.handleFireAlarmRequest", e)
         }
     }
 
@@ -224,41 +274,74 @@ class BatteryMonitorService : Service() {
         while (job.isActive) {
             try {
                 sampleAndPersist()
+            } catch (e: CancellationException) {
+                throw e // service berhenti (job.cancel()), bukan kegagalan sample
             } catch (e: Throwable) {
                 // Fail-safe: 1 sample gagal tidak boleh menjatuhkan seluruh service persisten.
+                CrashLogger.logCaught(applicationContext, "BatteryMonitorService.monitorLoop", e)
             }
             delay(SAMPLE_INTERVAL_MS)
         }
     }
 
+    /**
+     * Batch 1.0.22: EVALUASI ATURAN jalan PERTAMA, tiap tahap berdiri sendiri ([runStage]). SEBELUMNYA urutannya
+     * insert DB -> siklus -> kalibrasi -> evaluateRules, jadi satu exception di tahap awal (DB terkunci/penuh,
+     * prefs rusak) membatalkan evaluasi aturan siklus itu dan ditelan `monitorLoop` tanpa jejak.
+     */
     private suspend fun sampleAndPersist() {
         val snapshot = BatteryUtils.readSnapshot(applicationContext)
         if (snapshot.percent < 0) return
         val now = System.currentTimeMillis()
 
-        // Health%: pakai hasil Kalibrasi (3x siklus 0-100% berturut-turut, lihat
-        // BatteryUtils.CalibrationStore) begitu tersedia; sebelum itu masih heuristik placeholder.
-        val healthPercent = estimateHealthPercent()
-
-        db.batteryLogDao().insert(
-            BatteryLogEntity(
-                timestamp = now,
-                percent = snapshot.percent,
-                temperatureC = snapshot.temperatureC,
-                voltage = snapshot.voltage,
-                currentMa = snapshot.currentMa,
-                isCharging = snapshot.isCharging,
-                healthPercent = healthPercent
+        runStage("evaluateRules") { evaluateRules(snapshot.temperatureC, snapshot.percent, snapshot.isCharging) }
+        runStage("updateNotification") { updateNotification(snapshot.percent, snapshot.temperatureC, snapshot.isCharging) }
+        runStage("insertLog") {
+            // Health%: pakai hasil Kalibrasi (3x siklus 0-100% berturut-turut, lihat
+            // BatteryUtils.CalibrationStore) begitu tersedia; sebelum itu masih heuristik placeholder.
+            val healthPercent = estimateHealthPercent()
+            db.batteryLogDao().insert(
+                BatteryLogEntity(
+                    timestamp = now,
+                    percent = snapshot.percent,
+                    temperatureC = snapshot.temperatureC,
+                    voltage = snapshot.voltage,
+                    currentMa = snapshot.currentMa,
+                    isCharging = snapshot.isCharging,
+                    healthPercent = healthPercent
+                )
             )
-        )
-
-        processCycleTracking(snapshot, now)
-        processCalibrationSample(snapshot, now)
-        evaluateRules(snapshot.temperatureC, snapshot.percent, snapshot.isCharging)
-        updateNotification(snapshot.percent, snapshot.temperatureC, snapshot.isCharging)
-
+        }
+        runStage("cycleTracking") { processCycleTracking(snapshot, now) }
+        runStage("calibration") { processCalibrationSample(snapshot, now) }
         // FIFO retention data mentah: simpan maksimal 30 hari (selaras fitur Riwayat 30 Hari).
-        db.batteryLogDao().pruneOlderThan(now - RETENTION_MS)
+        runStage("pruneLog") { db.batteryLogDao().pruneOlderThan(now - RETENTION_MS) }
+    }
+
+    /**
+     * Batch 1.0.22: jalankan satu tahap; exception (selain pembatalan coroutine) disimpan mentah lewat
+     * [CrashLogger.logCaught] dan TIDAK menghentikan tahap lain / loop. Juga mencegah exception lolos dari
+     * `scope.launch` (SupervisorJob tanpa handler = crash proses).
+     */
+    private suspend fun runStage(label: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            CrashLogger.logCaught(applicationContext, "BatteryMonitorService.$label", e)
+        }
+    }
+
+    /**
+     * Batch 1.0.22: jalur cepat [batteryReceiver] saat persen/status charging/colokan berubah - evaluasi aturan
+     * + segarkan notifikasi, TANPA insert DB/siklus/kalibrasi (itu hanya dari [monitorLoop], interval tetap 60 dtk).
+     */
+    private suspend fun onPowerStateChanged() {
+        val snapshot = BatteryUtils.readSnapshot(applicationContext)
+        if (snapshot.percent < 0) return
+        runStage("evaluateRules") { evaluateRules(snapshot.temperatureC, snapshot.percent, snapshot.isCharging) }
+        runStage("updateNotification") { updateNotification(snapshot.percent, snapshot.temperatureC, snapshot.isCharging) }
     }
 
     private fun estimateHealthPercent(): Int {
@@ -329,7 +412,14 @@ class BatteryMonitorService : Service() {
 
     private suspend fun evaluateRules(temperatureC: Float, percent: Int, isCharging: Boolean) {
         val rules = db.ruleDao().enabledOnce()
-        rules.forEach { rule -> checkRule(rule, temperatureC, percent, isCharging) }
+        rules.forEach { rule ->
+            // Batch 1.0.22: satu aturan yang melempar tidak boleh membatalkan evaluasi aturan lain.
+            try {
+                checkRule(rule, temperatureC, percent, isCharging)
+            } catch (e: Throwable) {
+                CrashLogger.logCaught(applicationContext, "BatteryMonitorService.checkRule", e)
+            }
+        }
     }
 
     /** Batch 89: dipicu [ruleTableObserver] saat `smart_rule` berubah - baca kondisi terkini
@@ -352,12 +442,7 @@ class BatteryMonitorService : Service() {
             firedRuleIds.remove(rule.id) // charger dicopot = kondisi jelas gagal, re-arm langsung
             return
         }
-        val triggered = when (rule.conditionType) {
-            "TEMP_ABOVE" -> temperatureC > rule.conditionValue
-            "PERCENT_ABOVE" -> percent > rule.conditionValue
-            "PERCENT_BELOW" -> percent < rule.conditionValue
-            else -> false
-        }
+        val triggered = isConditionMet(rule.conditionType, rule.conditionValue, temperatureC, percent)
         if (triggered) {
             // Root cause #2: edge-triggered - hanya bunyi sekali per episode, bukan tiap siklus
             // sampling (60s) selama kondisi tetap true (mis. charger belum dicopot = "looping").
@@ -445,7 +530,11 @@ class BatteryMonitorService : Service() {
     private fun updateNotification(percent: Int, temperatureC: Float, isCharging: Boolean) {
         val manager = getSystemService(NotificationManager::class.java) ?: return
         val statusText = if (isCharging) "Mengecas" else "Tidak mengecas"
-        manager.notify(NOTIF_ID, buildNotification("$percent% - ${temperatureC}\u00B0C - $statusText"))
+        val text = "$percent% - ${temperatureC}\u00B0C - $statusText"
+        // Batch 1.0.22: teks sama = tidak ada yang perlu digambar ulang (sebelumnya notify() tiap sample + tiap broadcast).
+        if (text == lastNotificationText) return
+        manager.notify(NOTIF_ID, buildNotification(text))
+        lastNotificationText = text
     }
 
     private fun buildNotification(text: String): Notification {
@@ -460,6 +549,10 @@ class BatteryMonitorService : Service() {
             .setOngoing(true)
             .setContentIntent(openAppIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            // Batch 1.0.22: notifikasi status senyap - tanpa jam, tanpa alert ulang, kategori layanan.
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
     }
 
@@ -483,5 +576,20 @@ class BatteryMonitorService : Service() {
         const val ACTION_FIRE_ALARM = "com.voltcare.app.action.FIRE_ALARM"
         const val EXTRA_ALARM_SOUND_URI = "extra_alarm_sound_uri"
         const val EXTRA_ALARM_LOOP = "extra_alarm_loop"
+
+        /**
+         * Batch 1.0.22: SATU-SATUNYA definisi "kondisi aturan terpenuhi" - dipakai service ini DAN
+         * AlarmCheckReceiver (jangan diduplikasi lagi, jangan drift). `PERCENT_ABOVE` bermakna "lebih dari",
+         * TAPI ambang >= 100 mustahil terpenuhi (persen maksimum 100, `100 > 100` selalu false) sehingga
+         * preset "Alarm Batas Charge 100%" (UI menerima 1-100) tak pernah bunyi; ambang itu diperlakukan
+         * sebagai "mencapai 100%". Ambang di bawah 100 tidak berubah.
+         */
+        fun isConditionMet(conditionType: String, conditionValue: Float, temperatureC: Float, percent: Int): Boolean =
+            when (conditionType) {
+                "TEMP_ABOVE" -> temperatureC > conditionValue
+                "PERCENT_ABOVE" -> percent > conditionValue || (conditionValue >= 100f && percent >= 100)
+                "PERCENT_BELOW" -> percent < conditionValue
+                else -> false
+            }
     }
 }

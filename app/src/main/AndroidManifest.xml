@@ -13,6 +13,9 @@
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Batch 1.0.22: API 33+ diberikan OTOMATIS saat pemasangan & tidak bisa dicabut user -> halaman izin
+         exact alarm tak lagi muncul / tak bisa hilang pasca update. API 31-32 tetap memakai SCHEDULE_EXACT_ALARM. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- In-app updater (UpdateManager): cek + download rilis GitHub, install via FileProvider -->

@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
@@ -16,6 +18,7 @@ import com.voltcare.app.data.db.AppDatabase
 import com.voltcare.app.data.db.entity.RuleEntity
 import com.voltcare.app.service.BatteryMonitorService
 import com.voltcare.app.util.BatteryUtils
+import com.voltcare.app.util.CrashLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -97,6 +100,16 @@ import java.util.Calendar
  * kalau tidak, alarm yang fire lewat safety net independen-proses ini tidak dapat layar
  * full-screen padahal yang fire lewat service utama dapat, perilaku jadi tidak konsisten
  * tergantung jalur mana yang kebetulan sempat fire duluan.
+ *
+ * Batch 1.0.22 (laporan user: alarm diam padahal syarat terpenuhi; notifikasi/layanan boros baterai):
+ * - Kondisi aturan kini dari `BatteryMonitorService.isConditionMet()` (satu definisi bersama; fungsi murni
+ *   tanpa state, jadi independensi dari proses service tetap terjaga). Ambang `PERCENT_ABOVE` 100 yang
+ *   sebelumnya mustahil terpenuhi kini valid; snapshot persen tak valid (-1) di-skip (sebelumnya -1 < ambang
+ *   bisa memicu alarm palsu di `PERCENT_BELOW`).
+ * - Interval rantai: 60 dtk saat charging (alarm "batas charge" butuh presisi), 180 dtk saat TIDAK charging
+ *   (perubahan baterai lambat; layar menyala / proses hidup tetap dipantau loop 60 dtk + broadcast baterai
+ *   service). Sebelumnya 60 dtk tetap = 1 wake-up RTC tiap menit seharian, sumber boros baterai terbesar.
+ * - Exception yang dulu ditelan diam-diam disimpan mentah lewat `CrashLogger.logCaught()`.
  */
 class AlarmCheckReceiver : BroadcastReceiver() {
 
@@ -109,7 +122,8 @@ class AlarmCheckReceiver : BroadcastReceiver() {
             try {
                 checkAndFire(appContext)
             } catch (e: Throwable) {
-                // Fail-safe total: safety net ini tidak boleh crash proses.
+                // Fail-safe total: safety net ini tidak boleh crash proses. Batch 1.0.22: simpan mentah.
+                CrashLogger.logCaught(appContext, "AlarmCheckReceiver.checkAndFire", e)
             } finally {
                 pending.finish()
             }
@@ -128,13 +142,15 @@ class AlarmCheckReceiver : BroadcastReceiver() {
             val serviceIntent = Intent(context, BatteryMonitorService::class.java)
             ContextCompat.startForegroundService(context, serviceIntent)
         } catch (e: Throwable) {
-            // Fail-safe: gagal restart tidak boleh mengganggu evaluasi rule/alarm di bawah.
+            // Fail-safe: gagal restart tidak boleh mengganggu evaluasi rule/alarm di bawah. Batch 1.0.22: simpan mentah.
+            CrashLogger.logCaught(context, "AlarmCheckReceiver.ensureMonitorServiceAlive", e)
         }
     }
 
     private suspend fun checkAndFire(context: Context) {
         val db = AppDatabase.getInstance(context)
         val snapshot = BatteryUtils.readSnapshot(context)
+        if (snapshot.percent < 0) return // Batch 1.0.22: snapshot tak valid, jangan evaluasi (cegah alarm palsu)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val today = Calendar.getInstance().get(Calendar.DAY_OF_WEEK).toString()
         db.ruleDao().enabledOnce().forEach { rule ->
@@ -146,12 +162,9 @@ class AlarmCheckReceiver : BroadcastReceiver() {
                 prefs.edit().remove(key).apply()
                 return@forEach
             }
-            val triggered = when (rule.conditionType) {
-                "TEMP_ABOVE" -> snapshot.temperatureC > rule.conditionValue
-                "PERCENT_ABOVE" -> snapshot.percent > rule.conditionValue
-                "PERCENT_BELOW" -> snapshot.percent < rule.conditionValue
-                else -> false
-            }
+            val triggered = BatteryMonitorService.isConditionMet(
+                rule.conditionType, rule.conditionValue, snapshot.temperatureC, snapshot.percent
+            )
             if (triggered) {
                 if (!prefs.getBoolean(key, false)) {
                     prefs.edit().putBoolean(key, true).apply()
@@ -192,7 +205,8 @@ class AlarmCheckReceiver : BroadcastReceiver() {
             }
             ContextCompat.startForegroundService(context, serviceIntent)
         } catch (e: Throwable) {
-            // Fail-safe: gagal minta service memutar alarm tidak boleh mengganggu rule lain.
+            // Fail-safe: gagal minta service memutar alarm tidak boleh mengganggu rule lain. Batch 1.0.22: simpan mentah.
+            CrashLogger.logCaught(context, "AlarmCheckReceiver.fireAlarmViaService", e)
         }
     }
 
@@ -275,8 +289,20 @@ class AlarmCheckReceiver : BroadcastReceiver() {
          *  & safety net ini kebetulan fire beruntun, notifikasi saling menimpa (bukan menumpuk). */
         private const val ALERT_NOTIF_BASE_ID = 2000
 
-        /** Selaras interval sampling utama BatteryMonitorService (60s). */
-        private const val INTERVAL_MS = 60_000L
+        /** Batch 1.0.22: interval rantai saat charging (selaras sampling utama BatteryMonitorService, 60s). */
+        private const val INTERVAL_CHARGING_MS = 60_000L
+
+        /** Batch 1.0.22: interval rantai saat TIDAK charging - lihat KDoc class. */
+        private const val INTERVAL_DISCHARGING_MS = 180_000L
+
+        /** Batch 1.0.22: interval berikutnya menurut status charging saat ini (sticky ACTION_BATTERY_CHANGED, murah). */
+        private fun nextIntervalMs(context: Context): Long {
+            val sticky = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val status = sticky?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+            return if (charging) INTERVAL_CHARGING_MS else INTERVAL_DISCHARGING_MS
+        }
 
         private fun pendingIntent(context: Context): PendingIntent {
             val intent = Intent(context, AlarmCheckReceiver::class.java)
@@ -292,7 +318,7 @@ class AlarmCheckReceiver : BroadcastReceiver() {
          * BEDA dari elapsedRealtime yang dipakai jalur fallback di bawah - AlarmClockInfo memang
          * didesain sekitar konsep "jam dinding" (persis semantik alarm bangun tidur).
          */
-        private fun triggerAtWallClock(): Long = System.currentTimeMillis() + INTERVAL_MS
+        private fun triggerAtWallClock(intervalMs: Long): Long = System.currentTimeMillis() + intervalMs
 
         /** PendingIntent "show" wajib utk AlarmClockInfo - sistem panggil ini kalau user tap
          *  ikon alarm di status bar/quick settings. Diarahkan ke MainActivity, pola sama persis
@@ -311,6 +337,7 @@ class AlarmCheckReceiver : BroadcastReceiver() {
         fun schedule(context: Context) {
             try {
                 val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+                val intervalMs = nextIntervalMs(context)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && am.canScheduleExactAlarms()) {
                     // Batch 87: setAlarmClock() - TIDAK PERNAH dibatch/ditunda Doze/App Standby/
                     // battery optimization (lihat KDoc class), permission sama persis dgn
@@ -318,7 +345,7 @@ class AlarmCheckReceiver : BroadcastReceiver() {
                     // manifest/prompt tambahan - MainActivity.requestExactAlarmPermission() (Batch
                     // 72) sudah cukup.
                     am.setAlarmClock(
-                        AlarmManager.AlarmClockInfo(triggerAtWallClock(), showIntent(context)),
+                        AlarmManager.AlarmClockInfo(triggerAtWallClock(intervalMs), showIntent(context)),
                         pendingIntent(context)
                     )
                     return
@@ -326,10 +353,11 @@ class AlarmCheckReceiver : BroadcastReceiver() {
                 // SCHEDULE_EXACT_ALARM belum di-grant user -> fallback inexact (elapsedRealtime,
                 // TIDAK berubah dari Batch 71), tetap JAUH lebih baik drpd tanpa safety net sama
                 // sekali. setAlarmClock() tidak dipakai di jalur ini krn butuh permission yang sama.
-                val triggerAtElapsed = SystemClock.elapsedRealtime() + INTERVAL_MS
+                val triggerAtElapsed = SystemClock.elapsedRealtime() + intervalMs
                 am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtElapsed, pendingIntent(context))
             } catch (e: Throwable) {
-                // Fail-safe.
+                // Fail-safe. Batch 1.0.22: simpan mentah.
+                CrashLogger.logCaught(context, "AlarmCheckReceiver.schedule", e)
             }
         }
     }

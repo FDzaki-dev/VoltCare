@@ -46,8 +46,10 @@ class VoltCareApplication : Application() {
         val monitorChannel = NotificationChannel(
             CHANNEL_MONITOR,
             getString(R.string.notif_channel_monitor),
-            NotificationManager.IMPORTANCE_LOW
-        )
+            // Batch 1.0.22: MIN = senyap TANPA ikon status bar & tidak tampil di lockscreen (laporan user:
+            // notifikasi persisten "useless"). Properti channel terkunci sejak dibuat -> ID baru (lihat bawah).
+            NotificationManager.IMPORTANCE_MIN
+        ).apply { setShowBadge(false) }
 
         val alertAlarmChannel = NotificationChannel(
             CHANNEL_ALERT_ALARM,
@@ -68,10 +70,20 @@ class VoltCareApplication : Application() {
         manager.createNotificationChannel(alertAlarmChannel)
         manager.createNotificationChannel(alertNotifyChannel)
         manager.deleteNotificationChannel(LEGACY_CHANNEL_ALERT) // channel gabungan lama, digantikan 2 di atas
+        try {
+            // Batch 1.0.22: channel monitor lama (IMPORTANCE_LOW, punya ikon status bar) diganti ID baru.
+            // Dibungkus try/catch: OS menolak (SecurityException) menghapus channel yang sedang dipakai
+            // foreground service; di sini (Application.onCreate) service belum jalan, tapi jangan sampai crash.
+            manager.deleteNotificationChannel(LEGACY_CHANNEL_MONITOR)
+        } catch (e: Throwable) {
+            CrashLogger.logCaught(this, "VoltCareApplication.deleteLegacyMonitorChannel", e)
+        }
     }
 
     companion object {
-        const val CHANNEL_MONITOR = "battery_monitor"
+        /** Batch 1.0.22: ID BARU (`_min`, IMPORTANCE_MIN) menggantikan "battery_monitor" (IMPORTANCE_LOW). */
+        const val CHANNEL_MONITOR = "battery_monitor_min"
+        private const val LEGACY_CHANNEL_MONITOR = "battery_monitor"
 
         /** Batch 91: channel ID BARU (bukan reuse) - lihat KDoc class utk alasan wajib baru. */
         const val CHANNEL_ALERT_ALARM = "battery_alert_alarm"

@@ -38,6 +38,8 @@ class MainActivity : ComponentActivity() {
         // Batch 1.0.20: terapkan pilihan saklar "Sembunyikan dari Recent Apps" ke task ini.
         RecentsHelper.applySaved(this)
 
+        // Batch 1.0.22: HARUS sebelum prompt di bawah (membaca flag lama sebelum promptAutostartIfNeeded() menyetelnya).
+        migratePromptFlagsIfNeeded()
         ensureNotificationPermissionThenStartService()
         requestIgnoreBatteryOptimization()
         promptAutostartIfNeeded()
@@ -68,16 +70,57 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
+     * Batch 1.0.22 (laporan user: "selalu meminta izin berulang pasca update"): prompt battery
+     * optimization, exact alarm, dan full-screen intent SEBELUMNYA dibuka ulang di SETIAP `onCreate()`
+     * selama izinnya belum aktif - termasuk tiap tap notifikasi monitor, rotasi, dan peluncuran setelah
+     * update - dan ketiganya bisa menumpuk jadi 3 halaman Settings sekaligus. Kini tiap prompt hanya
+     * SEKALI seumur data app (flag di `voltcare_prefs`, tetap ada lintas update; pola sama
+     * `promptAutostartIfNeeded()`/`requestDndAccessIfNeeded()`). Izin yang belum aktif tidak merusak
+     * alur: alarm jatuh ke fallback (exact -> inexact, full-screen -> notifikasi biasa) dan user tetap bisa
+     * mengaktifkannya manual di Settings.
+     *
+     * Hanya SEKALI per key; true = boleh tampilkan prompt sekarang. Flag disetel SEBELUM halaman dibuka.
+     */
+    private fun claimPromptOnce(key: String): Boolean {
+        val prefs = getSharedPreferences("voltcare_prefs", MODE_PRIVATE)
+        if (prefs.getBoolean(key, false)) return false
+        prefs.edit().putBoolean(key, true).apply()
+        return true
+    }
+
+    /**
+     * Batch 1.0.22: install yang SUDAH pernah dijalankan versi lama (tanda: `autostart_prompted` atau
+     * `dnd_access_prompted` sudah true - keduanya disetel di peluncuran pertama) dan sudah berkali-kali
+     * diminta izin oleh versi lama TIDAK diminta lagi pasca update: ketiga flag baru langsung dianggap
+     * terpakai. Install baru (kedua tanda kosong) tetap dapat prompt sekali.
+     */
+    private fun migratePromptFlagsIfNeeded() {
+        val prefs = getSharedPreferences("voltcare_prefs", MODE_PRIVATE)
+        if (prefs.getBoolean(PROMPTS_MIGRATED, false)) return
+        val launchedBefore = prefs.getBoolean("autostart_prompted", false) ||
+            prefs.getBoolean("dnd_access_prompted", false)
+        val editor = prefs.edit()
+        if (launchedBefore) {
+            editor.putBoolean(PROMPT_BATTERY_OPT, true)
+            editor.putBoolean(PROMPT_EXACT_ALARM, true)
+            editor.putBoolean(PROMPT_FULL_SCREEN_INTENT, true)
+        }
+        editor.putBoolean(PROMPTS_MIGRATED, true)
+        editor.apply()
+    }
+
+    /**
      * Root cause klaim "gak force-stop walau di-swipe" ternyata TIDAK cukup dgn
      * stopWithTask=false + onTaskRemoved() saja (Batch 64) - OEM battery manager
      * (MIUI/ColorOS/OneUI/EMUI) tetap bunuh proses di level scheduler-nya sendiri
      * kalau app belum di-whitelist dari battery optimization. Ini exemption resmi
      * via API standar Android (bukan intent OEM-spesifik yg tidak reliable).
+     * Batch 1.0.22: prompt hanya sekali (lihat [claimPromptOnce]).
      */
     private fun requestIgnoreBatteryOptimization() {
         try {
             val pm = getSystemService(PowerManager::class.java) ?: return
-            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+            if (!pm.isIgnoringBatteryOptimizations(packageName) && claimPromptOnce(PROMPT_BATTERY_OPT)) {
                 val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                     data = Uri.parse("package:$packageName")
                 }
@@ -105,12 +148,15 @@ class MainActivity : ComponentActivity() {
      * ke inexact kalau izin ini belum ada - di sini prompt EKSPLISIT ke user via halaman
      * sistem `ACTION_REQUEST_SCHEDULE_EXACT_ALARM` (API 31+), biar safety net alarm
      * seakurat mungkin, bukan nunggu user ke-Doze lalu telat 60s berkali-kali dulu.
+     * Batch 1.0.22: manifest kini juga memuat `USE_EXACT_ALARM` (API 33+, otomatis granted & tak bisa
+     * dicabut) sehingga `canScheduleExactAlarms()` true di sana dan prompt ini tak muncul sama sekali;
+     * di API 31-32 tetap hanya sekali (lihat [claimPromptOnce]).
      */
     private fun requestExactAlarmPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         try {
             val am = getSystemService(AlarmManager::class.java) ?: return
-            if (!am.canScheduleExactAlarms()) {
+            if (!am.canScheduleExactAlarms() && claimPromptOnce(PROMPT_EXACT_ALARM)) {
                 val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
                     data = Uri.parse("package:$packageName")
                 }
@@ -159,16 +205,17 @@ class MainActivity : ComponentActivity() {
      * izin ini dicabut user (API 34+, `USE_FULL_SCREEN_INTENT` BISA dicabut manual lewat
      * Settings meski sudah dideklarasikan manifest - beda dari API 33 ke bawah yang selalu
      * granted otomatis). Prompt EKSPLISIT di sini menutup gap itu duluan, pola sama persis
-     * `requestDndAccessIfNeeded()`/`requestExactAlarmPermission()` di atas - re-prompt tiap
-     * `onCreate()` selama belum granted (`canUseFullScreenIntent()` reliable dicek via API,
-     * beda dari Autostart OEM yang tidak ada API cek makanya `promptAutostartIfNeeded()`
-     * sengaja cuma sekali).
+     * `requestDndAccessIfNeeded()`/`requestExactAlarmPermission()` di atas.
+     * Batch 1.0.22: DIREVISI dari re-prompt tiap `onCreate()` (desain Batch 93, jadi nag di tiap
+     * peluncuran pasca update - laporan user) ke SEKALI SAJA lewat [claimPromptOnce]. Bila user menolak
+     * atau OS/OEM menyetel ulang izin ini, alarm tetap jalan: `canUseFullScreenIntent()` di
+     * BatteryMonitorService/AlarmCheckReceiver jatuh diam-diam ke notifikasi biasa.
      */
     private fun requestFullScreenIntentAccessIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
         try {
             val manager = getSystemService(NotificationManager::class.java) ?: return
-            if (!manager.canUseFullScreenIntent()) {
+            if (!manager.canUseFullScreenIntent() && claimPromptOnce(PROMPT_FULL_SCREEN_INTENT)) {
                 val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
                     data = Uri.parse("package:$packageName")
                 }
@@ -184,5 +231,13 @@ class MainActivity : ComponentActivity() {
     private fun startMonitorService() {
         val intent = Intent(this, BatteryMonitorService::class.java)
         ContextCompat.startForegroundService(this, intent)
+    }
+
+    private companion object {
+        // Batch 1.0.22: flag "prompt sudah pernah ditampilkan" di voltcare_prefs (lihat claimPromptOnce()).
+        const val PROMPT_BATTERY_OPT = "battery_opt_prompted"
+        const val PROMPT_EXACT_ALARM = "exact_alarm_prompted"
+        const val PROMPT_FULL_SCREEN_INTENT = "full_screen_intent_prompted"
+        const val PROMPTS_MIGRATED = "prompts_v2_migrated"
     }
 }

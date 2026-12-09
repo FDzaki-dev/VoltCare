@@ -1,6 +1,21 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.22] - 2026-12-09
+### Fixed
+- Izin tidak lagi diminta berulang: battery optimization, exact alarm, dan full-screen intent hanya diminta sekali (sebelumnya tiap app dibuka/rotasi/tap notifikasi, bisa menumpuk 3 halaman Settings). Install lama pasca update tidak diminta lagi. Izin exact alarm API 33+ kini otomatis (`USE_EXACT_ALARM`).
+- Alarm tanpa nada custom (termasuk semua preset Batas Charge) kini berbunyi: `AlarmPlayer` memanggil `RingtoneManager.getActualDefaultRingtoneUri(null, ...)` sehingga melempar NullPointerException yang ditelan diam-diam (hanya notifikasi tanpa suara/getar).
+- Aturan `PERCENT_ABOVE` dengan ambang 100% kini bisa terpicu (sebelumnya `percent > 100` mustahil). Snapshot persen tidak valid tidak lagi memicu alarm palsu di jaring pengaman.
+- Alarm tetap terjadwal pasca update/boot: `BootReceiver` menjadwalkan jaring pengaman langsung, tidak lagi bergantung pada berhasilnya start service.
+- Evaluasi aturan berjalan pertama dan terisolasi dari tahap penyimpanan/siklus/kalibrasi; satu aturan/tahap yang error tidak membatalkan yang lain.
+### Changed
+- Notifikasi monitor: channel baru `battery_monitor_min` (senyap, tanpa ikon status bar), tidak di-post ulang bila teks sama.
+- Hemat baterai: `BATTERY_CHANGED` hanya memicu evaluasi saat persen/status charging/colokan berubah (sebelumnya insert DB + siklus + notifikasi di tiap broadcast; ini juga menghentikan penggelembungan hitungan mAh siklus); interval jaring pengaman 60 dtk saat charging, 180 dtk saat tidak charging.
+### Added
+- Diagnostik: exception yang dulu ditelan di jalur alarm disimpan mentah ke `Documents/VoltCare/logs/caught_*.txt` (1 berkas per label per 10 menit, retensi 50).
+### Note
+- Berkas: `AndroidManifest.xml`, `MainActivity.kt`, `VoltCareApplication.kt` (Protected, edit parsial), `util/AlarmPlayer.kt`, `util/CrashLogger.kt`, `service/BatteryMonitorService.kt`, `receiver/AlarmCheckReceiver.kt`, `receiver/BootReceiver.kt`. NOT VERIFIED di CI dan device.
+
 ## [v1.0.58-batch1.0.21] - 2026-12-09
 ### Added
 - Silent install: begitu unduhan update selesai, pemasangan berjalan otomatis tanpa ketukan "Instal". Dengan Shizuku aktif dan diizinkan, APK dipasang diam-diam (`pm install`, APK dialirkan ke stdin). Tanpa Shizuku, dipakai `PackageInstaller` dengan `USER_ACTION_NOT_REQUIRED` (Android 12+): OS memasang diam-diam bila syaratnya terpenuhi, bila tidak dialog konfirmasi sistem tampil otomatis. Dialog baru "Memasang update" selama proses.

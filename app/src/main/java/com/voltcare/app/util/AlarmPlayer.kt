@@ -59,6 +59,15 @@ import android.os.VibratorManager
  * HANYA menaikkan kalau 0 (tidak pernah menurunkan/mengubah kalau user sudah set volume apa pun
  * di atas 0) - tidak melawan preferensi volume user, cuma jaga-jaga dari kondisi benar-benar bisu
  * total yang bikin alarm tidak berguna sama sekali.
+ *
+ * Batch 1.0.22 (laporan user: "alarm tidak berfungsi padahal syarat trigger terpenuhi"): [resolveUri]
+ * memanggil `RingtoneManager.getActualDefaultRingtoneUri(null, TYPE_ALARM)` - Context `null` melempar
+ * NullPointerException di dalam framework (ia memakai `context.getContentResolver()`), dan exception itu
+ * langsung ditelan `catch (Throwable)` di [play]: aturan TANPA nada custom (`alarmSoundUri == null`, termasuk
+ * SEMUA preset "Alarm Batas Charge") hanya memunculkan notifikasi tanpa suara/getar. Sekarang Context dikirim,
+ * tiap langkah resolusi punya fallback sendiri, dan exception yang tertangkap disimpan mentah lewat
+ * [CrashLogger.logCaught] (sebelumnya hilang tanpa jejak). Wake lock juga dilepas bila [play] gagal sebelum
+ * suara mulai (sebelumnya tertahan sampai timeout 5 menit).
  */
 object AlarmPlayer {
 
@@ -95,8 +104,12 @@ object AlarmPlayer {
             stopInternal() // pastikan tidak ada ringtone lama yang masih diputar bersamaan
             acquireWakeLock(context)
             ensureAudibleAlarmVolume(context)
-            val uri: Uri = resolveUri(customSoundUri)
-            val ringtone = RingtoneManager.getRingtone(context, uri) ?: return
+            val uri: Uri = resolveUri(context, customSoundUri)
+            val ringtone = RingtoneManager.getRingtone(context, uri)
+            if (ringtone == null) {
+                releaseWakeLock()
+                return
+            }
             ringtone.audioAttributes = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -107,7 +120,9 @@ object AlarmPlayer {
             activeRuleId = ruleId
             vibrate(context, loop)
         } catch (e: Throwable) {
-            // Fail-safe, sesuai konvensi project: tidak pernah throw ke caller.
+            // Fail-safe, sesuai konvensi project: tidak pernah throw ke caller. Batch 1.0.22: simpan mentah (bukan ditelan).
+            releaseWakeLock()
+            CrashLogger.logCaught(context, "AlarmPlayer.play", e)
         }
     }
 
@@ -179,7 +194,7 @@ object AlarmPlayer {
     }
 
     /** Uri custom kalau valid & bisa di-parse, fallback ke TYPE_ALARM default sistem. */
-    private fun resolveUri(customSoundUri: String?): Uri {
+    private fun resolveUri(context: Context, customSoundUri: String?): Uri {
         if (!customSoundUri.isNullOrBlank()) {
             try {
                 return Uri.parse(customSoundUri)
@@ -187,8 +202,21 @@ object AlarmPlayer {
                 // Fallback ke default di bawah.
             }
         }
-        return RingtoneManager.getActualDefaultRingtoneUri(null, RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        return defaultAlarmUri(context)
+    }
+
+    /**
+     * Batch 1.0.22: nada alarm default pilihan user (`getActualDefaultRingtoneUri` WAJIB diberi Context,
+     * `null` = NullPointerException), fallback ke URI default sistem `getDefaultUri` bila itu kosong/gagal.
+     */
+    private fun defaultAlarmUri(context: Context): Uri {
+        try {
+            val actual = RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM)
+            if (actual != null) return actual
+        } catch (e: Throwable) {
+            CrashLogger.logCaught(context, "AlarmPlayer.defaultAlarmUri", e)
+        }
+        return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
     }
 
     private fun currentVibrator(context: Context): Vibrator? {
