@@ -7,6 +7,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
@@ -19,6 +20,14 @@ import androidx.compose.ui.unit.dp
  * onError SEKARANG eksplisit pakai [VcOnAccent] (teks gelap), bukan default M3
  * (teks putih, gagal WCAG AA ~2.1:1). Lihat perhitungan kontras di Color.kt.
  */
+/**
+ * Batch 1.0.23: kontainer hijau tipis untuk indikator tab, FAB, dan tombol tonal. Sebelumnya role container tidak
+ * diisi sehingga default M3 (ungu) bocor ke NavigationBar/FAB di tengah palet hijau iOS.
+ */
+private val VcContainerDark = Color(0xFF1B3A28)
+private val VcContainerLight = Color(0xFFD7F5E0)
+private val VcOnContainerLight = Color(0xFF0B3D1C)
+
 private val DarkColors = darkColorScheme(
     primary = VcGreenDark,
     onPrimary = VcOnAccent,
@@ -26,6 +35,10 @@ private val DarkColors = darkColorScheme(
     onSecondary = VcOnAccent,
     error = VcRedDark,
     onError = VcOnAccent,
+    primaryContainer = VcContainerDark,
+    onPrimaryContainer = VcGreenDark,
+    secondaryContainer = VcContainerDark,
+    onSecondaryContainer = VcGreenDark,
     background = VcBgDark,
     onBackground = VcTextPrimary,
     surface = VcSurfaceDark,
@@ -42,6 +55,10 @@ private val LightColors = lightColorScheme(
     onSecondary = VcOnAccent,
     error = VcRed,
     onError = VcOnAccent,
+    primaryContainer = VcContainerLight,
+    onPrimaryContainer = VcOnContainerLight,
+    secondaryContainer = VcContainerLight,
+    onSecondaryContainer = VcOnContainerLight,
     background = VcBackgroundLight,
     onBackground = VcOnSurfaceLight,
     surface = VcSurfaceLight,

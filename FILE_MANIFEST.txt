@@ -45,6 +45,7 @@ app/src/main/java/com/voltcare/app/
   AlarmActivity.kt
   navigation/NavGraph.kt
   ui/theme/{Color,Type,Theme}.kt
+  ui/components/VcComponents.kt  (Batch 1.0.23)
   ui/screens/dashboard/{DashboardScreen,DashboardViewModel}.kt
   ui/screens/history/{HistoryScreen,HistoryViewModel}.kt
   ui/screens/drain/DrainScreen.kt

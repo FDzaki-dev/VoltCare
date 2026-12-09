@@ -1,6 +1,22 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.23] - 2026-12-09
+### Changed
+- Dashboard dirombak: hero level baterai (cincin + status charging + estimasi), grid metrik bertinggi seragam dengan status berwarna (Kesehatan, Suhu), kartu Siklus, Aksi Cepat (Tes Baterai, Kalibrasi Health), Pengaturan. Kartu "Sembunyikan dari Recent Apps" jadi baris saklar ringkas.
+- Kartu saran kontekstual dengan tombol aksi: suhu tinggi/hangat -> Cek Penguras, charging >= 80% -> Atur Alarm Batas Charge, Health menurun -> info.
+- Riwayat: ubin ringkasan 2 kolom (status = pil di bawah angka, tidak terpenggal per-huruf lagi), insight berupa kartu, grafik dalam kartu dengan nilai terbaru dan area gradien.
+- Penguras: pengaturan dikelompokkan dalam satu kartu; izin Akses Penggunaan jadi kartu dengan tombol penuh-lebar; baris app = avatar + bar porsi + checkbox berlabel "Hibernate" + Force Stop (merah) dan Pengaturan App.
+- Aturan: kartu "JIKA/MAKA" berbahasa Indonesia, tombol Edit/Hapus berlabel, aturan nonaktif diredupkan, preset jadi kartu aksi, tombol "Tambah Aturan" extended.
+- Tema: warna container hijau (indikator tab, FAB, tombol tonal) menggantikan ungu default M3.
+### Fixed
+- Label tab "Dashboard" tidak lagi terpenggal ("Dashboar/d") di ukuran font besar.
+- Judul Riwayat/Penguras/Aturan tidak lagi turun satu tinggi status bar dibanding Dashboard (inset ganda dari Scaffold bersarang; `consumeWindowInsets`).
+- Konten Dashboard/Aturan tidak lagi tertutup FAB (FAB Dashboard dihapus, daftar Aturan diberi padding bawah).
+### Added
+- `ui/components/VcComponents.kt`: komponen kartu bersama (`VcCard`, `VcStatTile`, `VcValueRowCard`, `VcToggleRow`, `VcActionRow`, `VcInsightCard`, `VcStatusChip`, `VcIconBadge`, `VcScreenHeader`, `VcSectionLabel`, `VcDivider`).
+- `DashboardUiState.percent` (level baterai saat ini).
+
 ## [v1.0.58-batch1.0.22] - 2026-12-09
 ### Fixed
 - Izin tidak lagi diminta berulang: battery optimization, exact alarm, dan full-screen intent hanya diminta sekali (sebelumnya tiap app dibuka/rotasi/tap notifikasi, bisa menumpuk 3 halaman Settings). Install lama pasca update tidak diminta lagi. Izin exact alarm API 33+ kini otomatis (`USE_EXACT_ALARM`).

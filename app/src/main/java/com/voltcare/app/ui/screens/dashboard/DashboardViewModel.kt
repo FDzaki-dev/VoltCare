@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 data class DashboardUiState(
+    /** Level baterai saat ini (0-100); -1 = belum ada sampel pertama. */
+    val percent: Int = -1,
     val healthPercent: Int = 0,
     val healthLabel: String = "-",
     val temperatureC: Float = 0f,
@@ -61,6 +63,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                     }
 
                     _uiState.value = DashboardUiState(
+                        percent = log.percent,
                         healthPercent = log.healthPercent,
                         healthLabel = BatteryUtils.healthLabel(log.healthPercent),
                         temperatureC = log.temperatureC,

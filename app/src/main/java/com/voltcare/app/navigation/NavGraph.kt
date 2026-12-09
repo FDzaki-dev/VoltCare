@@ -1,15 +1,13 @@
 package com.voltcare.app.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -17,9 +15,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -34,7 +30,7 @@ import com.voltcare.app.ui.screens.shizuku.ShizukuStatusAction
 import com.voltcare.app.ui.screens.stress.StressTestScreen
 import com.voltcare.app.ui.screens.update.UpdateCheckAction
 
-/** Route non-tab (tidak muncul di bottom nav), dibuka via FAB di Dashboard. */
+/** Route non-tab (tidak muncul di bottom nav), dibuka dari "Aksi Cepat" di Dashboard. */
 private const val ROUTE_STRESS_TEST = "stress_test"
 
 /** 4 tab utama sesuai spec: Dashboard > Riwayat > Penguras > Aturan. */
@@ -56,6 +52,17 @@ sealed class VcTab(val route: String, val label: String) {
 fun VoltCareNavGraph() {
     val navController = rememberNavController()
 
+    // Batch 1.0.23: satu jalur pindah tab (bottom bar + tombol aksi di Dashboard), pola sama dengan sebelumnya.
+    val navigateToTab: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -66,18 +73,18 @@ fun VoltCareNavGraph() {
                     val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
                     NavigationBarItem(
                         selected = selected,
-                        onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        onClick = { navigateToTab(tab.route) },
                         // Batch 1.0.15 (audit #8): ikon dekoratif; nama tab dibaca sekali dari `label` di bawah.
                         icon = { Icon(tabIcon(tab), contentDescription = null) },
-                        label = { Text(tab.label) }
+                        // Batch 1.0.23: satu baris tanpa pemenggalan ("Dashboar/d" di font besar); boleh melebar tipis dari slot.
+                        label = {
+                            Text(
+                                text = tab.label,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.wrapContentWidth(unbounded = true)
+                            )
+                        }
                     )
                 }
             }
@@ -86,27 +93,23 @@ fun VoltCareNavGraph() {
         NavHost(
             navController = navController,
             startDestination = VcTab.Dashboard.route,
-            modifier = Modifier.padding(innerPadding)
+            // Batch 1.0.23: consumeWindowInsets -> Scaffold bersarang di Riwayat/Penguras/Aturan/Tes tidak menambah inset
+            // status bar/navigasi sekali lagi (judul layar-layar itu sebelumnya turun satu tinggi status bar dibanding Dashboard).
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
             composable(VcTab.Dashboard.route) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    // Batch 32 fix: Shizuku & Update SEKARANG diteruskan sbg slot Row di
-                    // DashboardScreen.kt (alur layout asli), BUKAN overlay Box absolut lagi.
-                    // Overlay lama (padding top=64dp hardcoded) numpuk di atas kartu
-                    // Health/Suhu di layar kecil / font besar -- lihat laporan bug user.
-                    DashboardScreen(
-                        startAction = { ShizukuStatusAction() },
-                        endAction = { UpdateCheckAction() }
-                    )
-                    FloatingActionButton(
-                        onClick = { navController.navigate(ROUTE_STRESS_TEST) },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(16.dp)
-                    ) {
-                        Icon(Icons.Filled.Timer, contentDescription = "Tes Baterai")
-                    }
-                }
+                // Batch 32 fix: Shizuku & Update diteruskan sbg slot Row di DashboardScreen.kt (bukan overlay absolut).
+                // Batch 1.0.23: FAB "Tes Baterai" (ikon tanpa label, menutupi konten) diganti baris "Aksi Cepat" di
+                // Dashboard; tombol saran memakai navigateToTab. Route ROUTE_STRESS_TEST tidak berubah.
+                DashboardScreen(
+                    startAction = { ShizukuStatusAction() },
+                    endAction = { UpdateCheckAction() },
+                    onOpenStressTest = { navController.navigate(ROUTE_STRESS_TEST) },
+                    onOpenDrain = { navigateToTab(VcTab.Drain.route) },
+                    onOpenRules = { navigateToTab(VcTab.Rules.route) }
+                )
             }
             composable(VcTab.History.route) { HistoryScreen() }
             composable(VcTab.Drain.route) { DrainScreen() }

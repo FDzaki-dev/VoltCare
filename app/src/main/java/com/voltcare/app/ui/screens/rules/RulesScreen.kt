@@ -10,31 +10,39 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -51,11 +59,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.voltcare.app.data.db.entity.RuleEntity
+import com.voltcare.app.ui.components.VcActionRow
+import com.voltcare.app.ui.components.VcCard
+import com.voltcare.app.ui.components.VcIconBadge
+import com.voltcare.app.ui.components.VcInsightCard
+import com.voltcare.app.ui.components.VcScreenHeader
+import com.voltcare.app.ui.components.VcSectionLabel
+import com.voltcare.app.ui.components.vcTextTint
+import com.voltcare.app.ui.theme.VcAmber
+import com.voltcare.app.ui.theme.VcGreen
 
 /**
  * Tab Aturan Cerdas: daftar RuleEntity (Room, sumber sama dg engine evaluasi di
@@ -72,49 +90,58 @@ fun RulesScreen(viewModel: RulesViewModel = viewModel()) {
 
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(onClick = { editingRule = null; showForm = true }) {
-                Icon(Icons.Filled.Add, contentDescription = "Tambah Aturan")
-            }
+            // Batch 1.0.23: FAB berlabel (extended) + warna aksen hijau; sebelumnya ikon "+" ungu (default M3) tanpa teks.
+            ExtendedFloatingActionButton(
+                onClick = { editingRule = null; showForm = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text("Tambah Aturan") }
+            )
         }
     ) { padding ->
-        // Fix (audit UX, terverifikasi - pola identik dgn DrainScreen Batch 55): sebelumnya
-        // Column(fillMaxSize) TIDAK scroll berisi LazyColumn bersarang tanpa weight - kalau
-        // daftar aturan berkembang bisa ke-clip di bawah tanpa cara scroll. Diganti SATU
-        // LazyColumn datar (item{} utk header, items(rules){} utk daftar) - 0 logic disentuh.
+        // Satu LazyColumn datar (Batch 55): header/preset = item{}, daftar = items(rules){}. Batch 1.0.23: jarak tepi lewat
+        // contentPadding; padding bawah 96 dp supaya kartu terakhir (tombol Edit/Hapus) tidak tertutup FAB.
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp),
+                .padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Text("Aturan Cerdas", style = MaterialTheme.typography.headlineMedium)
-            }
-            item {
-                Text(
-                    "Contoh: IF suhu > 40C AND charging THEN alarm. Ketuk + untuk tambah aturan baru.",
-                    style = MaterialTheme.typography.bodyMedium
+                VcScreenHeader(
+                    title = "Aturan Cerdas",
+                    subtitle = "Alarm atau notifikasi otomatis berdasarkan suhu dan persen baterai. " +
+                        "Contoh: jika suhu di atas 40\u00B0C dan sedang charging, maka bunyikan alarm."
                 )
             }
             item {
                 // Batch 42 (Pending #11): shortcut 1-tap, tidak perlu isi form lengkap 5 field
                 // buat kasus paling umum "alarm kalau charging kelewat batas".
-                TextButton(onClick = { showPreset = true }) {
-                    Text("+ Preset Cepat: Alarm Batas Charge")
+                VcCard(modifier = Modifier.fillMaxWidth()) {
+                    VcActionRow(
+                        icon = Icons.Filled.Bolt,
+                        title = "Preset Cepat: Alarm Batas Charge",
+                        subtitle = "Alarm berbunyi saat charging melewati batas persen. Cukup isi 1 angka.",
+                        onClick = { showPreset = true }
+                    )
                 }
             }
 
             if (rules.isEmpty()) {
                 item {
-                    Text(
-                        "Belum ada aturan. Tambah aturan pertama lewat tombol + di kanan bawah.",
-                        style = MaterialTheme.typography.bodySmall
+                    VcInsightCard(
+                        icon = Icons.Filled.Info,
+                        accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                        title = "Belum ada aturan",
+                        body = "Tambah aturan pertama lewat tombol \"Tambah Aturan\" di kanan bawah."
                     )
                 }
             } else {
+                item { VcSectionLabel("Aturan saya (${rules.size})") }
                 items(rules, key = { it.id }) { rule ->
-                    RuleRow(
+                    RuleCard(
                         rule = rule,
                         onToggle = { enabled -> viewModel.setEnabled(rule, enabled) },
                         onEdit = { editingRule = rule; showForm = true },
@@ -210,8 +237,25 @@ private fun ChargeLimitPresetDialog(
     )
 }
 
+/** Nama pendek hari (kunci = Calendar.DAY_OF_WEEK: 1=Minggu..7=Sabtu), dipakai picker di form dan ringkasan di kartu. */
+private val DAY_SHORT_LABELS = listOf(
+    "1" to "Mi", "2" to "Sn", "3" to "Sl", "4" to "Rb",
+    "5" to "Km", "6" to "Jm", "7" to "Sb"
+)
+
+/** Ringkasan hari aktif untuk kartu; null = setiap hari (tidak perlu ditampilkan). */
+private fun activeDaysSummary(raw: String): String? {
+    val selected = raw.split(",").filter { it.isNotBlank() }.toSet()
+    if (selected.isEmpty() || selected.size >= DAY_SHORT_LABELS.size) return null
+    return DAY_SHORT_LABELS.filter { it.first in selected }.joinToString(", ") { it.second }
+}
+
+/**
+ * Kartu aturan (Batch 1.0.23): ikon aksi + nama + status Aktif/Nonaktif + saklar di atas; isi dibaca sebagai kalimat
+ * "JIKA ... MAKA ..." (bahasa Indonesia, bukan "IF/THEN"); tombol Edit/Hapus berlabel teks. Aturan nonaktif diredupkan.
+ */
 @Composable
-private fun RuleRow(
+private fun RuleCard(
     rule: RuleEntity,
     onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit,
@@ -219,28 +263,98 @@ private fun RuleRow(
 ) {
     val condition = RuleCondition.fromStored(rule.conditionType)
     val action = RuleAction.fromStored(rule.actionType)
+    val isAlarm = action == RuleAction.ALARM
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val days = activeDaysSummary(rule.activeDays)
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    VcCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(rule.label, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                VcIconBadge(
+                    icon = if (isAlarm) Icons.Filled.NotificationsActive else Icons.Filled.Notifications,
+                    tint = if (rule.isEnabled && isAlarm) VcAmber else muted
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        rule.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        if (rule.isEnabled) "Aktif" else "Nonaktif",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (rule.isEnabled) vcTextTint(VcGreen) else muted
+                    )
+                }
                 Switch(checked = rule.isEnabled, onCheckedChange = onToggle)
             }
-            Text(
-                "IF ${condition.label} ${formatValue(rule.conditionValue)}${condition.unit}" +
-                    (if (rule.requireCharging) " AND charging" else "") +
-                    " THEN ${action.label}",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Edit") }
-                IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Hapus") }
+            Column(
+                modifier = Modifier.alpha(if (rule.isEnabled) 1f else 0.55f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                RuleLine(
+                    tag = "JIKA",
+                    text = "${condition.label} ${formatValue(rule.conditionValue)}${condition.unit}" +
+                        (if (rule.requireCharging) " dan sedang charging" else "")
+                )
+                RuleLine(tag = "MAKA", text = action.label)
+                if (days != null) {
+                    RuleLine(tag = "HARI", text = days)
+                }
             }
         }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(onClick = onEdit) {
+                Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Edit")
+            }
+            TextButton(
+                onClick = onDelete,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
+                Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Hapus")
+            }
+        }
+    }
+}
+
+@Composable
+private fun RuleLine(tag: String, text: String) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            tag,
+            modifier = Modifier.widthIn(min = 48.dp),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium
+        )
     }
 }
 
@@ -432,10 +546,7 @@ private fun RuleFormDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        listOf(
-                            "1" to "Mi", "2" to "Sn", "3" to "Sl", "4" to "Rb",
-                            "5" to "Km", "6" to "Jm", "7" to "Sb"
-                        ).forEach { (value, label) ->
+                        DAY_SHORT_LABELS.forEach { (value, label) ->
                             val selected = activeDaySet.contains(value)
                             Box(
                                 modifier = Modifier
