@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.26] - 2026-12-10
+### Added
+- Bottom bar baru `DepthNavBar` (menjiplak video referensi): pil slate gelap dengan sumur cekung 3D (bayangan dalam atas/kiri, bibir terang kanan-bawah) di tab aktif, ikon/label krem -> cyan.
+- Drag to choose: sentuh lalu geser di bar; sumur mengikuti tab di bawah jari (tepi pemimpin cepat, tepi tertinggal lambat sehingga meregang), warna berpindah mulus, bar membesar ~3,7% selama disentuh; tab dipilih saat jari dilepas (tap biasa tetap berfungsi).
+- `DepthNavMathTest.kt` (6 tes unit).
+### Changed
+- `NavGraph.kt`: `NavigationBar` M3 diganti `DepthNavBar`; navigasi tetap lewat `navigateToTab`. Semantics aksesibilitas: Role.Tab, selected, aksi klik per tab.
+
 ## [v1.0.58-batch1.0.25] - 2026-12-10
 ### Fixed
 - Alarm aturan cerdas bunyi berulang setiap app dibuka: status "sudah bunyi" hanya di memori service (hilang saat proses dimatikan OEM) dan terpisah dari jaring pengaman AlarmCheckReceiver. Kini satu status persisten bersama (`AlertEdgeStore`): alarm bunyi sekali per episode walau proses mati/service start ulang; service dan receiver tak lagi membunyikan episode yang sama dua kali.

@@ -1,0 +1,334 @@
+package com.voltcare.app.ui.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+/** Satu tab pada [DepthNavBar]. Ikon dekoratif; nama tab dibaca sekali lewat semantics item. */
+data class DepthNavItem(val label: String, val icon: ImageVector)
+
+/**
+ * Batch 1.0.26: perhitungan geometri murni (tanpa Compose/Android) untuk [DepthNavBar] - diuji di `DepthNavMathTest`.
+ * Semua koordinat = piksel lokal bar; tab selebar `width / count`.
+ */
+internal object DepthNavMath {
+    fun tabCenter(index: Int, count: Int, width: Float): Float = width * (index + 0.5f) / count
+
+    /** Tab di bawah jari pada [x]; jari di luar bar tetap dijepit ke tab terluar. */
+    fun hoveredIndex(x: Float, count: Int, width: Float): Int {
+        if (count <= 0 || width <= 0f) return 0
+        return (x / (width / count)).toInt().coerceIn(0, count - 1)
+    }
+
+    /** Tepi kiri/kanan sumur untuk tab [index]; [inset] = jarak sumur dari batas tab di tiap sisi. */
+    fun wellEdges(index: Int, count: Int, width: Float, inset: Float): Pair<Float, Float> {
+        val tabWidth = width / count
+        val left = tabWidth * index + inset
+        return left to (left + tabWidth - 2f * inset)
+    }
+
+    /** Bobot warna aktif tab [index] (0..1): 1 saat pusat sumur tepat di tab itu, 0 saat sejauh satu tab atau lebih. */
+    fun labelWeight(wellCenter: Float, index: Int, count: Int, width: Float): Float {
+        val tabWidth = width / count
+        return (1f - abs(wellCenter - tabCenter(index, count, width)) / tabWidth).coerceIn(0f, 1f)
+    }
+}
+
+/** Palet hasil sampling video referensi (bar slate gelap, sumur cekung, aktif cyan, nonaktif krem). */
+private object DepthNavPalette {
+    val BodyStart = Color(0xFF3E4045)
+    val BodyEnd = Color(0xFF30363B)
+    val RimDark = Color(0xFF2A2C2F)
+    val RimLight = Color(0xFF6A6968)
+    val WellTop = Color(0xFF191B1F)
+    val WellBottom = Color(0xFF1C2024)
+    val WellShadow = Color(0xFF040608)
+    val WellRing = Color(0xFF0B0D10)
+    val WellLip = Color(0xFF3A4249)
+    val Idle = Color(0xFFC9C5B8)
+    val Active = Color(0xFF72CBEA)
+}
+
+private val BAR_PAD_H = 12.dp
+private val BAR_PAD_V = 8.dp
+private val ITEM_PAD_V = 6.dp
+private val WELL_INSET_X = 5.dp
+private val WELL_INSET_Y = 4.dp
+private val ICON_SIZE = 18.dp
+private const val PRESS_SCALE = 0.037f
+private const val SHADOW_STEPS = 5
+private const val SHADOW_ALPHA = 0.34f
+
+/** Tepi pemimpin (arah gerak) cepat dan agak memantul; tepi tertinggal lambat -> sumur "meregang" saat berpindah. */
+private val LEADING_SPRING = spring<Float>(dampingRatio = 0.78f, stiffness = 900f)
+private val TRAILING_SPRING = spring<Float>(dampingRatio = 0.9f, stiffness = 380f)
+private val PRESS_SPRING = spring<Float>(dampingRatio = 0.6f, stiffness = 420f)
+
+/**
+ * Batch 1.0.26: bottom bar pil dengan sumur cekung 3D (menjiplak video referensi user).
+ *
+ * - Sentuh + geser: sumur gelap cekung mengikuti tab di bawah jari (tepi pemimpin cepat, tepi tertinggal lambat sehingga
+ *   meregang), warna ikon/label berpindah mulus krem -> cyan; bar membesar sedikit selama disentuh.
+ * - Tab dipilih saat jari DILEPAS (tap biasa = geser pendek). Menggeser keluar bar tetap memilih tab terluar.
+ * - Posisi/ukuran sumur, bobot warna, dan skala sentuhan hanya dibaca di fase draw/layer (tanpa recomposition per frame).
+ *
+ * @param selectedIndex tab aktif menurut navigasi; di luar rentang (mis. rute non-tab) = pertahankan tab terakhir.
+ */
+@Composable
+fun DepthNavBar(
+    items: List<DepthNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val count = items.size
+    if (count == 0) return
+
+    val currentOnSelect by rememberUpdatedState(onSelect)
+    val currentSelected by rememberUpdatedState(selectedIndex)
+    var widthPx by remember { mutableFloatStateOf(0f) }
+    var placedWidth by remember { mutableFloatStateOf(-1f) }
+    var visualIndex by remember { mutableIntStateOf(selectedIndex.coerceIn(0, count - 1)) }
+    var hoverIndex by remember { mutableIntStateOf(-1) }
+
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex in 0 until count) visualIndex = selectedIndex
+    }
+
+    val pressed = hoverIndex >= 0
+    val targetIndex = if (pressed) hoverIndex else visualIndex
+    val insetPx = with(androidx.compose.ui.platform.LocalDensity.current) { WELL_INSET_X.toPx() }
+    val wellLeft = remember { Animatable(0f) }
+    val wellRight = remember { Animatable(0f) }
+    val pressAnim = remember { Animatable(0f) }
+
+    LaunchedEffect(pressed) { pressAnim.animateTo(if (pressed) 1f else 0f, PRESS_SPRING) }
+
+    LaunchedEffect(widthPx, count, targetIndex, insetPx) {
+        if (widthPx <= 0f) return@LaunchedEffect
+        val (targetLeft, targetRight) = DepthNavMath.wellEdges(targetIndex, count, widthPx, insetPx)
+        if (placedWidth != widthPx) {
+            wellLeft.snapTo(targetLeft)
+            wellRight.snapTo(targetRight)
+            placedWidth = widthPx
+            return@LaunchedEffect
+        }
+        val goingRight = targetLeft > wellLeft.value
+        coroutineScope {
+            launch { wellLeft.animateTo(targetLeft, if (goingRight) TRAILING_SPRING else LEADING_SPRING) }
+            launch { wellRight.animateTo(targetRight, if (goingRight) LEADING_SPRING else TRAILING_SPRING) }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = BAR_PAD_H, vertical = BAR_PAD_V)
+            .graphicsLayer {
+                val scale = 1f + PRESS_SCALE * pressAnim.value
+                scaleX = scale
+                scaleY = scale
+            }
+            .shadow(8.dp, RoundedCornerShape(50), ambientColor = Color.Black, spotColor = Color.Black)
+            .drawBehind {
+                drawNavBody(pressAnim.value)
+                drawDepthWell(wellLeft.value, wellRight.value)
+            }
+            .onSizeChanged { widthPx = it.width.toFloat() }
+            .pointerInput(count) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val barWidth = size.width.toFloat()
+                    var commit = -1
+                    try {
+                        hoverIndex = DepthNavMath.hoveredIndex(down.position.x, count, barWidth)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val index = DepthNavMath.hoveredIndex(change.position.x, count, barWidth)
+                            hoverIndex = index
+                            change.consume()
+                            if (!change.pressed) {
+                                commit = index
+                                break
+                            }
+                        }
+                    } finally {
+                        hoverIndex = -1
+                    }
+                    if (commit >= 0) {
+                        visualIndex = commit
+                        if (commit != currentSelected) currentOnSelect(commit)
+                    }
+                }
+            }
+    ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            items.forEachIndexed { index, item ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Tab
+                            selected = index == visualIndex
+                            contentDescription = item.label
+                            onClick {
+                                visualIndex = index
+                                currentOnSelect(index)
+                                true
+                            }
+                        }
+                        .padding(vertical = ITEM_PAD_V),
+                    contentAlignment = Alignment.Center
+                ) {
+                    NavItemFace(item = item, tint = DepthNavPalette.Idle)
+                    NavItemFace(
+                        item = item,
+                        tint = DepthNavPalette.Active,
+                        modifier = Modifier.graphicsLayer {
+                            // Sebelum sumur ditempatkan (frame pertama) jangan berkedip: tab target langsung aktif penuh.
+                            alpha = if (placedWidth != widthPx) {
+                                if (index == targetIndex) 1f else 0f
+                            } else {
+                                DepthNavMath.labelWeight((wellLeft.value + wellRight.value) / 2f, index, count, widthPx)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavItemFace(item: DepthNavItem, tint: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.clearAndSetSemantics { },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(imageVector = item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(ICON_SIZE))
+        Text(
+            text = item.label,
+            color = tint,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.wrapContentWidth(unbounded = true)
+        )
+    }
+}
+
+/** Badan bar: slate gelap + tepi (rim) terang di kiri/bawah; rim sedikit menyala saat disentuh. */
+private fun DrawScope.drawNavBody(pressProgress: Float) {
+    val radius = size.height / 2f
+    drawRoundRect(
+        brush = Brush.horizontalGradient(listOf(DepthNavPalette.BodyStart, DepthNavPalette.BodyEnd)),
+        cornerRadius = CornerRadius(radius, radius)
+    )
+    val stroke = 1.5.dp.toPx()
+    val half = stroke / 2f
+    drawRoundRect(
+        brush = Brush.linearGradient(
+            colors = listOf(DepthNavPalette.RimDark, DepthNavPalette.RimLight),
+            start = Offset(size.width, 0f),
+            end = Offset(0f, size.height)
+        ),
+        topLeft = Offset(half, half),
+        size = Size(size.width - stroke, size.height - stroke),
+        cornerRadius = CornerRadius(radius - half, radius - half),
+        style = Stroke(stroke),
+        alpha = 0.8f + 0.2f * pressProgress
+    )
+}
+
+/**
+ * Sumur cekung: cincin gelap di luar, lantai gradien, bayangan dalam tebal di atas/kiri (lapisan stroke bergeser, tanpa blur),
+ * dan bibir terang tipis di kanan-bawah - meniru sumur pada video referensi.
+ */
+private fun DrawScope.drawDepthWell(left: Float, right: Float) {
+    val top = WELL_INSET_Y.toPx()
+    val bottom = size.height - top
+    if (right - left <= 0f || bottom <= top) return
+    val radius = (bottom - top) / 2f
+    val path = Path().apply { addRoundRect(RoundRect(left, top, right, bottom, CornerRadius(radius, radius))) }
+
+    drawPath(path, color = DepthNavPalette.WellRing, style = Stroke(width = 2.dp.toPx()))
+    clipPath(path) {
+        drawRect(brush = Brush.verticalGradient(listOf(DepthNavPalette.WellTop, DepthNavPalette.WellBottom), startY = top, endY = bottom))
+        val step = 1.2.dp.toPx()
+        translate(left = 0.8.dp.toPx(), top = 1.8.dp.toPx()) {
+            for (i in 0 until SHADOW_STEPS) {
+                drawPath(
+                    path,
+                    color = DepthNavPalette.WellShadow.copy(alpha = SHADOW_ALPHA * (1f - i / SHADOW_STEPS.toFloat())),
+                    style = Stroke(width = step * (i + 1) * 2f)
+                )
+            }
+        }
+    }
+    drawPath(
+        path,
+        brush = Brush.linearGradient(
+            colors = listOf(Color.Transparent, DepthNavPalette.WellLip),
+            start = Offset(left, top),
+            end = Offset(right, bottom)
+        ),
+        style = Stroke(width = 1.dp.toPx())
+    )
+}

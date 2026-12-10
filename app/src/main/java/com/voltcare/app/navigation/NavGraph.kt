@@ -2,19 +2,15 @@ package com.voltcare.app.navigation
 
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -22,6 +18,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.voltcare.app.ui.components.DepthNavBar
+import com.voltcare.app.ui.components.DepthNavItem
 import com.voltcare.app.ui.screens.dashboard.DashboardScreen
 import com.voltcare.app.ui.screens.drain.DrainScreen
 import com.voltcare.app.ui.screens.history.HistoryScreen
@@ -65,29 +63,19 @@ fun VoltCareNavGraph() {
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                val currentDestination = navBackStackEntry?.destination
-
-                VcTab.all.forEach { tab ->
-                    val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { navigateToTab(tab.route) },
-                        // Batch 1.0.15 (audit #8): ikon dekoratif; nama tab dibaca sekali dari `label` di bawah.
-                        icon = { Icon(tabIcon(tab), contentDescription = null) },
-                        // Batch 1.0.23: satu baris tanpa pemenggalan ("Dashboar/d" di font besar); boleh melebar tipis dari slot.
-                        label = {
-                            Text(
-                                text = tab.label,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.wrapContentWidth(unbounded = true)
-                            )
-                        }
-                    )
-                }
+            // Batch 1.0.26: NavigationBar M3 diganti DepthNavBar (pil + sumur cekung 3D, sentuh-geser-lepas untuk memilih tab).
+            // Jalur pindah tab tetap satu: navigateToTab. Label satu baris tanpa pemenggalan (Batch 1.0.23) dipertahankan.
+            val navBackStackEntry by navController.currentBackStackEntryAsState()
+            val currentDestination = navBackStackEntry?.destination
+            val selectedIndex = VcTab.all.indexOfFirst { tab ->
+                currentDestination?.hierarchy?.any { it.route == tab.route } == true
             }
+            val navItems = remember { VcTab.all.map { DepthNavItem(it.label, tabIcon(it)) } }
+            DepthNavBar(
+                items = navItems,
+                selectedIndex = selectedIndex,
+                onSelect = { index -> navigateToTab(VcTab.all[index].route) }
+            )
         }
     ) { innerPadding ->
         NavHost(
