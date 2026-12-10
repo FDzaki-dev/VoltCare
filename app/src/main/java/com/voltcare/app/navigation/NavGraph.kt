@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -75,6 +76,9 @@ sealed class VcTab(val route: String, val label: String) {
     }
 }
 
+// Batch 1.0.34: HorizontalPager/PagerState/rememberPagerState masih @ExperimentalFoundationApi di foundation 1.6.x (BOM 2024.06.00);
+// baru stabil di 1.7. Tanpa opt-in, CI run 121 gagal kompilasi (16 galat "This foundation API is experimental").
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun VoltCareNavGraph() {
     val navController = rememberNavController()
@@ -149,9 +153,10 @@ fun VoltCareNavGraph() {
 
 /**
  * Batch 1.0.33: keempat tab dalam satu pager. Hanya halaman yang terlihat (dan tetangganya selama digeser) yang dikomposisi
- * (`beyondViewportPageCount` bawaan 0), sama seperti NavHost sebelumnya yang hanya mengomposisi tab aktif. Gestur horizontal
+ * (`beyondBoundsPageCount` bawaan 0 di foundation 1.6), sama seperti NavHost sebelumnya yang hanya mengomposisi tab aktif. Gestur horizontal
  * pager tidak bentrok dengan scroll vertikal isi tiap tab. `key` = rute tab agar state tersimpan per tab.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TabPager(
     pagerState: PagerState,

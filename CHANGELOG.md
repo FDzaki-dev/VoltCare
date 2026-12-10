@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.34] - 2026-12-11
+### Fixed
+- Build release Batch 1.0.33 gagal kompilasi (`NavGraph.kt`, 16 galat "This foundation API is experimental"): `HorizontalPager`/`PagerState` masih eksperimental di Compose foundation 1.6.x. Ditambahkan `@OptIn(ExperimentalFoundationApi::class)` pada `VoltCareNavGraph` dan `TabPager`. Tidak ada perubahan perilaku; fitur geser antar tab sama dengan Batch 1.0.33.
+### Note
+- NOT VERIFIED di CI dan device.
+
 ## [v1.0.58-batch1.0.33] - 2026-12-11
 ### Added
 - Geser antar tab langsung di isi layar (kiri/kanan), tidak hanya lewat navbar bawah. Empat tab (Dashboard, Riwayat, Penguras, Aturan) kini satu `HorizontalPager`; sumur `DepthNavBar` ikut pindah saat geseran melewati separuh layar.
