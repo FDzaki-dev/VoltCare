@@ -1,5 +1,6 @@
 package com.voltcare.app.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -9,7 +10,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
@@ -19,9 +24,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -35,9 +39,14 @@ import com.voltcare.app.ui.screens.rules.RulesScreen
 import com.voltcare.app.ui.screens.shizuku.ShizukuStatusAction
 import com.voltcare.app.ui.screens.stress.StressTestScreen
 import com.voltcare.app.ui.screens.update.UpdateCheckAction
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /** Route non-tab (tidak muncul di bottom nav), dibuka dari "Aksi Cepat" di Dashboard. */
 private const val ROUTE_STRESS_TEST = "stress_test"
+
+/** Batch 1.0.33: satu rute untuk keempat tab; pindah tab = menggeser [HorizontalPager], bukan pindah rute. */
+private const val ROUTE_MAIN = "main"
 
 // Batch 1.0.28: transisi pindah halaman "fade through" singkat. Batch 1.0.27 mematikan transisi (instan) sehingga halaman terpotong
 // mendadak (kaku/tergesa-gesa); default NavHost (crossfade 700 ms) terlalu lambat dan menumpuk dua layar. Halaman lama memudar cepat
@@ -69,70 +78,106 @@ sealed class VcTab(val route: String, val label: String) {
 @Composable
 fun VoltCareNavGraph() {
     val navController = rememberNavController()
+    // Batch 1.0.33: empat tab = empat halaman satu HorizontalPager (geser langsung di isi layar, bukan hanya lewat navbar).
+    // State di-hoist di sini (di atas NavHost) agar posisi tab selamat dari buka-tutup layar Tes Baterai dan rotasi.
+    val pagerState = rememberPagerState { VcTab.all.size }
+    val scope = rememberCoroutineScope()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val onStress = navBackStackEntry?.destination?.route == ROUTE_STRESS_TEST
 
-    // Batch 1.0.23: satu jalur pindah tab (bottom bar + tombol aksi di Dashboard), pola sama dengan sebelumnya.
-    val navigateToTab: (String) -> Unit = { route ->
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
+    // Satu jalur pindah tab (navbar, geser isi, tombol saran di Dashboard, tombol back). Selisih <= 1 halaman dianimasikan;
+    // lompatan jauh langsung (tanpa menyapu halaman di antaranya, yang akan ikut dikomposisi dan memicu pemuatan datanya,
+    // mis. dumpsys Shizuku di Penguras).
+    val goToTab: (Int) -> Unit = { index ->
+        scope.launch {
+            if (abs(index - pagerState.currentPage) <= 1) {
+                pagerState.animateScrollToPage(index)
+            } else {
+                pagerState.scrollToPage(index)
             }
-            launchSingleTop = true
-            restoreState = true
         }
     }
+
+    // Back di tab selain Dashboard kembali ke Dashboard dulu (perilaku sama dengan back stack NavHost sebelumnya), lalu keluar.
+    BackHandler(enabled = !onStress && pagerState.currentPage != 0) { goToTab(0) }
 
     Scaffold(
         bottomBar = {
             // Batch 1.0.26: NavigationBar M3 diganti DepthNavBar (pil + sumur cekung 3D). Batch 1.0.27: tab dipilih langsung
-            // saat disentuh/digeser (bukan saat dilepas).
-            // Jalur pindah tab tetap satu: navigateToTab. Label satu baris tanpa pemenggalan (Batch 1.0.23) dipertahankan.
-            val navBackStackEntry by navController.currentBackStackEntryAsState()
-            val currentDestination = navBackStackEntry?.destination
-            val selectedIndex = VcTab.all.indexOfFirst { tab ->
-                currentDestination?.hierarchy?.any { it.route == tab.route } == true
-            }
+            // saat disentuh/digeser (bukan saat dilepas). Batch 1.0.33: tab aktif = halaman pager terdekat (berganti saat
+            // geseran isi melewati separuh layar); di rute non-tab (Tes Baterai) -1 = pertahankan tab terakhir.
             val navItems = remember { VcTab.all.map { DepthNavItem(it.label, tabIcon(it)) } }
             DepthNavBar(
                 items = navItems,
-                selectedIndex = selectedIndex,
-                onSelect = { index -> navigateToTab(VcTab.all[index].route) }
+                selectedIndex = if (onStress) -1 else pagerState.currentPage,
+                onSelect = { index ->
+                    if (onStress) navController.popBackStack(ROUTE_MAIN, inclusive = false)
+                    goToTab(index)
+                }
             )
         }
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = VcTab.Dashboard.route,
+            startDestination = ROUTE_MAIN,
             // Batch 1.0.23: consumeWindowInsets -> Scaffold bersarang di Riwayat/Penguras/Aturan/Tes tidak menambah inset
             // status bar/navigasi sekali lagi (judul layar-layar itu sebelumnya turun satu tinggi status bar dibanding Dashboard).
             modifier = Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
             // Batch 1.0.27: default NavHost = crossfade 700 ms, halaman baru baru tampak penuh ~0,5 dtk SETELAH sumur navbar
-            // pindah (di rekaman user: navbar sudah di tab baru, isi layar masih tab lama) -> dimatikan. Batch 1.0.28: instan
-            // terasa kaku -> diganti fade through singkat (TabEnter/TabExit di atas).
+            // pindah -> dimatikan. Batch 1.0.28: instan terasa kaku -> fade through singkat (TabEnter/TabExit di atas).
+            // Batch 1.0.33: kini hanya berlaku untuk rute Tes Baterai (pindah tab ditangani pager).
             enterTransition = { TabEnter },
             exitTransition = { TabExit },
             popEnterTransition = { TabEnter },
             popExitTransition = { TabExit }
         ) {
-            composable(VcTab.Dashboard.route) {
-                // Batch 32 fix: Shizuku & Update diteruskan sbg slot Row di DashboardScreen.kt (bukan overlay absolut).
-                // Batch 1.0.23: FAB "Tes Baterai" (ikon tanpa label, menutupi konten) diganti baris "Aksi Cepat" di
-                // Dashboard; tombol saran memakai navigateToTab. Route ROUTE_STRESS_TEST tidak berubah.
-                DashboardScreen(
-                    startAction = { ShizukuStatusAction() },
-                    endAction = { UpdateCheckAction() },
+            composable(ROUTE_MAIN) {
+                TabPager(
+                    pagerState = pagerState,
                     onOpenStressTest = { navController.navigate(ROUTE_STRESS_TEST) },
-                    onOpenDrain = { navigateToTab(VcTab.Drain.route) },
-                    onOpenRules = { navigateToTab(VcTab.Rules.route) }
+                    onOpenTab = goToTab
                 )
             }
-            composable(VcTab.History.route) { HistoryScreen() }
-            composable(VcTab.Drain.route) { DrainScreen() }
-            composable(VcTab.Rules.route) { RulesScreen() }
             composable(ROUTE_STRESS_TEST) {
                 StressTestScreen(onBack = { navController.popBackStack() })
             }
+        }
+    }
+}
+
+/**
+ * Batch 1.0.33: keempat tab dalam satu pager. Hanya halaman yang terlihat (dan tetangganya selama digeser) yang dikomposisi
+ * (`beyondViewportPageCount` bawaan 0), sama seperti NavHost sebelumnya yang hanya mengomposisi tab aktif. Gestur horizontal
+ * pager tidak bentrok dengan scroll vertikal isi tiap tab. `key` = rute tab agar state tersimpan per tab.
+ */
+@Composable
+private fun TabPager(
+    pagerState: PagerState,
+    onOpenStressTest: () -> Unit,
+    onOpenTab: (Int) -> Unit
+) {
+    HorizontalPager(
+        state = pagerState,
+        modifier = Modifier.fillMaxSize(),
+        key = { page -> VcTab.all[page].route }
+    ) { page ->
+        when (VcTab.all[page]) {
+            VcTab.Dashboard -> {
+                // Batch 32 fix: Shizuku & Update diteruskan sbg slot Row di DashboardScreen.kt (bukan overlay absolut).
+                // Batch 1.0.23: baris "Aksi Cepat" menggantikan FAB; tombol saran pindah tab lewat onOpenTab.
+                DashboardScreen(
+                    startAction = { ShizukuStatusAction() },
+                    endAction = { UpdateCheckAction() },
+                    onOpenStressTest = onOpenStressTest,
+                    onOpenDrain = { onOpenTab(VcTab.all.indexOf(VcTab.Drain)) },
+                    onOpenRules = { onOpenTab(VcTab.all.indexOf(VcTab.Rules)) }
+                )
+            }
+            VcTab.History -> HistoryScreen()
+            VcTab.Drain -> DrainScreen()
+            VcTab.Rules -> RulesScreen()
         }
     }
 }

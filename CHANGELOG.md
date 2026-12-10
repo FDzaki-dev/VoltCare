@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.33] - 2026-12-11
+### Added
+- Geser antar tab langsung di isi layar (kiri/kanan), tidak hanya lewat navbar bawah. Empat tab (Dashboard, Riwayat, Penguras, Aturan) kini satu `HorizontalPager`; sumur `DepthNavBar` ikut pindah saat geseran melewati separuh layar.
+### Changed
+- Pindah tab lewat navbar/tombol saran Dashboard dianimasikan geser bila bersebelahan, langsung bila melompati tab (tanpa memuat tab di antaranya). Back di tab selain Dashboard kembali ke Dashboard. Posisi tab terpertahankan setelah membuka Tes Baterai.
+### Note
+- Berkas: `navigation/NavGraph.kt` (Protected, edit parsial). NOT VERIFIED di CI dan device.
+
 ## [v1.0.58-batch1.0.32] - 2026-12-11
 ### Fixed
 - SpotBugs run 30-31 (3 titik `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di `GlassTheme.kt` dan `Theme.kt`): ditriase sebagai noise Compose `remember`/`produceState`/`onSizeChanged` dan difilter berbatas ke fasad `GlassThemeKt`/`ThemeKt` di `config/spotbugs/exclude.xml`. Tidak ada perubahan kode app.
