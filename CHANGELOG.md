@@ -1,6 +1,17 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.25] - 2026-12-10
+### Fixed
+- Alarm aturan cerdas bunyi berulang setiap app dibuka: status "sudah bunyi" hanya di memori service (hilang saat proses dimatikan OEM) dan terpisah dari jaring pengaman AlarmCheckReceiver. Kini satu status persisten bersama (`AlertEdgeStore`): alarm bunyi sekali per episode walau proses mati/service start ulang; service dan receiver tak lagi membunyikan episode yang sama dua kali.
+- Aturan yang diedit (syarat/ambang/aksi) atau diaktifkan ulang dengan kondisi yang sudah benar dianggap episode baru dan langsung bunyi.
+- Jaring pengaman: bila start service untuk memutar alarm ditolak sistem, alarm diputar langsung di receiver (dulu hilang diam-diam) dan kegagalan dicatat.
+### Added
+- Laporan Debug: bagian JEJAK ALARM (detak rantai AlarmManager, celah > 10 mnt, status episode per aturan, 40 kejadian terakhir: BUNYI/TAHAN/REARM/MULAI/BERHENTI/RANTAI_PUTUS/GAGAL_*) dan temuan `ALARM_CHAIN_OK/GAPS/STALLED/NO_DATA` untuk membuktikan apakah alarm berjalan saat app tertutup.
+- `AlarmEdgeTest.kt` (12 tes unit).
+### Note
+- Berkas: `util/AlertEdgeStore.kt` (baru), `service/BatteryMonitorService.kt`, `receiver/AlarmCheckReceiver.kt`, `util/LogcatCollector.kt`, `util/LogcatAnalyzer.kt`, `test/.../AlarmEdgeTest.kt` (baru), docs. Penyebab "tak bunyi di luar app" belum terbukti; menunggu Laporan Debug berisi JEJAK ALARM.
+
 ## [v1.0.58-batch1.0.24] - 2026-12-10
 ### Fixed
 - Crash tab Penguras (`IllegalArgumentException: Key "com.transsion.deskclock" was already used`) saat daftar digulir setelah izin Akses Penggunaan diberikan: waktu foreground kini dijumlahkan per package sebelum ditampilkan.

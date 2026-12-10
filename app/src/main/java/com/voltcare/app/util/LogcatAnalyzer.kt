@@ -90,7 +90,9 @@ data class DebugSnapshot(
     val exits: List<ExitRecord>,
     val app: RawCapture,
     val system: RawCapture?,
-    val appOps: RawCapture?
+    val appOps: RawCapture?,
+    /** Batch 1.0.25: jejak alarm persisten (null = tidak terbaca / versi lama). */
+    val alarm: AlarmTrace? = null
 )
 
 /** Blok `FATAL EXCEPTION` dari AndroidRuntime: [lines] = pesan tiap baris (tanpa header logcat). */
@@ -355,7 +357,8 @@ object LogcatAnalyzer {
         exits: List<ExitRecord>,
         appOpsLines: List<String>,
         device: List<Pair<String, String>>,
-        nowMs: Long
+        nowMs: Long,
+        alarm: AlarmTrace? = null
     ): AnalysisResult {
         val app = appLines.mapNotNull { parseLine(it) }
         val appRaw = HashSet(appLines)
@@ -371,6 +374,7 @@ object LogcatAnalyzer {
         findings += exitFindings(exits, nowMs)
         findings += appOpsFindings(appOpsLines)
         findings += contextFindings(device)
+        findings += alarmFindings(alarm, nowMs)
 
         val sorted = findings.sortedWith(
             compareByDescending<Finding> { it.severity.ordinal }
@@ -761,6 +765,60 @@ object LogcatAnalyzer {
         )
     }
 
+    // ---- Alarm: rantai safety-net (AlarmCheckReceiver) ----
+
+    /**
+     * Batch 1.0.25: bukti apakah rantai AlarmManager berdetak saat app tertutup. [alarm] null = tidak ada data (tak ada temuan).
+     * Celah antar-tick > [AlertEdgePolicy.CHAIN_GAP_MS] = rantai putus (force-stop/pembersih OEM/izin exact alarm dicabut).
+     */
+    internal fun alarmFindings(alarm: AlarmTrace?, nowMs: Long): List<Finding> {
+        if (alarm == null) return emptyList()
+        val hb = alarm.heartbeat
+        if (hb == null) {
+            return listOf(
+                Finding(
+                    "ALARM_CHAIN_NO_DATA", Severity.INFO, "Belum ada detak rantai alarm yang tercatat", 1, null, null,
+                    listOf("Rantai AlarmCheckReceiver belum pernah berdetak sejak telemetri aktif (Batch 1.0.25)."),
+                    "Normal tepat setelah update. Tutup app 1-2 jam (jangan di-force-stop), lalu buat laporan lagi: bagian JEJAK ALARM akan menunjukkan apakah rantai berjalan di luar app."
+                )
+            )
+        }
+        val result = ArrayList<Finding>()
+        val ageMin = (nowMs - hb.lastMs) / MS_PER_MINUTE
+        if (hb.blindGaps > 0) {
+            result.add(
+                Finding(
+                    "ALARM_CHAIN_GAPS", Severity.WARNING, "Rantai alarm putus ${hb.blindGaps}x (terpanjang ${hb.maxGapMs / MS_PER_MINUTE} mnt)",
+                    hb.blindGaps, null, formatTime(hb.maxGapAtMs),
+                    listOf(
+                        "tick=${hb.ticks} pertama=${formatTime(hb.firstMs)} terakhir=${formatTime(hb.lastMs)} (${ageMin} mnt lalu)",
+                        "celah terpanjang ${hb.maxGapMs / MS_PER_MINUTE} mnt, berakhir ${formatTime(hb.maxGapAtMs)}"
+                    ),
+                    "Selama celah, alarm tidak bisa bunyi saat app tertutup. Cocokkan waktunya dengan RIWAYAT PROSES (kill OEM/update) dan kejadian RANTAI_PUTUS di JEJAK ALARM. Beri 'Tanpa batasan' di Baterai, aktifkan Autostart & kunci app di Recent Apps (Transsion: Phone Master)."
+                )
+            )
+        } else if (ageMin > AlertEdgePolicy.CHAIN_GAP_MS / MS_PER_MINUTE) {
+            result.add(
+                Finding(
+                    "ALARM_CHAIN_STALLED", Severity.WARNING, "Tick rantai alarm terakhir $ageMin mnt lalu", 1, null, formatTime(hb.lastMs),
+                    listOf("tick=${hb.ticks} terakhir=${formatTime(hb.lastMs)}"),
+                    "Rantai tidak berdetak (interval normal maks 3 mnt). Bila app baru saja dibuka, rantai baru dijadwalkan ulang dan akan berdetak sebentar lagi; bila tidak, alarm dihapus (force-stop/pembersih OEM) atau izin exact alarm dicabut."
+                )
+            )
+        } else {
+            result.add(
+                Finding(
+                    "ALARM_CHAIN_OK", Severity.INFO, "Rantai alarm berdetak normal (${hb.ticks} tick, tanpa celah > 10 mnt)", 1, null, formatTime(hb.lastMs),
+                    listOf("pertama=${formatTime(hb.firstMs)} terakhir=${formatTime(hb.lastMs)} (${ageMin} mnt lalu)"),
+                    "Rantai AlarmManager hidup. Bila alarm tetap tak bunyi di luar app, lihat kejadian GAGAL_START_SERVICE / GAGAL_FIRE_ALARM / TAHAN di JEJAK ALARM."
+                )
+            )
+        }
+        return result
+    }
+
+    private const val MS_PER_MINUTE = 60_000L
+
     // ---- Izin & pembatasan latar belakang (dari KONTEKS PERANGKAT) ----
 
     private fun contextFindings(device: List<Pair<String, String>>): List<Finding> {
@@ -939,6 +997,27 @@ object DebugReportFormatter {
         appendLine("--- KONTEKS PERANGKAT & IZIN ---")
         snapshot.device.forEach { appendLine("${it.first.padEnd(24)}: ${it.second}") }
         appendLine()
+
+        snapshot.alarm?.let { alarm ->
+            appendLine("--- JEJAK ALARM (rantai safety-net, status episode, kejadian terbaru dulu) ---")
+            val hb = alarm.heartbeat
+            if (hb == null) {
+                appendLine("Rantai receiver: belum ada detak tercatat")
+            } else {
+                appendLine(
+                    "Rantai receiver: tick=${hb.ticks} pertama=${LogcatAnalyzer.formatTime(hb.firstMs)} " +
+                        "terakhir=${LogcatAnalyzer.formatTime(hb.lastMs)} celah>10mnt=${hb.blindGaps}" +
+                        if (hb.blindGaps > 0) " terpanjang=${hb.maxGapMs / 60_000L}mnt@${LogcatAnalyzer.formatTime(hb.maxGapAtMs)}" else ""
+                )
+            }
+            if (alarm.ruleStates.isEmpty()) {
+                appendLine("Status episode: (tidak ada aturan yang sedang berstatus 'sudah bunyi')")
+            } else {
+                alarm.ruleStates.forEach { appendLine("Status episode: $it") }
+            }
+            if (alarm.events.isEmpty()) appendLine("Kejadian: (kosong)") else alarm.events.forEach { appendLine("Kejadian: $it") }
+            appendLine()
+        }
 
         if (analysis.crashBlocks.isNotEmpty()) {
             appendLine("--- CRASH TERAKHIR (stack mentah, maks ${analysis.crashBlocks.size} blok) ---")

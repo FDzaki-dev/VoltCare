@@ -109,6 +109,8 @@ object LogcatCollector {
         val appOps = async(Dispatchers.IO) { captureAppOps(packageName) }
         val exits = withContext(Dispatchers.IO) { exitRecords(appContext) }
         val device = withContext(Dispatchers.IO) { deviceContext(appContext) }
+        // Batch 1.0.25: jejak alarm (detak rantai receiver, status episode, buku kejadian); gagal baca = null, laporan tetap jadi.
+        val alarm = withContext(Dispatchers.IO) { runCatching { AlertEdgeStore.readTrace(appContext) }.getOrNull() }
         DebugSnapshot(
             generatedAtMs = System.currentTimeMillis(),
             marker = markerLines(),
@@ -116,7 +118,8 @@ object LogcatCollector {
             exits = exits,
             app = appLog.await(),
             system = systemLog.await(),
-            appOps = appOps.await()
+            appOps = appOps.await(),
+            alarm = alarm
         )
     }
 
@@ -433,7 +436,8 @@ object DebugReporter {
                 exits = snapshot.exits,
                 appOpsLines = snapshot.appOps?.lines.orEmpty(),
                 device = snapshot.device,
-                nowMs = snapshot.generatedAtMs
+                nowMs = snapshot.generatedAtMs,
+                alarm = snapshot.alarm
             )
         }
         val text = withContext(Dispatchers.Default) { DebugReportFormatter.format(snapshot, analysis) }

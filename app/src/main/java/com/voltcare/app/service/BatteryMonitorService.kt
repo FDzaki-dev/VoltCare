@@ -23,6 +23,7 @@ import com.voltcare.app.data.db.entity.CycleEntity
 import com.voltcare.app.data.db.entity.RuleEntity
 import com.voltcare.app.receiver.AlarmCheckReceiver
 import com.voltcare.app.util.AlarmPlayer
+import com.voltcare.app.util.AlertEdgeStore
 import com.voltcare.app.util.BatterySnapshot
 import com.voltcare.app.util.BatteryUtils
 import com.voltcare.app.util.CrashLogger
@@ -34,7 +35,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Foreground service inti: membaca kondisi baterai berkala, menyimpan ke Room,
@@ -86,8 +86,18 @@ import java.util.concurrent.ConcurrentHashMap
  *    IMPORTANCE_MIN (lihat VoltCareApplication) tanpa ikon status bar.
  * 3. [sampleAndPersist] memisahkan tiap tahap ([runStage]) dan mengevaluasi aturan PERTAMA; exception tiap
  *    tahap disimpan mentah lewat [CrashLogger.logCaught] (sebelumnya ditelan diam-diam).
- * 4. [firedRuleIds] thread-safe (diakses bersamaan dari loop, receiver, dan observer Room).
+ * 4. `firedRuleIds` thread-safe (diakses bersamaan dari loop, receiver, dan observer Room); digantikan [AlertEdgeStore] pada Batch 1.0.25.
  * 5. [isConditionMet] = satu definisi kondisi aturan, dipakai juga AlarmCheckReceiver.
+ *
+ * Batch 1.0.25 (laporan user: "alarm spam tiap app dibuka, tak pernah bunyi di luar app"; bukti: Laporan Debug
+ * 2026-12-10, proses VoltCare dimatikan reclaimer memori Transsion saat foreground service aktif, lalu alarm id 2002
+ * bunyi ~1 dtk setelah service start di setiap pembukaan app):
+ * 1. AKAR MASALAH: status "sudah bunyi" (`firedRuleIds`) hanya ada di memori instance service ini - HILANG setiap proses
+ *    dimatikan OEM / service dibuat ulang, sedangkan kondisi (mis. persen < ambang) tetap benar -> bunyi lagi tiap start.
+ *    Ia juga TERPISAH dari penanda SharedPreferences milik AlarmCheckReceiver, jadi service dan receiver bisa
+ *    membunyikan episode yang sama dua kali. Kini keduanya memakai SATU status persisten: [AlertEdgeStore.claim].
+ * 2. Aturan diedit (syarat/ambang/aksi berubah) = episode baru; aturan dimatikan/dihapus = status dibuang.
+ * 3. Jejak diagnostik (start/stop service, bunyi/tahan/rearm) masuk bagian JEJAK ALARM di Laporan Debug.
  */
 class BatteryMonitorService : Service() {
 
@@ -95,12 +105,8 @@ class BatteryMonitorService : Service() {
     private val scope = CoroutineScope(job)
     private lateinit var db: AppDatabase
 
-    /**
-     * Rule ID yang alarmnya SUDAH bunyi & belum re-arm (kondisi belum pernah balik false lagi).
-     * Batch 1.0.22: set thread-safe (`add()` atomik) - diakses bersamaan dari [monitorLoop], [batteryReceiver],
-     * dan [ruleTableObserver] (Dispatchers.Default multi-thread); sebelumnya `mutableSetOf()` biasa.
-     */
-    private val firedRuleIds: MutableSet<Long> = ConcurrentHashMap.newKeySet<Long>()
+    // Batch 1.0.25: status "sudah bunyi" per aturan TIDAK lagi di memori service (hilang saat proses dimatikan) -
+    // lihat [AlertEdgeStore] (persisten, atomik, dipakai bersama AlarmCheckReceiver).
 
     /** Batch 1.0.22: teks notifikasi monitor terakhir yang di-post (null = belum ada); lihat [updateNotification]. */
     @Volatile private var lastNotificationText: String? = null
@@ -246,6 +252,11 @@ class BatteryMonitorService : Service() {
 
     override fun onDestroy() {
         try {
+            AlertEdgeStore.note(applicationContext, "svc", "BERHENTI", "onDestroy dipanggil (stop/pembersihan; kill paksa TIDAK memanggil ini)")
+        } catch (e: Exception) {
+            // Fail-safe: jejak diagnostik tidak boleh mengganggu penutupan service.
+        }
+        try {
             unregisterReceiver(batteryReceiver)
         } catch (e: Exception) {
             // receiver mungkin belum terdaftar; abaikan agar service tetap fail-safe
@@ -271,6 +282,8 @@ class BatteryMonitorService : Service() {
      * menjatuhkan proses - notifikasi & monitoring tetap hidup.
      */
     private suspend fun monitorLoop() {
+        // Batch 1.0.25: jejak start service (+ umur rantai receiver terakhir) SEBELUM evaluasi pertama.
+        runStage("serviceStarted") { AlertEdgeStore.serviceStarted(applicationContext) }
         while (job.isActive) {
             try {
                 sampleAndPersist()
@@ -412,6 +425,8 @@ class BatteryMonitorService : Service() {
 
     private suspend fun evaluateRules(temperatureC: Float, percent: Int, isCharging: Boolean) {
         val rules = db.ruleDao().enabledOnce()
+        // Batch 1.0.25: aturan yang dihapus/dimatikan melepas status edge-nya (aktif lagi = episode baru).
+        AlertEdgeStore.retainOnly(applicationContext, rules.map { it.id }, "svc")
         rules.forEach { rule ->
             // Batch 1.0.22: satu aturan yang melempar tidak boleh membatalkan evaluasi aturan lain.
             try {
@@ -439,16 +454,19 @@ class BatteryMonitorService : Service() {
         if (!rule.activeDays.split(",").map { it.trim() }.contains(today)) return
 
         if (rule.requireCharging && !isCharging) {
-            firedRuleIds.remove(rule.id) // charger dicopot = kondisi jelas gagal, re-arm langsung
+            // charger dicopot = kondisi jelas gagal, re-arm langsung
+            AlertEdgeStore.rearm(applicationContext, rule.id, "svc", "charger dicopot")
             return
         }
         val triggered = isConditionMet(rule.conditionType, rule.conditionValue, temperatureC, percent)
         if (triggered) {
             // Root cause #2: edge-triggered - hanya bunyi sekali per episode, bukan tiap siklus
             // sampling (60s) selama kondisi tetap true (mis. charger belum dicopot = "looping").
-            if (firedRuleIds.add(rule.id)) fireAlert(rule)
+            // Batch 1.0.25: klaim persisten bersama AlarmCheckReceiver (bertahan lintas proses mati / start ulang service).
+            if (AlertEdgeStore.claim(applicationContext, rule, "svc", percent, isCharging)) fireAlert(rule)
         } else {
-            firedRuleIds.remove(rule.id) // kondisi balik normal -> re-arm utk episode berikutnya
+            // kondisi balik normal -> re-arm utk episode berikutnya
+            AlertEdgeStore.rearm(applicationContext, rule.id, "svc", "kondisi kembali salah ($percent%)")
         }
     }
 

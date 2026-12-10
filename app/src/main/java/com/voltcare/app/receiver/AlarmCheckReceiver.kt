@@ -17,6 +17,8 @@ import com.voltcare.app.VoltCareApplication
 import com.voltcare.app.data.db.AppDatabase
 import com.voltcare.app.data.db.entity.RuleEntity
 import com.voltcare.app.service.BatteryMonitorService
+import com.voltcare.app.util.AlarmPlayer
+import com.voltcare.app.util.AlertEdgeStore
 import com.voltcare.app.util.BatteryUtils
 import com.voltcare.app.util.CrashLogger
 import kotlinx.coroutines.CoroutineScope
@@ -36,7 +38,8 @@ import java.util.Calendar
  * Duplikasi kecil logika evaluasi rule dari BatteryMonitorService.checkRule()
  * SENGAJA, bukan lupa reuse: safety net ini wajib tetap kerja sendiri walau
  * service utama sudah mati total, jadi tidak boleh bergantung state in-memory
- * (firedRuleIds) milik service - edge-detection sendiri via SharedPreferences.
+ * (firedRuleIds) milik service. Batch 1.0.25: edge-detection kini SATU status persisten bersama service
+ * ([AlertEdgeStore], SharedPreferences) - bukan lagi dua penyimpan terpisah.
  *
  * Batch 83 (fix bug laporan user - root cause ditemukan): SEBELUMNYA fungsi
  * checkAndFire() punya baris `if (rule.actionType != "ALARM") return@forEach`
@@ -110,6 +113,15 @@ import java.util.Calendar
  *   (perubahan baterai lambat; layar menyala / proses hidup tetap dipantau loop 60 dtk + broadcast baterai
  *   service). Sebelumnya 60 dtk tetap = 1 wake-up RTC tiap menit seharian, sumber boros baterai terbesar.
  * - Exception yang dulu ditelan diam-diam disimpan mentah lewat `CrashLogger.logCaught()`.
+ *
+ * Batch 1.0.25 (laporan user: "alarm spam tiap app dibuka, tak pernah bunyi di luar app"):
+ * - Penanda `fired_<id>` lokal di sini DIGANTI [AlertEdgeStore.claim] yang dipakai bersama BatteryMonitorService -
+ *   sebelumnya dua penyimpan terpisah (service di memori, receiver di prefs) membuat episode yang sama bunyi dua kali
+ *   dan service membunyikan ulang tiap start proses (lihat KDoc BatteryMonitorService, Batch 1.0.25).
+ * - Tiap fire mencatat detak rantai ([AlertEdgeStore.chainTick]); celah > 10 mnt = "rantai putus" tampil di
+ *   bagian JEJAK ALARM Laporan Debug, jadi terbukti/tidaknya alarm ini berjalan saat app tertutup.
+ * - Bila `startForegroundService(ACTION_FIRE_ALARM)` ditolak sistem, alarm diputar langsung di proses receiver
+ *   (lebih baik daripada diam), dan kegagalan dicatat ke buku kejadian.
  */
 class AlarmCheckReceiver : BroadcastReceiver() {
 
@@ -120,6 +132,11 @@ class AlarmCheckReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                try {
+                    AlertEdgeStore.chainTick(appContext)
+                } catch (e: Exception) {
+                    CrashLogger.logCaught(appContext, "AlarmCheckReceiver.chainTick", e)
+                }
                 checkAndFire(appContext)
             } catch (e: Throwable) {
                 // Fail-safe total: safety net ini tidak boleh crash proses. Batch 1.0.22: simpan mentah.
@@ -144,6 +161,7 @@ class AlarmCheckReceiver : BroadcastReceiver() {
         } catch (e: Throwable) {
             // Fail-safe: gagal restart tidak boleh mengganggu evaluasi rule/alarm di bawah. Batch 1.0.22: simpan mentah.
             CrashLogger.logCaught(context, "AlarmCheckReceiver.ensureMonitorServiceAlive", e)
+            AlertEdgeStore.note(context, "rcv", "GAGAL_START_SERVICE", "${e.javaClass.simpleName}: ${e.message}")
         }
     }
 
@@ -151,23 +169,25 @@ class AlarmCheckReceiver : BroadcastReceiver() {
         val db = AppDatabase.getInstance(context)
         val snapshot = BatteryUtils.readSnapshot(context)
         if (snapshot.percent < 0) return // Batch 1.0.22: snapshot tak valid, jangan evaluasi (cegah alarm palsu)
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val today = Calendar.getInstance().get(Calendar.DAY_OF_WEEK).toString()
-        db.ruleDao().enabledOnce().forEach { rule ->
+        val rules = db.ruleDao().enabledOnce()
+        // Batch 1.0.25: aturan dihapus/dimatikan melepas status edge-nya (aktif lagi = episode baru).
+        AlertEdgeStore.retainOnly(context, rules.map { it.id }, "rcv")
+        rules.forEach { rule ->
             // Batch 74 (Pending #30): samakan persis dgn BatteryMonitorService.checkRule() -
-            // skip total (bukan reset firedKey) di hari non-aktif, biar edge-detection konsisten.
+            // skip total (bukan re-arm status edge) di hari non-aktif, biar edge-detection konsisten.
             if (!rule.activeDays.split(",").map { it.trim() }.contains(today)) return@forEach
-            val key = firedKey(rule.id)
             if (rule.requireCharging && !snapshot.isCharging) {
-                prefs.edit().remove(key).apply()
+                AlertEdgeStore.rearm(context, rule.id, "rcv", "charger dicopot")
                 return@forEach
             }
             val triggered = BatteryMonitorService.isConditionMet(
                 rule.conditionType, rule.conditionValue, snapshot.temperatureC, snapshot.percent
             )
             if (triggered) {
-                if (!prefs.getBoolean(key, false)) {
-                    prefs.edit().putBoolean(key, true).apply()
+                // Batch 1.0.25: klaim persisten BERSAMA service (atomik) - episode yang sudah dibunyikan service /
+                // proses sebelumnya tidak dibunyikan lagi di sini.
+                if (AlertEdgeStore.claim(context, rule, "rcv", snapshot.percent, snapshot.isCharging)) {
                     // Batch 83: dulu baris ini digerbang `actionType == "ALARM"` di level ATAS
                     // loop (rule NOTIFY skip total, lihat KDoc class). Sekarang suara/getar tetap
                     // eksklusif ALARM, TAPI notifikasi (postAlertNotification) jalan utk KEDUANYA.
@@ -179,7 +199,7 @@ class AlarmCheckReceiver : BroadcastReceiver() {
                     postAlertNotification(context, rule)
                 }
             } else {
-                prefs.edit().remove(key).apply()
+                AlertEdgeStore.rearm(context, rule.id, "rcv", "kondisi kembali salah (${snapshot.percent}%)")
             }
         }
     }
@@ -207,6 +227,13 @@ class AlarmCheckReceiver : BroadcastReceiver() {
         } catch (e: Throwable) {
             // Fail-safe: gagal minta service memutar alarm tidak boleh mengganggu rule lain. Batch 1.0.22: simpan mentah.
             CrashLogger.logCaught(context, "AlarmCheckReceiver.fireAlarmViaService", e)
+            AlertEdgeStore.note(context, "rcv", "GAGAL_FIRE_ALARM", "${e.javaClass.simpleName}: ${e.message}; putar langsung di receiver")
+            // Batch 1.0.25: klaim episode sudah diambil, jadi tanpa cadangan ini alarm hilang sampai episode berikutnya.
+            try {
+                AlarmPlayer.play(context, rule.alarmSoundUri, rule.alarmLoop, rule.id)
+            } catch (inner: Throwable) {
+                CrashLogger.logCaught(context, "AlarmCheckReceiver.fireAlarmFallback", inner)
+            }
         }
     }
 
@@ -278,10 +305,7 @@ class AlarmCheckReceiver : BroadcastReceiver() {
         )
     }
 
-    private fun firedKey(ruleId: Long) = "fired_$ruleId"
-
     companion object {
-        private const val PREFS_NAME = "voltcare_alarm_safetynet"
         private const val REQUEST_CODE = 9001
 
         /** Sengaja SAMA dgn ALERT_NOTIF_BASE_ID di BatteryMonitorService.kt (duplikasi kecil
@@ -348,6 +372,7 @@ class AlarmCheckReceiver : BroadcastReceiver() {
                         AlarmManager.AlarmClockInfo(triggerAtWallClock(intervalMs), showIntent(context)),
                         pendingIntent(context)
                     )
+                    AlertEdgeStore.noteScheduleMode(context, exact = true)
                     return
                 }
                 // SCHEDULE_EXACT_ALARM belum di-grant user -> fallback inexact (elapsedRealtime,
@@ -355,6 +380,7 @@ class AlarmCheckReceiver : BroadcastReceiver() {
                 // sekali. setAlarmClock() tidak dipakai di jalur ini krn butuh permission yang sama.
                 val triggerAtElapsed = SystemClock.elapsedRealtime() + intervalMs
                 am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtElapsed, pendingIntent(context))
+                AlertEdgeStore.noteScheduleMode(context, exact = false)
             } catch (e: Throwable) {
                 // Fail-safe. Batch 1.0.22: simpan mentah.
                 CrashLogger.logCaught(context, "AlarmCheckReceiver.schedule", e)
