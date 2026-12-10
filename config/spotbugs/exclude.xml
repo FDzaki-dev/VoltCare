@@ -230,4 +230,17 @@
         <Class name="~com\.voltcare\.app\.util\.DebugReporter\$generateAndSave\$\d+"/>
         <Method name="invokeSuspend"/>
     </Match>
+    <!-- Batch 1.0.32: sisa SpotBugs run 30-31 (3 titik NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE, set SAMA di kedua run; hanya nomor baris GlassTheme.kt
+         bergeser +2 karena Batch 1.0.31 menambah baris di berkas itu = titik terikat pada pola kode, bukan pada isi yang diubah):
+         GlassTheme.kt:137 `val rendered = produceState<ImageBitmap?>(initialValue = null, enabled, sizePx) { ... }` (`it$iv`), GlassTheme.kt:169
+         `.onSizeChanged { sizePx = it }` (`#?`), Theme.kt:147 `val controller = remember(themeState.value) { ... }` (`#?`). Ketiganya = pemanggilan
+         @Composable / `remember` / lambda yang dimemoisasi Compose compiler lewat `Composer.rememberedValue()` (nama variabel sintetis `$iv`),
+         pola SAMA dengan blok layar Batch 1.0.2 dan `DepthNavBarKt` Batch 1.0.28 (termasuk `.onSizeChanged { ... }` -> `#?`). Tak ada `!!`/`lateinit`
+         di titik itu; `VcThemeStore.load` mengembalikan `VcThemeId` non-null (`fromKey` -> `?: CLASSIC`). Bukti = laporan run 30-31 + sumber
+         (inferensi, BUKAN inspeksi bytecode); efek filter NOT VERIFIED sampai laporan run berikutnya. Dibatasi ke fasad `GlassThemeKt`/`ThemeKt` + lambdanya;
+         `GlassOrnaments.kt` (GlassBackdropRenderer/GlassGeometry/GlassReadability), `VcThemeStore`, dan kelas lain TETAP dilaporkan. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Class name="~com\.voltcare\.app\.ui\.theme\.(GlassTheme|Theme)Kt(\$.*)?"/>
+    </Match>
 </FindBugsFilter>

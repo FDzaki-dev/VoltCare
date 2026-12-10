@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.32] - 2026-12-11
+### Fixed
+- SpotBugs run 30-31 (3 titik `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di `GlassTheme.kt` dan `Theme.kt`): ditriase sebagai noise Compose `remember`/`produceState`/`onSizeChanged` dan difilter berbatas ke fasad `GlassThemeKt`/`ThemeKt` di `config/spotbugs/exclude.xml`. Tidak ada perubahan kode app.
+### Note
+- Batch 1.0.31 VERIFIED di CI run 31: kompilasi hijau, peringatan kompilator 0, tes 40 lulus. Efek filter Batch 1.0.32 NOT VERIFIED sampai laporan berikutnya.
+
 ## [v1.0.58-batch1.0.31] - 2026-12-11
 ### Changed
 - Tema Glass Burgundy: relief ditenangkan. Dari 4 motif yang menyapu layar (dial besar, kipas berjari-jari, jalur sirkuit, matriks paku) menjadi 2 motif kecil di sudut (dial + petir di kanan-atas, busur tipis di kiri-bawah); kedalaman relief 0,58% -> 0,42% lebar layar; kilau cahaya dan bibir terang diredam (alfa 0,72/0,50 -> 0,14/0,10), warna cahaya jadi biru-abu redup.
