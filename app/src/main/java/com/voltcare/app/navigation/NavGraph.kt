@@ -2,6 +2,12 @@ package com.voltcare.app.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -32,6 +38,18 @@ import com.voltcare.app.ui.screens.update.UpdateCheckAction
 
 /** Route non-tab (tidak muncul di bottom nav), dibuka dari "Aksi Cepat" di Dashboard. */
 private const val ROUTE_STRESS_TEST = "stress_test"
+
+// Batch 1.0.28: transisi pindah halaman "fade through" singkat. Batch 1.0.27 mematikan transisi (instan) sehingga halaman terpotong
+// mendadak (kaku/tergesa-gesa); default NavHost (crossfade 700 ms) terlalu lambat dan menumpuk dua layar. Halaman lama memudar cepat
+// (100 ms) LALU halaman baru muncul (220 ms, mulai tepat saat yang lama selesai) dengan skala 97% -> 100%; tidak pernah dua layar
+// penuh bertumpuk, dan pemudaran mulai segera saat tab disentuh (tetap sinkron dengan sumur navbar). Hanya fade + graphicsLayer.
+private const val TAB_FADE_OUT_MS = 100
+private const val TAB_FADE_IN_MS = 220
+private const val TAB_ENTER_SCALE = 0.97f
+private val TabEnter: EnterTransition =
+    fadeIn(tween(TAB_FADE_IN_MS, delayMillis = TAB_FADE_OUT_MS, easing = LinearOutSlowInEasing)) +
+        scaleIn(tween(TAB_FADE_IN_MS, delayMillis = TAB_FADE_OUT_MS, easing = LinearOutSlowInEasing), initialScale = TAB_ENTER_SCALE)
+private val TabExit: ExitTransition = fadeOut(tween(TAB_FADE_OUT_MS, easing = FastOutLinearInEasing))
 
 /** 4 tab utama sesuai spec: Dashboard > Riwayat > Penguras > Aturan. */
 sealed class VcTab(val route: String, val label: String) {
@@ -90,12 +108,12 @@ fun VoltCareNavGraph() {
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
             // Batch 1.0.27: default NavHost = crossfade 700 ms, halaman baru baru tampak penuh ~0,5 dtk SETELAH sumur navbar
-            // pindah (di rekaman user: navbar sudah di tab baru, isi layar masih tab lama). Pindah tab kini instan, sinkron
-            // dengan navbar; tanpa dua layar bertumpuk (juga mengurangi beban GPU).
-            enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
-            popEnterTransition = { EnterTransition.None },
-            popExitTransition = { ExitTransition.None }
+            // pindah (di rekaman user: navbar sudah di tab baru, isi layar masih tab lama) -> dimatikan. Batch 1.0.28: instan
+            // terasa kaku -> diganti fade through singkat (TabEnter/TabExit di atas).
+            enterTransition = { TabEnter },
+            exitTransition = { TabExit },
+            popEnterTransition = { TabEnter },
+            popExitTransition = { TabExit }
         ) {
             composable(VcTab.Dashboard.route) {
                 // Batch 32 fix: Shizuku & Update diteruskan sbg slot Row di DashboardScreen.kt (bukan overlay absolut).

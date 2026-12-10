@@ -69,3 +69,4 @@ Batch 1.0.24 (baru): util/{LogcatCollector,LogcatAnalyzer}.kt, ui/screens/debug/
 Batch 1.0.25 (baru): util/AlertEdgeStore.kt, test/.../AlarmEdgeTest.kt
 Batch 1.0.26 (baru): ui/components/DepthNavBar.kt, test/.../DepthNavMathTest.kt
 Batch 1.0.27 (diubah, tanpa berkas baru): ui/components/DepthNavBar.kt, navigation/NavGraph.kt
+Batch 1.0.28 (diubah, tanpa berkas baru): navigation/NavGraph.kt, util/{LogcatCollector,AlertEdgeStore}.kt, service/BatteryMonitorService.kt, config/spotbugs/exclude.xml

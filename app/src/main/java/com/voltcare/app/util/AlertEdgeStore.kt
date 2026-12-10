@@ -1,5 +1,6 @@
 package com.voltcare.app.util
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import com.voltcare.app.data.db.entity.RuleEntity
@@ -108,7 +109,12 @@ object AlertEdgeStore {
     /**
      * Klaim bunyi untuk [rule] (kondisi SUDAH terbukti terpenuhi oleh pemanggil). true = pemanggil WAJIB membunyikan;
      * false = episode ini sudah dibunyikan (service/receiver/proses sebelumnya). Atomik dan durable (`commit`).
+     *
+     * Batch 1.0.28: `commit()` (bukan `apply()`) DISENGAJA dan lint `ApplySharedPref` ditekan di sini: klaim harus sudah tertulis ke
+     * disk sebelum pemanggil membunyikan alarm, karena OEM bisa mematikan proses tepat sesudahnya (akar alarm berulang Batch 1.0.25);
+     * `apply()` asinkron akan melepas klaim itu. Dipanggil dari Dispatchers.Default/IO, bukan Main.
      */
+    @SuppressLint("ApplySharedPref")
     fun claim(
         context: Context,
         rule: RuleEntity,

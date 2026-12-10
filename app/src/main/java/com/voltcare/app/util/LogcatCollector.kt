@@ -445,6 +445,9 @@ object DebugReporter {
             runCatching { CrashLogger.saveReport(appContext, PREFIX, text, MAX_KEEP) }
         }
         val saved = outcome.getOrNull()
+        // Batch 1.0.28: salin ke lokal; `snapshot.system != null && snapshot.system.error` memanggil getter @Nullable dua kali (SpotBugs
+        // NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE di run 26-27). Perilaku sama: `system` adalah `val` data class yang tak berubah.
+        val systemCapture = snapshot.system
         return DebugReportResult(
             fileName = saved?.fileName,
             uri = saved?.uri,
@@ -453,7 +456,7 @@ object DebugReporter {
             errorLines = analysis.stats.perLevel[LogLevel.ERROR] ?: 0,
             warnLines = analysis.stats.perLevel[LogLevel.WARN] ?: 0,
             processCount = analysis.stats.pids.size,
-            systemLogAvailable = snapshot.system != null && snapshot.system.error == null,
+            systemLogAvailable = systemCapture != null && systemCapture.error == null,
             summaryText = DebugReportFormatter.summary(snapshot, analysis, saved?.fileName),
             saveError = outcome.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
         )

@@ -166,4 +166,57 @@
         <Class name="~com\.voltcare\.app\.ui\.screens\.update\.UpdateViewModel\$startDownload\$\d+"/>
         <Field name="L$0"/>
     </Match>
+
+    <!-- ===== Batch 1.0.28: triase laporan CI run 26-27 (12 temuan, set sama di kedua run; hanya nomor baris DepthNavBar bergeser +3).
+         Nomor baris di bawah = berkas Batch 1.0.27 (laporan run 27). BUKTI = inferensi dari laporan + source, BUKAN inspeksi bytecode
+         (tak ada kompiler/SpotBugs di sesi); efek filter NOT VERIFIED sampai laporan run berikutnya. ===== -->
+
+    <!-- DepthNavBar.kt (5x NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE): titik di source = baris 155 `val pressed = hoverIndex >= 0` (variabel
+         `hoverIndex$delegate`, hasil `remember { mutableIntStateOf }`), 164 `LaunchedEffect(widthPx, count, targetIndex, insetPx)` (`it$iv`),
+         195 `.onSizeChanged { ... }` (`#?`): semuanya pemanggilan @Composable / lambda / `remember` yang dimemoisasi Compose compiler lewat
+         `Composer.rememberedValue()`, pola yang sama dengan blok layar Batch 1.0.2 di atas (nama variabel sintetis `$delegate`/`$iv`, tak ada
+         variabel tulisan tangan). Berkas tidak memakai `!!` atau `lateinit`; satu-satunya nullable di source (`firstOrNull { } ?: break`, baris
+         214 di dalam gestur) bukan di baris temuan. Dibatasi ke fasad `DepthNavBarKt` + lambdanya; komponen lain di `ui/components` dan kelas
+         non-UI TETAP dilaporkan. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Class name="~com\.voltcare\.app\.ui\.components\.DepthNavBarKt(\$.*)?"/>
+    </Match>
+
+    <!-- DepthNavBar.kt:198 (SA_FIELD_SELF_ASSIGNMENT), field `DepthNavBarKt$DepthNavBar$8$1$1.L$0` (run 26 baris 195, run 27 baris 198 =
+         `awaitFirstDown(...)` di dalam `awaitEachGesture` pada `pointerInput`). Alasan sama dengan blok UpdateViewModel Batch 1.0.14: (1) `L$0` =
+         nama field spill state-machine coroutine buatan kompilator, tak ada di source (pencarian `L$0` kosong); (2) lambda gestur punya >1 titik
+         suspend (`awaitFirstDown`, `awaitPointerEvent` dalam loop); (3) laporan tercatat sebelumnya (run 14-22) tak memuatnya, baru muncul di
+         run 26-27 setelah DepthNavBar ditambahkan (Batch 1.0.26), dan baris temuan mengikuti `awaitFirstDown` (bergeser +3 setelah Batch 1.0.27);
+         tak ada assignment `x = x` di source. Dibatasi ke kelas `DepthNavBarKt$DepthNavBar$N...` + field `L$0`; bila muncul di kelas/field lain
+         JANGAN diperlebar tanpa bukti baru. -->
+    <Match>
+        <Bug pattern="SA_FIELD_SELF_ASSIGNMENT"/>
+        <Class name="~com\.voltcare\.app\.ui\.components\.DepthNavBarKt\$DepthNavBar(\$\d+)+"/>
+        <Field name="L$0"/>
+    </Match>
+
+    <!-- BatteryMonitorService.kt:316 dan :331 (NP_NULL_ON_SOME_PATH) pada `BatteryMonitorService$sampleAndPersist$4/$7.invokeSuspend`: sumber baris
+         316 = `db.batteryLogDao().insert(` (tahap "insertLog") dan 331 = `db.batteryLogDao().pruneOlderThan(...)` (tahap "pruneLog"), keduanya
+         dereferensi `private lateinit var db: AppDatabase` (baris 106, diisi di onCreate baris 167). Penyebab sama dengan blok lateinit Batch 1.0.2
+         di atas (`throwUninitializedPropertyAccessException` tak dikenal SpotBugs sebagai "tidak kembali"); blok lama tak menjangkau karena
+         sejak Batch 1.0.22 `runStage { }` memindahkan kode itu ke kelas suspend-lambda `sampleAndPersist$N`. Dibatasi ke kelas lambda itu + `invokeSuspend`. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH"/>
+        <Class name="~com\.voltcare\.app\.service\.BatteryMonitorService\$sampleAndPersist\$\d+"/>
+        <Method name="invokeSuspend"/>
+    </Match>
+
+    <!-- DebugReporter.generateAndSave (LogcatCollector.kt:444 NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE + NP_NONNULL_PARAM_VIOLATION baris 0): baris
+         444 = `val outcome = withContext(Dispatchers.IO) { runCatching { ... } }`; `outcome` (tipe non-null `Result<SavedReport>` di Kotlin) adalah
+         hasil fungsi `suspend`, yang bytecode-nya mengembalikan `Object` bertanda @Nullable (COROUTINE_SUSPENDED): pola sama dengan
+         DashboardViewModel Batch 1.0.2 dan `enabledOnce()` Batch 1.0.4 di atas. Titik NP_NONNULL_PARAM_VIOLATION (baris 0 = tanpa nomor baris) ada
+         di metode yang sama dan berpasangan dengan temuan itu seperti kasus DashboardViewModel; penyebab persisnya TIDAK terbukti satu-satu
+         (inferensi). Titik kedua (baris 456, `snapshot.system != null && snapshot.system.error`) BUKAN difilter: diperbaiki di kode (salin ke lokal).
+         Dibatasi ke satu kelas + satu metode; bila temuan lain muncul di metode ini setelah fix, JANGAN lanjut diperlebar tanpa bukti baru. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE,NP_NONNULL_PARAM_VIOLATION"/>
+        <Class name="com.voltcare.app.util.DebugReporter"/>
+        <Method name="generateAndSave"/>
+    </Match>
 </FindBugsFilter>

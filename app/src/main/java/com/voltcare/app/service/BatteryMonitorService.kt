@@ -254,7 +254,9 @@ class BatteryMonitorService : Service() {
         try {
             AlertEdgeStore.note(applicationContext, "svc", "BERHENTI", "onDestroy dipanggil (stop/pembersihan; kill paksa TIDAK memanggil ini)")
         } catch (e: Exception) {
-            // Fail-safe: jejak diagnostik tidak boleh mengganggu penutupan service.
+            // Fail-safe: jejak diagnostik tidak boleh mengganggu penutupan service. Batch 1.0.28: dicatat (bukan ditelan diam)
+            // sesuai aturan jalur alarm; `logCaught` sendiri tak pernah melempar.
+            CrashLogger.logCaught(applicationContext, "BatteryMonitorService.onDestroy.note", e)
         }
         try {
             unregisterReceiver(batteryReceiver)

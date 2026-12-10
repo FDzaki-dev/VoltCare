@@ -1,6 +1,16 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.28] - 2026-12-10
+### Changed
+- Transisi pindah tab tidak lagi kaku/terpotong mendadak: fade through singkat (halaman lama memudar 100 ms, halaman baru masuk 220 ms dengan skala 97% -> 100%), tanpa dua layar bertumpuk dan tetap mulai segera saat tab disentuh.
+### Fixed
+- `catch` di `BatteryMonitorService.onDestroy` (jejak diagnostik BERHENTI) kini dicatat lewat `CrashLogger.logCaught`, bukan ditelan diam.
+- `DebugReporter.generateAndSave`: pemeriksaan ketersediaan log sistem memakai salinan lokal (menghilangkan titik SpotBugs getter @Nullable ganda); perilaku sama.
+- Lint `ApplySharedPref` di `AlertEdgeStore.claim` ditekan dengan alasan tertulis (`commit()` disengaja agar klaim alarm durable).
+### Note
+- SpotBugs run 26-27 (12 temuan) ditriase: 10 titik noise kompilator Kotlin/Compose difilter berbatas di `config/spotbugs/exclude.xml` (bukti inferensi, efek menunggu CI), 2 titik diperbaiki di kode. Lint sisa 15 disengaja/Protected.
+
 ## [v1.0.58-batch1.0.27] - 2026-12-10
 ### Fixed
 - Navbar tidak sinkron dengan tab yang dituju: isi layar baru tampil penuh ~0,5 dtk setelah sumur navbar pindah (crossfade default 700 ms NavHost) dan, saat menggeser jari di bar, isi layar baru berganti setelah jari dilepas. Kini tab dipilih langsung saat disentuh dan tiap kali jari berpindah tab, dan pindah halaman instan (tanpa crossfade), sehingga sumur dan isi layar selalu di tab yang sama.
