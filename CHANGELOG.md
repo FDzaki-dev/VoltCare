@@ -1,6 +1,10 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.30] - 2026-12-10
+### Fixed
+- Build release Batch 1.0.29 gagal kompilasi (`GlassTheme.kt`: `Unresolved reference: drawOutline`, 4 titik): impor `androidx.compose.ui.graphics.drawOutline` ditambahkan. Tidak ada perubahan perilaku lain; isi fitur sama dengan Batch 1.0.29.
+
 ## [v1.0.58-batch1.0.29] - 2026-12-10
 ### Added
 - Tema ke-2 "Glass Burgundy" (glassmorphism): burgundy sebagai warna utama dengan spektrum dingin senada (biru es, periwinkle, teal samar); kartu kaca translusen bertepi gradien sehingga ornamen latar tetap terlihat menembus kartu; bottom bar ikut berpalet kaca burgundy.
