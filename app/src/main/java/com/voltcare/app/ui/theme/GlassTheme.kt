@@ -1,0 +1,212 @@
+package com.voltcare.app.ui.theme
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.voltcare.app.util.CrashLogger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.lang.ref.SoftReference
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * Batch 1.0.29: tema ke-2 "Glass Burgundy" (glassmorphism). Burgundy sebagai warna utama, dipadukan spektrum dingin
+ * (biru es, periwinkle, teal samar) dan ornamen ukiran cekung 3D yang dirender SATU KALI ([GlassBackdropRenderer]).
+ *
+ * Prinsip GPU: kaca BUKAN blur realtime. Latar sudah halus (gradien + cahaya) dan statis, kartu hanya lapisan
+ * translusen (tint gelap + kilau putih + tepi gradien) di atasnya, sehingga ornamen tetap tampak menembus kartu tanpa
+ * `RenderEffect`/`BlurMaskFilter`/shader per frame. Per frame: satu `drawImage` latar + gradien per kartu.
+ */
+internal object GlassPalette {
+    val Burgundy = Color(0xFF7D1536)
+    val Rose = Color(0xFFE8607F)
+    val Ice = Color(0xFF7FD6F0)
+    val Periwinkle = Color(0xFFA9B4FF)
+    val TextPrimary = Color(0xFFF6EAF0)
+    val TextMuted = Color(0xFFD2BDC8)
+    val OnRose = Color(0xFF1E0510)
+}
+
+/** Skema warna gelap tema Glass. `background` TRANSPARAN supaya latar bitmap tampak di belakang seluruh layar/Scaffold. */
+internal val GlassColorScheme = darkColorScheme(
+    primary = GlassPalette.Rose,
+    onPrimary = GlassPalette.OnRose,
+    primaryContainer = GlassPalette.Burgundy,
+    onPrimaryContainer = Color(0xFFFFD9E2),
+    inversePrimary = Color(0xFF8C1C3A),
+    secondary = GlassPalette.Ice,
+    onSecondary = Color(0xFF03222B),
+    secondaryContainer = Color(0xFF1D3A5F),
+    onSecondaryContainer = Color(0xFFCFE8FF),
+    tertiary = GlassPalette.Periwinkle,
+    onTertiary = Color(0xFF14183F),
+    tertiaryContainer = Color(0xFF30357A),
+    onTertiaryContainer = Color(0xFFDDE1FF),
+    background = Color.Transparent,
+    onBackground = GlassPalette.TextPrimary,
+    surface = Color(0xFF1E0817),
+    onSurface = GlassPalette.TextPrimary,
+    surfaceVariant = Color(0x2EFFFFFF),
+    onSurfaceVariant = GlassPalette.TextMuted,
+    surfaceTint = GlassPalette.Rose,
+    inverseSurface = GlassPalette.TextPrimary,
+    inverseOnSurface = Color(0xFF2B1220),
+    error = VcRedDark,
+    onError = VcOnAccent,
+    errorContainer = Color(0xFF5C1219),
+    onErrorContainer = Color(0xFFFFDAD6),
+    outline = Color(0xFF9A8AA8),
+    outlineVariant = Color(0xFF5B4560),
+    scrim = Color.Black,
+    surfaceContainerLowest = Color(0xFF14040D),
+    surfaceContainerLow = Color(0xFF1E0817),
+    surfaceContainer = Color(0xFF260C1C),
+    surfaceContainerHigh = Color(0xFF2E1124),
+    surfaceContainerHighest = Color(0x2EFFFFFF)
+)
+
+private val GlassTint = Color(0x4714030C)
+private val GlassFillTop = Color(0x26FFFFFF)
+private val GlassFillBottom = Color(0x0DFFFFFF)
+private val GlassRimLight = Color(0x99EBF5FF)
+private val GlassRimCool = Color(0x2978C8F0)
+private const val ACCENT_WASH = 0.16f
+
+/** Warna sementara selama bitmap latar dirender (tak ada kedip hitam). */
+private val FallbackColors = listOf(Color(0xFF3E0C20), Color(0xFF220716), Color(0xFF0C0F2E))
+private const val REVEAL_MS = 260
+
+/** Satu slot cache latar (ukuran terakhir). `SoftReference`: sistem boleh melepasnya saat memori sempit, lalu dirender ulang. */
+internal object GlassBackdropCache {
+    private class Entry(val width: Int, val height: Int, val image: SoftReference<ImageBitmap>)
+
+    private val slot = AtomicReference<Entry?>(null)
+
+    fun get(width: Int, height: Int): ImageBitmap? {
+        val entry = slot.get() ?: return null
+        return if (entry.width == width && entry.height == height) entry.image.get() else null
+    }
+
+    fun put(width: Int, height: Int, image: ImageBitmap) {
+        slot.set(Entry(width, height, SoftReference(image)))
+    }
+}
+
+/**
+ * Pembungkus akar tema. Struktur (Box + [content]) SAMA untuk semua tema, hanya gambar latar yang bergantung [enabled],
+ * sehingga berpindah tema tidak membuang state (scroll, back stack) di bawahnya.
+ */
+@Composable
+internal fun GlassBackdrop(enabled: Boolean, content: @Composable () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    var sizePx by remember { mutableStateOf(IntSize.Zero) }
+    val reveal = remember { Animatable(0f) }
+    val rendered = produceState<ImageBitmap?>(initialValue = null, enabled, sizePx) {
+        val w = sizePx.width
+        val h = sizePx.height
+        if (!enabled || w <= 0 || h <= 0) {
+            reveal.snapTo(0f)
+            value = null
+            return@produceState
+        }
+        val cached = GlassBackdropCache.get(w, h)
+        if (cached != null) {
+            reveal.snapTo(1f)
+            value = cached
+            return@produceState
+        }
+        val fresh = try {
+            withContext(Dispatchers.Default) { GlassBackdropRenderer.render(w, h).asImageBitmap() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            CrashLogger.logCaught(context, "GlassBackdrop.render", e)
+            null
+        }
+        if (fresh != null) {
+            GlassBackdropCache.put(w, h, fresh)
+            reveal.snapTo(0f)
+            value = fresh
+            reveal.animateTo(1f, tween(REVEAL_MS))
+        }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { sizePx = it }
+            .drawBehind { if (enabled) drawGlassBackdrop(rendered.value, reveal.value) }
+    ) {
+        content()
+    }
+}
+
+private fun DrawScope.drawGlassBackdrop(image: ImageBitmap?, reveal: Float) {
+    if (image == null || reveal < 1f) {
+        drawRect(brush = Brush.linearGradient(FallbackColors, start = Offset.Zero, end = Offset(size.width, size.height)))
+    }
+    if (image != null) drawImage(image, alpha = reveal)
+}
+
+/**
+ * Panel kaca: tint gelap tipis (keterbacaan teks di atas ornamen) + kilau putih diagonal + (opsional) wash aksen +
+ * tepi gradien (terang kiri-atas -> biru es samar kanan-bawah). Brush/outline dibangun sekali per ukuran (`drawWithCache`).
+ */
+internal fun Modifier.glassPanel(shape: Shape, accent: Color?): Modifier = drawWithCache {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val end = Offset(size.width, size.height)
+    val fill = Brush.linearGradient(listOf(GlassFillTop, GlassFillBottom), start = Offset.Zero, end = end)
+    val rim = Brush.linearGradient(listOf(GlassRimLight, GlassRimCool), start = Offset.Zero, end = end)
+    val rimStroke = Stroke(width = 1.dp.toPx())
+    onDrawBehind {
+        drawOutline(outline, color = GlassTint)
+        drawOutline(outline, brush = fill)
+        if (accent != null) drawOutline(outline, color = accent.copy(alpha = ACCENT_WASH))
+        drawOutline(outline, brush = rim, style = rimStroke)
+    }
+}
+
+/** Kartu kaca (dipakai `VcCard` saat tema Glass aktif). Klik, bila ada, mengikuti sudut kartu. */
+@Composable
+internal fun GlassCard(
+    modifier: Modifier,
+    accent: Color?,
+    onClick: (() -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = MaterialTheme.shapes.large
+    val inner = if (onClick != null) Modifier.fillMaxWidth().clickable(onClick = onClick) else Modifier.fillMaxWidth()
+    Column(
+        modifier = modifier.glassPanel(shape, accent).clip(shape).then(inner),
+        content = content
+    )
+}

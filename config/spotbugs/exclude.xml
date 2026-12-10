@@ -219,4 +219,15 @@
         <Class name="com.voltcare.app.util.DebugReporter"/>
         <Method name="generateAndSave"/>
     </Match>
+    <!-- Batch 1.0.29: sisa SpotBugs run 28 (1 temuan): `LogcatCollector.kt:0 NP_NONNULL_PARAM_VIOLATION :: Method call passes null to a non-null
+         parameter :: DebugReporter.generateAndSave(Context, Continuation)`. Blok Batch 1.0.28 (kelas `DebugReporter`) meleset karena yang
+         MEMANGGIL ada di kelas lain: baris 0 + pemanggil `generateAndSave(Context, Continuation)` = state machine coroutine buatan kompilator
+         `DebugReporter$generateAndSave$N.invokeSuspend`, yang memanggil ulang fungsi suspend dengan argumen `null` yang diabaikan saat resume
+         (pola sama dengan `sampleAndPersist$N` di atas). Bukti = pesan temuan run 28 + sumber (inferensi, bukan inspeksi bytecode). Dibatasi
+         ke kelas kontinuasi itu + `invokeSuspend` + satu pola; bila temuan lain muncul, JANGAN diperlebar tanpa bukti baru. -->
+    <Match>
+        <Bug pattern="NP_NONNULL_PARAM_VIOLATION"/>
+        <Class name="~com\.voltcare\.app\.util\.DebugReporter\$generateAndSave\$\d+"/>
+        <Method name="invokeSuspend"/>
+    </Match>
 </FindBugsFilter>

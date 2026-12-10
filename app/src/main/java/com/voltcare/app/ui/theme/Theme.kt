@@ -1,5 +1,8 @@
 package com.voltcare.app.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -7,8 +10,17 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 
 /**
  * Batch 82 (restyle iOS/Cupertino, tahap 1/N - fondasi): ColorScheme M3 lengkap
@@ -84,16 +96,94 @@ private val VcShapes = Shapes(
     extraLarge = RoundedCornerShape(24.dp)
 )
 
+/**
+ * Batch 1.0.29: tema tampilan yang bisa dipilih user (Dashboard > Tampilan). [key] disimpan di SharedPreferences;
+ * kunci tak dikenal/kosong -> [CLASSIC]. [swatchArgb] = tiga warna pratinjau di pemilih tema.
+ */
+enum class VcThemeId(val key: String, val label: String, val tagline: String, val swatchArgb: List<Long>) {
+    CLASSIC("classic", "Klasik", "Hijau, mengikuti mode terang/gelap sistem", listOf(0xFF30D158, 0xFFFF9F0A, 0xFF2C2C2E)),
+    GLASS_BURGUNDY(
+        "glass_burgundy",
+        "Glass Burgundy",
+        "Kaca burgundy, aksen biru dingin, ornamen ukiran cekung",
+        listOf(0xFF7D1536, 0xFFE8607F, 0xFF7FD6F0)
+    );
+
+    companion object {
+        fun fromKey(key: String?): VcThemeId = VcThemeId.entries.firstOrNull { it.key == key } ?: CLASSIC
+    }
+}
+
+/** Penyimpan pilihan tema (SharedPreferences `voltcare_prefs`, kunci `app_theme`; default [VcThemeId.CLASSIC]). */
+object VcThemeStore {
+    private const val PREFS = "voltcare_prefs"
+    private const val KEY_THEME = "app_theme"
+
+    fun load(context: Context): VcThemeId =
+        VcThemeId.fromKey(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_THEME, null))
+
+    fun save(context: Context, id: VcThemeId) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_THEME, id.key).apply()
+    }
+}
+
+/** Tema aktif + aksi memilih tema lain (menyimpan lalu menyusun ulang seluruh UI). */
+@Immutable
+class VcThemeController(val id: VcThemeId, val select: (VcThemeId) -> Unit)
+
+val LocalVcThemeController = staticCompositionLocalOf { VcThemeController(VcThemeId.CLASSIC) { } }
+
+/** True bila tema Glass Burgundy aktif (komponen bersama memilih tampilan kaca). */
+@Composable
+fun vcIsGlass(): Boolean = LocalVcThemeController.current.id == VcThemeId.GLASS_BURGUNDY
+
 @Composable
 fun VoltCareTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colors = if (darkTheme) DarkColors else LightColors
-    MaterialTheme(
-        colorScheme = colors,
-        typography = VcTypography,
-        shapes = VcShapes,
-        content = content
-    )
+    val context = LocalContext.current
+    val themeState = remember { mutableStateOf(VcThemeStore.load(context)) }
+    val controller = remember(themeState.value) {
+        VcThemeController(themeState.value) { picked ->
+            if (picked != themeState.value) {
+                VcThemeStore.save(context, picked)
+                themeState.value = picked
+            }
+        }
+    }
+    val glass = controller.id == VcThemeId.GLASS_BURGUNDY
+    val colors = when {
+        glass -> GlassColorScheme
+        darkTheme -> DarkColors
+        else -> LightColors
+    }
+    // Ikon status/navigasi bar: tema Glass selalu gelap (ikon terang); Klasik mengikuti mode sistem seperti enableEdgeToEdge().
+    SystemBarIcons(darkIcons = !glass && !darkTheme)
+    CompositionLocalProvider(LocalVcThemeController provides controller) {
+        MaterialTheme(
+            colorScheme = colors,
+            typography = VcTypography,
+            shapes = VcShapes,
+            content = { GlassBackdrop(enabled = glass, content = content) }
+        )
+    }
+}
+
+@Composable
+private fun SystemBarIcons(darkIcons: Boolean) {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    SideEffect {
+        val window = view.context.findActivity()?.window ?: return@SideEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = darkIcons
+        controller.isAppearanceLightNavigationBars = darkIcons
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

@@ -40,10 +40,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.voltcare.app.ui.theme.GlassCard
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
 import com.voltcare.app.ui.theme.VcOnAccent
 import com.voltcare.app.ui.theme.VcRed
+import com.voltcare.app.ui.theme.vcIsGlass
 
 /**
  * Komponen kartu bersama (Batch 1.0.23, refactor UI/UX). Satu bahasa visual untuk semua layar utama:
@@ -73,6 +75,11 @@ fun VcCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    // Batch 1.0.29: tema Glass Burgundy memakai panel kaca translusen (ornamen latar tetap tampak menembus kartu).
+    if (vcIsGlass()) {
+        GlassCard(modifier = modifier, accent = accent, onClick = onClick, content = content)
+        return
+    }
     val surface = MaterialTheme.colorScheme.surface
     val container = if (accent != null) accent.copy(alpha = 0.12f).compositeOver(surface) else surface
     val borderColor = accent?.copy(alpha = 0.35f) ?: MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)

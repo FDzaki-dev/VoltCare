@@ -1,6 +1,17 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.29] - 2026-12-10
+### Added
+- Tema ke-2 "Glass Burgundy" (glassmorphism): burgundy sebagai warna utama dengan spektrum dingin senada (biru es, periwinkle, teal samar); kartu kaca translusen bertepi gradien sehingga ornamen latar tetap terlihat menembus kartu; bottom bar ikut berpalet kaca burgundy.
+- Ornamen ukiran CEKUNG 3D (dial tegangan + petir, kipas art-deco, jalur sirkuit, matriks paku): bayangan dalam di dinding kiri-atas, cahaya dingin di dinding kanan-bawah, bibir terang tipis. Dirender SATU KALI ke satu bitmap (di thread latar, di-cache); per frame hanya satu gambar tekstur, tanpa blur/shader realtime.
+- Pemilih tema di Dashboard > Tampilan (Klasik / Glass Burgundy), tersimpan lintas peluncuran, berlaku seketika tanpa mengatur ulang halaman/scroll; getar konfirmasi amplitudo penuh saat ganti tema.
+- `GlassThemeTest.kt` (7 tes unit).
+### Fixed
+- SpotBugs run 28 (1 temuan sisa `NP_NONNULL_PARAM_VIOLATION`): filter dipindah ke kelas kontinuasi coroutine `DebugReporter$generateAndSave$N.invokeSuspend`.
+### Note
+- Tema Klasik tidak berubah (default). Berkas: `ui/theme/Theme.kt`, `GlassTheme.kt` (baru), `GlassOrnaments.kt` (baru), `ui/components/VcComponents.kt`, `DepthNavBar.kt`, `ui/screens/dashboard/DashboardScreen.kt`, `config/spotbugs/exclude.xml`, `GlassThemeTest.kt` (baru). NOT VERIFIED di CI dan device.
+
 ## [v1.0.58-batch1.0.28] - 2026-12-10
 ### Changed
 - Transisi pindah tab tidak lagi kaku/terpotong mendadak: fade through singkat (halaman lama memudar 100 ms, halaman baru masuk 220 ms dengan skala 97% -> 100%), tanpa dua layar bertumpuk dan tetap mulai segera saat tab disentuh.

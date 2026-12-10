@@ -2,6 +2,7 @@ package com.voltcare.app.ui.screens.dashboard
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Autorenew
@@ -29,6 +32,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -46,6 +51,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,7 +70,10 @@ import com.voltcare.app.ui.components.vcStatusColor
 import com.voltcare.app.ui.screens.debug.DebugReportCard
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
+import com.voltcare.app.ui.theme.LocalVcThemeController
 import com.voltcare.app.ui.theme.VcRed
+import com.voltcare.app.ui.theme.VcThemeId
+import com.voltcare.app.ui.theme.vcIsGlass
 import com.voltcare.app.util.HapticHelper
 import com.voltcare.app.util.RecentsHelper
 
@@ -128,6 +137,9 @@ fun DashboardScreen(
             onStartCalibration = { viewModel.startCalibration() },
             onOpenStressTest = onOpenStressTest
         )
+
+        VcSectionLabel("Tampilan")
+        ThemePickerCard()
 
         VcSectionLabel("Pengaturan")
         RecentsToggleCard()
@@ -213,8 +225,14 @@ private fun HeroCard(state: DashboardUiState) {
     val hasData = state.percent >= 0
     val ringColor = levelColor(state.percent, state.isCharging)
     val surface = MaterialTheme.colorScheme.surface
-    val brush = remember(ringColor, surface) {
-        Brush.linearGradient(listOf(ringColor.copy(alpha = 0.18f).compositeOver(surface), surface))
+    val glass = vcIsGlass()
+    val brush = remember(ringColor, surface, glass) {
+        // Tema Glass: wash translusen (bukan kartu buram) agar ornamen latar tetap terlihat di balik hero.
+        if (glass) {
+            Brush.linearGradient(listOf(ringColor.copy(alpha = 0.20f), Color.Transparent))
+        } else {
+            Brush.linearGradient(listOf(ringColor.copy(alpha = 0.18f).compositeOver(surface), surface))
+        }
     }
 
     VcCard(modifier = Modifier.fillMaxWidth()) {
@@ -446,5 +464,68 @@ private fun RecentsToggleCard() {
             },
             icon = Icons.Filled.VisibilityOff
         )
+    }
+}
+
+/**
+ * Batch 1.0.29: pemilih tema tampilan (Klasik / Glass Burgundy). Memilih tema lain memberi getar konfirmasi nyata
+ * ([HapticHelper], amplitudo penuh) lalu menyimpan + menerapkan tema seketika; memilih tema yang sama tak berefek.
+ */
+@Composable
+private fun ThemePickerCard() {
+    val context = LocalContext.current
+    val controller = LocalVcThemeController.current
+    VcCard(modifier = Modifier.fillMaxWidth()) {
+        VcThemeId.entries.forEachIndexed { index, option ->
+            if (index > 0) VcDivider()
+            ThemeOptionRow(
+                option = option,
+                selected = option == controller.id,
+                onPick = {
+                    if (option != controller.id) {
+                        HapticHelper.toggle(context, true)
+                        controller.select(option)
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThemeOptionRow(option: VcThemeId, selected: Boolean, onPick: () -> Unit) {
+    val outline = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onPick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            option.swatchArgb.forEach { argb ->
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(Color(argb))
+                        .border(1.dp, outline, CircleShape)
+                )
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = option.label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = option.tagline,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        RadioButton(selected = selected, onClick = null)
     }
 }

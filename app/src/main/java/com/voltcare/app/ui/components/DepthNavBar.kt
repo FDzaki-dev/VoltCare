@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.voltcare.app.ui.theme.vcIsGlass
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -88,20 +89,48 @@ internal object DepthNavMath {
     }
 }
 
-/** Palet hasil sampling video referensi (bar slate gelap, sumur cekung, aktif cyan, nonaktif krem). */
-private object DepthNavPalette {
-    val BodyStart = Color(0xFF3E4045)
-    val BodyEnd = Color(0xFF30363B)
-    val RimDark = Color(0xFF2A2C2F)
-    val RimLight = Color(0xFF6A6968)
-    val WellTop = Color(0xFF191B1F)
-    val WellBottom = Color(0xFF1C2024)
-    val WellShadow = Color(0xFF040608)
-    val WellRing = Color(0xFF0B0D10)
-    val WellLip = Color(0xFF3A4249)
-    val Idle = Color(0xFFC9C5B8)
-    val Active = Color(0xFF72CBEA)
-}
+/** Palet bar. [SlateNavColors] = hasil sampling video referensi (Batch 1.0.26); [GlassNavColors] = tema Glass Burgundy (Batch 1.0.29). */
+private class DepthNavColors(
+    val bodyStart: Color,
+    val bodyEnd: Color,
+    val rimDark: Color,
+    val rimLight: Color,
+    val wellTop: Color,
+    val wellBottom: Color,
+    val wellShadow: Color,
+    val wellRing: Color,
+    val wellLip: Color,
+    val idle: Color,
+    val active: Color
+)
+
+private val SlateNavColors = DepthNavColors(
+    bodyStart = Color(0xFF3E4045),
+    bodyEnd = Color(0xFF30363B),
+    rimDark = Color(0xFF2A2C2F),
+    rimLight = Color(0xFF6A6968),
+    wellTop = Color(0xFF191B1F),
+    wellBottom = Color(0xFF1C2024),
+    wellShadow = Color(0xFF040608),
+    wellRing = Color(0xFF0B0D10),
+    wellLip = Color(0xFF3A4249),
+    idle = Color(0xFFC9C5B8),
+    active = Color(0xFF72CBEA)
+)
+
+private val GlassNavColors = DepthNavColors(
+    bodyStart = Color(0xEB3A0F26),
+    bodyEnd = Color(0xEB241033),
+    rimDark = Color(0xFF2A0A1C),
+    rimLight = Color(0xFF8FCFEA),
+    wellTop = Color(0xFF12040C),
+    wellBottom = Color(0xFF1A0714),
+    wellShadow = Color(0xFF040104),
+    wellRing = Color(0xFF0A0208),
+    wellLip = Color(0xFF5FB0D0),
+    idle = Color(0xFFE6CBD6),
+    active = Color(0xFF7FD6F0)
+)
 
 private val BAR_PAD_H = 12.dp
 private val BAR_PAD_V = 8.dp
@@ -138,6 +167,7 @@ fun DepthNavBar(
 ) {
     val count = items.size
     if (count == 0) return
+    val colors = if (vcIsGlass()) GlassNavColors else SlateNavColors
 
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentSelected by rememberUpdatedState(selectedIndex)
@@ -189,8 +219,8 @@ fun DepthNavBar(
             }
             .shadow(8.dp, RoundedCornerShape(50), ambientColor = Color.Black, spotColor = Color.Black)
             .drawBehind {
-                drawNavBody(pressAnim.value)
-                drawDepthWell(wellLeft.value, wellRight.value)
+                drawNavBody(colors, pressAnim.value)
+                drawDepthWell(colors, wellLeft.value, wellRight.value)
             }
             .onSizeChanged { widthPx = it.width.toFloat() }
             .pointerInput(count) {
@@ -246,10 +276,10 @@ fun DepthNavBar(
                         .padding(vertical = ITEM_PAD_V),
                     contentAlignment = Alignment.Center
                 ) {
-                    NavItemFace(item = item, tint = DepthNavPalette.Idle)
+                    NavItemFace(item = item, tint = colors.idle)
                     NavItemFace(
                         item = item,
-                        tint = DepthNavPalette.Active,
+                        tint = colors.active,
                         modifier = Modifier.graphicsLayer {
                             // Sebelum sumur ditempatkan (frame pertama) jangan berkedip: tab target langsung aktif penuh.
                             alpha = if (placedWidth != widthPx) {
@@ -285,17 +315,17 @@ private fun NavItemFace(item: DepthNavItem, tint: Color, modifier: Modifier = Mo
 }
 
 /** Badan bar: slate gelap + tepi (rim) terang di kiri/bawah; rim sedikit menyala saat disentuh. */
-private fun DrawScope.drawNavBody(pressProgress: Float) {
+private fun DrawScope.drawNavBody(colors: DepthNavColors, pressProgress: Float) {
     val radius = size.height / 2f
     drawRoundRect(
-        brush = Brush.horizontalGradient(listOf(DepthNavPalette.BodyStart, DepthNavPalette.BodyEnd)),
+        brush = Brush.horizontalGradient(listOf(colors.bodyStart, colors.bodyEnd)),
         cornerRadius = CornerRadius(radius, radius)
     )
     val stroke = 1.5.dp.toPx()
     val half = stroke / 2f
     drawRoundRect(
         brush = Brush.linearGradient(
-            colors = listOf(DepthNavPalette.RimDark, DepthNavPalette.RimLight),
+            colors = listOf(colors.rimDark, colors.rimLight),
             start = Offset(size.width, 0f),
             end = Offset(0f, size.height)
         ),
@@ -311,22 +341,22 @@ private fun DrawScope.drawNavBody(pressProgress: Float) {
  * Sumur cekung: cincin gelap di luar, lantai gradien, bayangan dalam tebal di atas/kiri (lapisan stroke bergeser, tanpa blur),
  * dan bibir terang tipis di kanan-bawah - meniru sumur pada video referensi.
  */
-private fun DrawScope.drawDepthWell(left: Float, right: Float) {
+private fun DrawScope.drawDepthWell(colors: DepthNavColors, left: Float, right: Float) {
     val top = WELL_INSET_Y.toPx()
     val bottom = size.height - top
     if (right - left <= 0f || bottom <= top) return
     val radius = (bottom - top) / 2f
     val path = Path().apply { addRoundRect(RoundRect(left, top, right, bottom, CornerRadius(radius, radius))) }
 
-    drawPath(path, color = DepthNavPalette.WellRing, style = Stroke(width = 2.dp.toPx()))
+    drawPath(path, color = colors.wellRing, style = Stroke(width = 2.dp.toPx()))
     clipPath(path) {
-        drawRect(brush = Brush.verticalGradient(listOf(DepthNavPalette.WellTop, DepthNavPalette.WellBottom), startY = top, endY = bottom))
+        drawRect(brush = Brush.verticalGradient(listOf(colors.wellTop, colors.wellBottom), startY = top, endY = bottom))
         val step = 1.2.dp.toPx()
         translate(left = 0.8.dp.toPx(), top = 1.8.dp.toPx()) {
             for (i in 0 until SHADOW_STEPS) {
                 drawPath(
                     path,
-                    color = DepthNavPalette.WellShadow.copy(alpha = SHADOW_ALPHA * (1f - i / SHADOW_STEPS.toFloat())),
+                    color = colors.wellShadow.copy(alpha = SHADOW_ALPHA * (1f - i / SHADOW_STEPS.toFloat())),
                     style = Stroke(width = step * (i + 1) * 2f)
                 )
             }
@@ -335,7 +365,7 @@ private fun DrawScope.drawDepthWell(left: Float, right: Float) {
     drawPath(
         path,
         brush = Brush.linearGradient(
-            colors = listOf(Color.Transparent, DepthNavPalette.WellLip),
+            colors = listOf(Color.Transparent, colors.wellLip),
             start = Offset(left, top),
             end = Offset(right, bottom)
         ),
