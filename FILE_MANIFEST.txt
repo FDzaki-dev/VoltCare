@@ -68,3 +68,4 @@ app/src/main/java/com/voltcare/app/
 Batch 1.0.24 (baru): util/{LogcatCollector,LogcatAnalyzer}.kt, ui/screens/debug/DebugReportCard.kt, test/.../DiagnosticsTest.kt
 Batch 1.0.25 (baru): util/AlertEdgeStore.kt, test/.../AlarmEdgeTest.kt
 Batch 1.0.26 (baru): ui/components/DepthNavBar.kt, test/.../DepthNavMathTest.kt
+Batch 1.0.27 (diubah, tanpa berkas baru): ui/components/DepthNavBar.kt, navigation/NavGraph.kt

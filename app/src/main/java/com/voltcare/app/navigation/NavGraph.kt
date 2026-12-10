@@ -1,5 +1,7 @@
 package com.voltcare.app.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -63,7 +65,8 @@ fun VoltCareNavGraph() {
 
     Scaffold(
         bottomBar = {
-            // Batch 1.0.26: NavigationBar M3 diganti DepthNavBar (pil + sumur cekung 3D, sentuh-geser-lepas untuk memilih tab).
+            // Batch 1.0.26: NavigationBar M3 diganti DepthNavBar (pil + sumur cekung 3D). Batch 1.0.27: tab dipilih langsung
+            // saat disentuh/digeser (bukan saat dilepas).
             // Jalur pindah tab tetap satu: navigateToTab. Label satu baris tanpa pemenggalan (Batch 1.0.23) dipertahankan.
             val navBackStackEntry by navController.currentBackStackEntryAsState()
             val currentDestination = navBackStackEntry?.destination
@@ -85,7 +88,14 @@ fun VoltCareNavGraph() {
             // status bar/navigasi sekali lagi (judul layar-layar itu sebelumnya turun satu tinggi status bar dibanding Dashboard).
             modifier = Modifier
                 .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
+                .consumeWindowInsets(innerPadding),
+            // Batch 1.0.27: default NavHost = crossfade 700 ms, halaman baru baru tampak penuh ~0,5 dtk SETELAH sumur navbar
+            // pindah (di rekaman user: navbar sudah di tab baru, isi layar masih tab lama). Pindah tab kini instan, sinkron
+            // dengan navbar; tanpa dua layar bertumpuk (juga mengurangi beban GPU).
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None }
         ) {
             composable(VcTab.Dashboard.route) {
                 // Batch 32 fix: Shizuku & Update diteruskan sbg slot Row di DashboardScreen.kt (bukan overlay absolut).

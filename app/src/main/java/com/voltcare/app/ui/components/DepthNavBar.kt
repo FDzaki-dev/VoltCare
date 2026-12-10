@@ -123,7 +123,8 @@ private val PRESS_SPRING = spring<Float>(dampingRatio = 0.6f, stiffness = 420f)
  *
  * - Sentuh + geser: sumur gelap cekung mengikuti tab di bawah jari (tepi pemimpin cepat, tepi tertinggal lambat sehingga
  *   meregang), warna ikon/label berpindah mulus krem -> cyan; bar membesar sedikit selama disentuh.
- * - Tab dipilih saat jari DILEPAS (tap biasa = geser pendek). Menggeser keluar bar tetap memilih tab terluar.
+ * - Batch 1.0.27: tab dipilih LANGSUNG saat jari menyentuh dan tiap kali berpindah tab (halaman ikut real-time, tidak
+ *   menunggu jari dilepas); melepas jari hanya mengakhiri gestur. Menggeser keluar bar tetap memilih tab terluar.
  * - Posisi/ukuran sumur, bobot warna, dan skala sentuhan hanya dibaca di fase draw/layer (tanpa recomposition per frame).
  *
  * @param selectedIndex tab aktif menurut navigasi; di luar rentang (mis. rute non-tab) = pertahankan tab terakhir.
@@ -146,7 +147,9 @@ fun DepthNavBar(
     var hoverIndex by remember { mutableIntStateOf(-1) }
 
     LaunchedEffect(selectedIndex) {
-        if (selectedIndex in 0 until count) visualIndex = selectedIndex
+        // Batch 1.0.27: saat jari masih menyentuh, tab diminta langsung (visualIndex diset di gestur); kabar navigasi yang
+        // terlambat satu-dua frame tidak boleh menarik sumur kembali ke tab antara.
+        if (selectedIndex in 0 until count && hoverIndex < 0) visualIndex = selectedIndex
     }
 
     val pressed = hoverIndex >= 0
@@ -194,26 +197,33 @@ fun DepthNavBar(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val barWidth = size.width.toFloat()
-                    var commit = -1
+                    // Batch 1.0.27: halaman dipindah LANGSUNG mengikuti jari (sentuh pertama + tiap ganti tab), bukan saat jari
+                    // dilepas, sehingga sumur dan isi layar selalu di tab yang sama. `requested` = tab terakhir yang sudah
+                    // diminta ke navigasi pada gestur ini (bukan `currentSelected`, yang baru berubah setelah recomposition).
+                    var requested = currentSelected
                     try {
-                        hoverIndex = DepthNavMath.hoveredIndex(down.position.x, count, barWidth)
+                        var index = DepthNavMath.hoveredIndex(down.position.x, count, barWidth)
+                        hoverIndex = index
+                        if (index != requested) {
+                            requested = index
+                            visualIndex = index
+                            currentOnSelect(index)
+                        }
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            val index = DepthNavMath.hoveredIndex(change.position.x, count, barWidth)
+                            index = DepthNavMath.hoveredIndex(change.position.x, count, barWidth)
                             hoverIndex = index
                             change.consume()
-                            if (!change.pressed) {
-                                commit = index
-                                break
+                            if (index != requested) {
+                                requested = index
+                                visualIndex = index
+                                currentOnSelect(index)
                             }
+                            if (!change.pressed) break
                         }
                     } finally {
                         hoverIndex = -1
-                    }
-                    if (commit >= 0) {
-                        visualIndex = commit
-                        if (commit != currentSelected) currentOnSelect(commit)
                     }
                 }
             }

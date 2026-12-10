@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.27] - 2026-12-10
+### Fixed
+- Navbar tidak sinkron dengan tab yang dituju: isi layar baru tampil penuh ~0,5 dtk setelah sumur navbar pindah (crossfade default 700 ms NavHost) dan, saat menggeser jari di bar, isi layar baru berganti setelah jari dilepas. Kini tab dipilih langsung saat disentuh dan tiap kali jari berpindah tab, dan pindah halaman instan (tanpa crossfade), sehingga sumur dan isi layar selalu di tab yang sama.
+### Changed
+- `DepthNavBar.kt`: `onSelect` dipanggil pada sentuhan pertama dan saat tab di bawah jari berganti; melepas jari hanya mengakhiri gestur. `NavGraph.kt`: transisi NavHost = None.
+
 ## [v1.0.58-batch1.0.26] - 2026-12-10
 ### Added
 - Bottom bar baru `DepthNavBar` (menjiplak video referensi): pil slate gelap dengan sumur cekung 3D (bayangan dalam atas/kiri, bibir terang kanan-bawah) di tab aktif, ikon/label krem -> cyan.
