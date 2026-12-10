@@ -1,6 +1,18 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.31] - 2026-12-11
+### Changed
+- Tema Glass Burgundy: relief ditenangkan. Dari 4 motif yang menyapu layar (dial besar, kipas berjari-jari, jalur sirkuit, matriks paku) menjadi 2 motif kecil di sudut (dial + petir di kanan-atas, busur tipis di kiri-bawah); kedalaman relief 0,58% -> 0,42% lebar layar; kilau cahaya dan bibir terang diredam (alfa 0,72/0,50 -> 0,14/0,10), warna cahaya jadi biru-abu redup.
+- Kartu kaca lebih solid: tint gelap 28% -> 63%, kilau putih dan tepi terang diredam, sehingga relief latar tidak lagi menembus teks.
+### Fixed
+- Keterbacaan teks di tema Glass Burgundy sangat buruk (kontras terburuk teks redup 1,68:1, teks utama 2,54:1, teks tanpa kartu 1,19:1). Kini 7,17:1 / 10,85:1 di kartu dan 4,61:1 / 6,98:1 di latar tanpa kartu (WCAG AA 4,5:1), dikunci oleh tes `GlassReadability`.
+- Peringatan kompilator Kotlin `Elvis operator always returns the left operand` di `GlassOrnaments.kt` (`extractAlpha(...) ?: return`) dihapus; perilaku sama.
+### Added
+- `GlassThemeTest.kt`: 4 tes baru (kepadatan relief, kontras teks redup di kartu terburuk, kontras teks di latar tanpa kartu terburuk, matematika kontras/blend); tes geometri 4 -> 2 kelompok.
+### Note
+- Tema Klasik tidak berubah. Berkas: `ui/theme/GlassOrnaments.kt`, `ui/theme/GlassTheme.kt`, `GlassThemeTest.kt`. NOT VERIFIED di CI dan device.
+
 ## [v1.0.58-batch1.0.30] - 2026-12-10
 ### Fixed
 - Build release Batch 1.0.29 gagal kompilasi (`GlassTheme.kt`: `Unresolved reference: drawOutline`, 4 titik): impor `androidx.compose.ui.graphics.drawOutline` ditambahkan. Tidak ada perubahan perilaku lain; isi fitur sama dengan Batch 1.0.29.

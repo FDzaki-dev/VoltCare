@@ -18,13 +18,17 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Batch 1.0.29 (tema Glass Burgundy): ornamen ukiran CEKUNG 3D untuk latar. Berkas ini dua lapis:
+ * Batch 1.0.29 (tema Glass Burgundy): ornamen ukiran CEKUNG 3D untuk latar. Batch 1.0.31: relief DITENANGKAN (dua motif kecil di
+ * sudut, kontras rendah; paku/jalur sirkuit/jari-jari kipas dihapus) + anggaran keterbacaan [GlassReadability] yang diuji.
+ * Berkas ini tiga lapis:
  *  1. [GlassGeometry] = geometri MURNI (tanpa Android/Compose, diuji di `GlassThemeTest`): daftar bentuk dalam piksel.
- *  2. [GlassBackdropRenderer] = pelukis `android.graphics` yang menggambar gradien latar + seluruh relief SATU KALI ke
+ *  2. [GlassReadability] = matematika kontras MURNI (anggaran: teks harus terbaca di titik relief paling terang).
+ *  3. [GlassBackdropRenderer] = pelukis `android.graphics` yang menggambar gradien latar + seluruh relief SATU KALI ke
  *     satu `Bitmap` seukuran layar (di `Dispatchers.Default`, bukan Main). Sesudahnya latar hanya `drawImage` satu
  *     tekstur per frame: tanpa blur/shader/shadow realtime, jadi beban GPU nyaris nol (guard GPU).
  */
@@ -85,25 +89,22 @@ internal class OrnamentGroup(val name: String, val shapes: List<OrnamentShape>) 
 
 /**
  * Tata letak ornamen untuk kanvas [w] x [h] (semua ukuran relatif lebar layar supaya identik lintas densitas):
- * piringan "dial tegangan" + petir di kanan-atas, kipas art-deco di kiri-bawah, jalur sirkuit di tepi kanan,
- * dan matriks paku di kiri-tengah. Cahaya dianggap datang dari kiri-atas.
+ * piringan "dial tegangan" kecil + petir yang separuh keluar dari sudut kanan-atas, dan tiga busur tipis di sudut
+ * kiri-bawah. Sengaja hanya dua motif di sudut (bukan lagi menyapu layar): teks tidak boleh bertumpuk dengan relief.
+ * Cahaya dianggap datang dari kiri-atas.
  */
 internal object GlassGeometry {
 
-    /** Kedalaman relief = rasio x lebar layar (kuat sengaja: relief tipis dinilai "kurang timbul" di tema lain). */
-    private const val RELIEF_DEPTH_RATIO = 0.0058f
+    /** Kedalaman relief = rasio x lebar layar (Batch 1.0.31: 0,0058 -> 0,0042; relief tebal dinilai norak). */
+    private const val RELIEF_DEPTH_RATIO = 0.0042f
 
-    private const val DIAL_TICKS = 96
+    private const val DIAL_TICKS = 36
     private const val DIAL_MAJOR_EVERY = 6
+    private const val BOLT_SCALE = 0.8f
 
     // (radius, tebal alur) dalam satuan lebar layar.
-    private val DIAL_RINGS = listOf(
-        0.12f to 0.010f, 0.175f to 0.006f, 0.30f to 0.010f,
-        0.345f to 0.006f, 0.47f to 0.012f, 0.52f to 0.006f
-    )
-    private val FAN_RINGS = listOf(
-        0.22f to 0.007f, 0.30f to 0.005f, 0.42f to 0.009f, 0.50f to 0.005f, 0.62f to 0.010f
-    )
+    private val DIAL_RINGS = listOf(0.09f to 0.006f, 0.17f to 0.004f, 0.26f to 0.006f)
+    private val FAN_RINGS = listOf(0.22f to 0.005f, 0.34f to 0.004f, 0.46f to 0.005f)
     private val BOLT = listOf(
         0.012f to -0.085f, -0.045f to 0.012f, -0.004f to 0.012f,
         -0.016f to 0.085f, 0.045f to -0.020f, 0.004f to -0.020f
@@ -111,26 +112,26 @@ internal object GlassGeometry {
 
     fun reliefDepth(width: Float): Float = width * RELIEF_DEPTH_RATIO
 
-    fun build(w: Float, h: Float): List<OrnamentGroup> = listOf(dial(w, h), fan(w, h), trace(w, h), rivets(w, h))
+    fun build(w: Float, h: Float): List<OrnamentGroup> = listOf(dial(w, h), fan(w, h))
 
     private fun dial(w: Float, h: Float): OrnamentGroup {
-        val cx = 0.80f * w
-        val cy = 0.12f * h
+        val cx = 0.88f * w
+        val cy = 0.075f * h
         val shapes = ArrayList<OrnamentShape>()
         for ((radius, width) in DIAL_RINGS) shapes += OrnamentShape.Ring(cx, cy, radius * w, width * w)
         for (i in 0 until DIAL_TICKS) {
             val angle = 2.0 * PI * i / DIAL_TICKS
             val major = i % DIAL_MAJOR_EVERY == 0
-            val r0 = 0.205f * w
-            val r1 = (if (major) 0.285f else 0.250f) * w
+            val r0 = 0.115f * w
+            val r1 = (if (major) 0.155f else 0.140f) * w
             val c = cos(angle).toFloat()
             val s = sin(angle).toFloat()
             shapes += OrnamentShape.Segment(
                 cx + r0 * c, cy + r0 * s, cx + r1 * c, cy + r1 * s,
-                (if (major) 0.007f else 0.0045f) * w
+                (if (major) 0.005f else 0.0035f) * w
             )
         }
-        shapes += OrnamentShape.Poly(BOLT.map { (px, py) -> (cx + px * w) to (cy + py * w) })
+        shapes += OrnamentShape.Poly(BOLT.map { (px, py) -> (cx + px * BOLT_SCALE * w) to (cy + py * BOLT_SCALE * w) })
         return OrnamentGroup("dial", shapes)
     }
 
@@ -139,42 +140,7 @@ internal object GlassGeometry {
         val cy = 0.99f * h
         val shapes = ArrayList<OrnamentShape>()
         for ((radius, width) in FAN_RINGS) shapes += OrnamentShape.Ring(cx, cy, radius * w, width * w)
-        for (i in 1..11) {
-            val angle = -PI / 2.0 * i / 12.0
-            val c = cos(angle).toFloat()
-            val s = sin(angle).toFloat()
-            shapes += OrnamentShape.Segment(
-                cx + 0.22f * w * c, cy + 0.22f * w * s, cx + 0.62f * w * c, cy + 0.62f * w * s, 0.0045f * w
-            )
-        }
         return OrnamentGroup("fan", shapes)
-    }
-
-    private fun trace(w: Float, h: Float): OrnamentGroup {
-        val xa = 0.935f * w
-        val xb = 0.865f * w
-        val pts = listOf(
-            xa to 0.40f * h, xa to 0.47f * h, xb to 0.50f * h,
-            xb to 0.58f * h, xa to 0.61f * h, xa to 0.70f * h
-        )
-        val shapes = ArrayList<OrnamentShape>()
-        for (i in 0 until pts.size - 1) {
-            shapes += OrnamentShape.Segment(pts[i].first, pts[i].second, pts[i + 1].first, pts[i + 1].second, 0.0075f * w)
-        }
-        for (i in intArrayOf(0, 2, 4, pts.size - 1)) {
-            shapes += OrnamentShape.Ring(pts[i].first, pts[i].second, 0.018f * w, 0.0075f * w)
-        }
-        return OrnamentGroup("trace", shapes)
-    }
-
-    private fun rivets(w: Float, h: Float): OrnamentGroup {
-        val shapes = ArrayList<OrnamentShape>()
-        for (row in 0 until 4) {
-            for (col in 0 until 3) {
-                shapes += OrnamentShape.Dot((0.07f + 0.035f * col) * w, (0.44f + 0.02f * row) * h, 0.0075f * w)
-            }
-        }
-        return OrnamentGroup("rivets", shapes)
     }
 }
 
@@ -185,18 +151,19 @@ private const val SIGMA_INNER_SHADOW = 0.55f
 private const val SIGMA_INNER_LIGHT = 0.45f
 private const val MARGIN_FACTOR = 4f
 
-private const val OCCLUSION_ALPHA = 0.22f
-private const val LIP_ALPHA = 0.50f
-private const val FLOOR_ALPHA = 0.50f
-private const val SHADOW_ALPHA = 0.95f
-private const val LIGHT_ALPHA = 0.72f
+// Batch 1.0.31: alfa cahaya (LIP/LIGHT) <= 0,14 = batas keterbacaan teks redup (4,5:1) di titik relief terterang; lihat GlassReadability.
+private const val OCCLUSION_ALPHA = 0.12f
+private const val LIP_ALPHA = 0.10f
+private const val FLOOR_ALPHA = 0.22f
+private const val SHADOW_ALPHA = 0.55f
+private const val LIGHT_ALPHA = 0.14f
 
-// Bayangan = burgundy-hitam hangat; cahaya = biru es dingin (hangat vs dingin = kesan kaca + relief).
+// Bayangan = burgundy-hitam hangat; cahaya = biru-abu dingin redup (hangat vs dingin = kesan kaca + relief, tanpa kilau).
 private val OCCLUSION_COLOR = 0xFF14030C.toInt()
-private val LIP_COLOR = 0xFF9FDDFF.toInt()
+private val LIP_COLOR = 0xFFB4C8E0.toInt()
 private val FLOOR_COLOR = 0xFF15030D.toInt()
 private val SHADOW_COLOR = 0xFF0A0106.toInt()
-private val LIGHT_COLOR = 0xFFBFEFFF.toInt()
+private val LIGHT_COLOR = 0xFFB4C8E0.toInt()
 
 private val BASE_STOPS = intArrayOf(0xFF3E0C20.toInt(), 0xFF220716.toInt(), 0xFF0C0F2E.toInt())
 
@@ -209,6 +176,80 @@ private val GLOWS = listOf(
     Glow(0.95f, 0.88f, 0.85f, 0x6A5AE6, 0.26f),
     Glow(0.45f, 0.30f, 0.55f, 0x1FC4B0, 0.07f)
 )
+
+/**
+ * Anggaran keterbacaan tema Glass (Batch 1.0.31, murni JVM, diuji di `GlassThemeTest`). Sumber tunggal warna teks dan tint
+ * kartu; kasus terburuk = titik relief TERTERANG ([LIGHT_COLOR] pada alfa [LIGHT_ALPHA]/[LIP_ALPHA] tertinggi) di atas
+ * puncak cahaya latar terkuat ([GLOWS] pertama). Kartu menutupi titik itu dengan tint + kilau; teks di luar kartu (header,
+ * paragraf bebas) terkena titik itu langsung. Batas WCAG AA teks biasa = 4,5:1.
+ */
+internal object GlassReadability {
+    const val TEXT_PRIMARY_RGB = 0xF6EAF0
+    const val TEXT_MUTED_RGB = 0xD2BDC8
+    const val AA_MIN_CONTRAST = 4.5
+
+    /** Tint gelap kartu kaca (ARGB). 0xA0 = ~63% (Batch 1.0.31; sebelumnya 0x47 = 28% sehingga relief menembus teks). */
+    val CARD_TINT_ARGB: Int = 0xA014030C.toInt()
+
+    /** Kilau putih tipis di bagian atas kartu (ARGB). */
+    val CARD_SHEEN_ARGB: Int = 0x14FFFFFF
+
+    private const val RED_SHIFT = 16
+    private const val GREEN_SHIFT = 8
+    private const val BYTE = 0xFF
+    private const val LINEAR_KNEE = 0.03928
+    private const val LINEAR_SLOPE = 12.92
+    private const val GAMMA_OFFSET = 0.055
+    private const val GAMMA_SCALE = 1.055
+    private const val GAMMA = 2.4
+    private const val LUMA_R = 0.2126
+    private const val LUMA_G = 0.7152
+    private const val LUMA_B = 0.0722
+    private const val FLARE = 0.05
+
+    /** [fgArgb] (alfa dikalikan [extraAlpha]) di atas warna opak [bgRgb] -> warna RGB opak. */
+    fun blend(fgArgb: Int, bgRgb: Int, extraAlpha: Float = 1f): Int {
+        val a = ((fgArgb ushr 24) and BYTE) / 255f * extraAlpha
+        fun channel(shift: Int): Int {
+            val f = (fgArgb shr shift) and BYTE
+            val b = (bgRgb shr shift) and BYTE
+            return (f * a + b * (1f - a)).roundToInt().coerceIn(0, BYTE)
+        }
+        return (channel(RED_SHIFT) shl RED_SHIFT) or (channel(GREEN_SHIFT) shl GREEN_SHIFT) or channel(0)
+    }
+
+    private fun linear(c: Int): Double {
+        val s = c / 255.0
+        return if (s <= LINEAR_KNEE) s / LINEAR_SLOPE else ((s + GAMMA_OFFSET) / GAMMA_SCALE).pow(GAMMA)
+    }
+
+    private fun luminance(rgb: Int): Double =
+        LUMA_R * linear((rgb shr RED_SHIFT) and BYTE) +
+            LUMA_G * linear((rgb shr GREEN_SHIFT) and BYTE) +
+            LUMA_B * linear(rgb and BYTE)
+
+    /** Rasio kontras WCAG 2.x antara dua warna RGB opak (>= 1). */
+    fun contrast(aRgb: Int, bRgb: Int): Double {
+        val la = luminance(aRgb)
+        val lb = luminance(bRgb)
+        return (max(la, lb) + FLARE) / (min(la, lb) + FLARE)
+    }
+
+    /** Titik latar terterang TANPA kartu: relief terterang di atas puncak cahaya latar terkuat. */
+    fun worstBareSurface(): Int {
+        val glow = GLOWS.first()
+        val glowPeak = withAlphaBits(glow.rgb, glow.alpha)
+        val base = blend(glowPeak, BASE_STOPS[0] and 0xFFFFFF)
+        val light = withAlphaBits(LIGHT_COLOR and 0xFFFFFF, max(LIGHT_ALPHA, LIP_ALPHA))
+        return blend(light, base)
+    }
+
+    /** Permukaan kartu terburuk: [worstBareSurface] ditutup tint kartu + kilau. */
+    fun worstCardSurface(): Int = blend(CARD_SHEEN_ARGB, blend(CARD_TINT_ARGB, worstBareSurface()))
+
+    private fun withAlphaBits(rgb: Int, alpha: Float): Int =
+        (rgb and 0x00FFFFFF) or ((alpha * 255f).roundToInt().coerceIn(0, BYTE) shl 24)
+}
 
 /** Melukis latar Glass Burgundy lengkap (gradien + cahaya + relief) ke SATU bitmap. Panggil dari thread latar. */
 internal object GlassBackdropRenderer {
@@ -311,7 +352,7 @@ internal object GlassBackdropRenderer {
         val offset = IntArray(2)
         val blurPaint = Paint()
         blurPaint.maskFilter = BlurMaskFilter(radiusForSigma(sigma), BlurMaskFilter.Blur.NORMAL)
-        val blurred = source.extractAlpha(blurPaint, offset) ?: return
+        val blurred = source.extractAlpha(blurPaint, offset)
         val paint = Paint()
         paint.color = rgb or OPAQUE
         paint.alpha = (alpha * 255f).roundToInt().coerceIn(0, 255)

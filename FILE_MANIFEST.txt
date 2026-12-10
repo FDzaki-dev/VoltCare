@@ -33,7 +33,7 @@ app/
   build.gradle.kts
   proguard-rules.pro
   src/test/java/com/voltcare/app/ArchitectureTest.kt
-  src/test/java/com/voltcare/app/GlassThemeTest.kt  (Batch 1.0.29)
+  src/test/java/com/voltcare/app/GlassThemeTest.kt  (Batch 1.0.29; diperbarui Batch 1.0.31)
   src/main/AndroidManifest.xml
   src/main/res/values/{strings,colors,themes}.xml
   src/main/res/xml/{backup_rules,data_extraction_rules,file_paths}.xml

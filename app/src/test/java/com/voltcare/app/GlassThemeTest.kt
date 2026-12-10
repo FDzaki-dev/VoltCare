@@ -1,6 +1,7 @@
 package com.voltcare.app
 
 import com.voltcare.app.ui.theme.GlassGeometry
+import com.voltcare.app.ui.theme.GlassReadability
 import com.voltcare.app.ui.theme.OrnamentShape
 import com.voltcare.app.ui.theme.VcThemeId
 import org.junit.Assert.assertEquals
@@ -9,7 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Tes unit Batch 1.0.29 (murni JVM): kunci tema + geometri ornamen Glass Burgundy. */
+/** Tes unit Batch 1.0.29 (murni JVM): kunci tema + geometri ornamen Glass Burgundy; Batch 1.0.31: anggaran keterbacaan + kepadatan relief. */
 class GlassThemeTest {
 
     private val w = 1080f
@@ -31,9 +32,9 @@ class GlassThemeTest {
     }
 
     @Test
-    fun geometriPunyaEmpatKelompokTakKosong() {
+    fun geometriPunyaDuaKelompokTakKosong() {
         val groups = GlassGeometry.build(w, h)
-        assertEquals(4, groups.size)
+        assertEquals(2, groups.size)
         assertTrue(groups.all { it.shapes.isNotEmpty() })
     }
 
@@ -72,5 +73,37 @@ class GlassThemeTest {
     fun kedalamanReliefProporsionalLebar() {
         assertEquals(GlassGeometry.reliefDepth(1080f) * 2f, GlassGeometry.reliefDepth(2160f), 0.0001f)
         assertTrue(GlassGeometry.reliefDepth(1080f) in 4f..9f)
+    }
+
+    @Test
+    fun reliefTetapRingkasDanDiSudut() {
+        val shapes = GlassGeometry.build(w, h).flatMap { it.shapes }
+        assertTrue("relief terlalu padat: ${shapes.size} bentuk", shapes.size <= 64)
+        val dial = GlassGeometry.build(w, h).first { it.name == "dial" }
+        val maxRadius = dial.shapes.filterIsInstance<OrnamentShape.Ring>().maxOf { it.radius }
+        assertTrue("dial terlalu besar: $maxRadius", maxRadius <= 0.30f * w)
+    }
+
+    @Test
+    fun teksRedupTerbacaDiPermukaanKartuTerburuk() {
+        val ratio = GlassReadability.contrast(GlassReadability.TEXT_MUTED_RGB, GlassReadability.worstCardSurface())
+        assertTrue("kontras teks redup di kartu = $ratio", ratio >= GlassReadability.AA_MIN_CONTRAST)
+    }
+
+    @Test
+    fun teksUtamaDanRedupTerbacaDiLatarTanpaKartuTerburuk() {
+        val bare = GlassReadability.worstBareSurface()
+        val muted = GlassReadability.contrast(GlassReadability.TEXT_MUTED_RGB, bare)
+        val primary = GlassReadability.contrast(GlassReadability.TEXT_PRIMARY_RGB, bare)
+        assertTrue("teks redup di latar = $muted", muted >= GlassReadability.AA_MIN_CONTRAST)
+        assertTrue("teks utama di latar = $primary", primary >= GlassReadability.AA_MIN_CONTRAST)
+    }
+
+    @Test
+    fun matematikaKontrasBenar() {
+        assertEquals(21.0, GlassReadability.contrast(0xFFFFFF, 0x000000), 0.01)
+        assertEquals(1.0, GlassReadability.contrast(0x123456, 0x123456), 0.0001)
+        assertEquals(0xFFFFFF, GlassReadability.blend(0xFFFFFFFF.toInt(), 0x000000))
+        assertEquals(0x000000, GlassReadability.blend(0x00FFFFFF, 0x000000))
     }
 }

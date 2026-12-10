@@ -45,7 +45,7 @@ import java.util.concurrent.atomic.AtomicReference
  * (biru es, periwinkle, teal samar) dan ornamen ukiran cekung 3D yang dirender SATU KALI ([GlassBackdropRenderer]).
  *
  * Prinsip GPU: kaca BUKAN blur realtime. Latar sudah halus (gradien + cahaya) dan statis, kartu hanya lapisan
- * translusen (tint gelap + kilau putih + tepi gradien) di atasnya, sehingga ornamen tetap tampak menembus kartu tanpa
+ * translusen (tint gelap + kilau putih + tepi gradien) di atasnya, sehingga ornamen samar masih tampak di balik kartu tanpa
  * `RenderEffect`/`BlurMaskFilter`/shader per frame. Per frame: satu `drawImage` latar + gradien per kartu.
  */
 internal object GlassPalette {
@@ -53,8 +53,9 @@ internal object GlassPalette {
     val Rose = Color(0xFFE8607F)
     val Ice = Color(0xFF7FD6F0)
     val Periwinkle = Color(0xFFA9B4FF)
-    val TextPrimary = Color(0xFFF6EAF0)
-    val TextMuted = Color(0xFFD2BDC8)
+    // Batch 1.0.31: sumber tunggal di GlassReadability (diuji kontrasnya terhadap titik relief/latar terterang).
+    val TextPrimary = Color(0xFF000000.toInt() or GlassReadability.TEXT_PRIMARY_RGB)
+    val TextMuted = Color(0xFF000000.toInt() or GlassReadability.TEXT_MUTED_RGB)
     val OnRose = Color(0xFF1E0510)
 }
 
@@ -96,10 +97,11 @@ internal val GlassColorScheme = darkColorScheme(
     surfaceContainerHighest = Color(0x2EFFFFFF)
 )
 
-private val GlassTint = Color(0x4714030C)
-private val GlassFillTop = Color(0x26FFFFFF)
-private val GlassFillBottom = Color(0x0DFFFFFF)
-private val GlassRimLight = Color(0x99EBF5FF)
+// Batch 1.0.31: kartu lebih solid (tint ~63%, sebelumnya 28%) + kilau & tepi diredam, supaya relief latar tidak menembus teks.
+private val GlassTint = Color(GlassReadability.CARD_TINT_ARGB)
+private val GlassFillTop = Color(GlassReadability.CARD_SHEEN_ARGB)
+private val GlassFillBottom = Color(0x08FFFFFF)
+private val GlassRimLight = Color(0x66EBF5FF)
 private val GlassRimCool = Color(0x2978C8F0)
 private const val ACCENT_WASH = 0.16f
 
@@ -179,8 +181,9 @@ private fun DrawScope.drawGlassBackdrop(image: ImageBitmap?, reveal: Float) {
 }
 
 /**
- * Panel kaca: tint gelap tipis (keterbacaan teks di atas ornamen) + kilau putih diagonal + (opsional) wash aksen +
- * tepi gradien (terang kiri-atas -> biru es samar kanan-bawah). Brush/outline dibangun sekali per ukuran (`drawWithCache`).
+ * Panel kaca: tint gelap pekat (keterbacaan teks di atas ornamen; anggaran kontras di [GlassReadability]) + kilau
+ * putih diagonal + (opsional) wash aksen + tepi gradien (terang kiri-atas -> biru es samar kanan-bawah).
+ * Brush/outline dibangun sekali per ukuran (`drawWithCache`).
  */
 internal fun Modifier.glassPanel(shape: Shape, accent: Color?): Modifier = drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
