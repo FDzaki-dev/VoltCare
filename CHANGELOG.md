@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.49] - 2026-12-11
+### Changed
+- Lint tahap 9: `androidx.profileinstaller` 1.3.1 -> 1.4.1 (pemasang baseline profile; sejak 1.4.0 mendukung API 35+). Kode app tidak berubah.
+### Note
+- CI run 48 (Batch 1.0.48) VERIFIED hijau: lint 0 error + 15 warning, detekt 0, ArchUnit 10/0, 57 tes, SpotBugs 3 (baseline NavGraph), dan rilis sukses (build release 144 dtk di Kotlin 2.0.21 + R8, rilis GitHub terbit). Koreksi peta jalan: kotlinx.coroutines 1.11.0 butuh Kotlin 2.2.20, jadi bump coroutines/okhttp/AndroidX terbaru menunggu batch toolchain Kotlin. Berkas: `app/build.gradle.kts` (Protected, edit parsial). versionName tetap 1.0.58. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.48] - 2026-12-11
 ### Fixed
 - Lint error baru `ProduceStateDoesNotAssignValue` di `GlassTheme.kt` (latar tema Glass) sejak toolchain Kotlin 2.0.21: peringatan palsu (lambda `produceState` menetapkan `value` di semua cabang), ditekan hanya pada satu deklarasi dengan alasan tertulis. Perilaku app tidak berubah.
