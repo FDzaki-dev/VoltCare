@@ -170,7 +170,10 @@ dependencies {
     // Okio dibawa transitif oleh OkHttp, tidak perlu dideklarasikan terpisah.
     // Batch 1.0.54 (lint tahap 12): okhttp 4.12.0 -> 5.5.1 (stabil terbaru; lint menyebut 5.5.1; dibangun Kotlin 2.2.21, Okio 3.18.1). OkHttp 5 dipaket terpisah JVM/Android
     // (okhttp-android; otomatis lewat Gradle module metadata) dan `Response.body` kini NON-null: dua titik di UpdateManager.kt disesuaikan. Rollback: kembalikan 4.12.0 + `?.`/`?:` di UpdateManager.kt.
-    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    // Batch 1.0.55: 5.5.1 -> 5.4.0. Bukti kegagalan release run #142 (`log_fail_1.0.58_142`): `:app:checkReleaseAarMetadata` menolak `okhttp-android:5.5.1` ("requires ... compile against version 37 or
+    // later"; proyek compileSdk 36, batas AGP 8.13.2 = 36). 5.4.0 = versi TERTINGGI dengan minCompileSdk 36 (5.5.0/5.5.1 minCompileSdk 37; 5.3.2 ke bawah tanpa syarat). API `Response.body` non-null sama.
+    // JANGAN naikkan ke 5.5.x sebelum compileSdk 37 + AGP 9.x (batch toolchain tersendiri); lint `NewerVersionAvailable` yang menyebut 5.5.1 sengaja dibiarkan.
+    implementation("com.squareup.okhttp3:okhttp:5.4.0")
 
     // Charts (lightweight, no network dependency)
     implementation("androidx.compose.foundation:foundation")

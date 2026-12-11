@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.55] - 2026-12-12
+### Fixed
+- Rilis run #142 merah (`log_fail_1.0.58_142`): `:app:checkReleaseAarMetadata` menolak `okhttp-android:5.5.1` (butuh compileSdk 37; proyek compileSdk 36, batas AGP 8.13.2 = 36) sebelum kompilasi Kotlin dimulai. `app/build.gradle.kts`: okhttp 5.5.1 -> 5.4.0 (versi tertinggi dengan minCompileSdk 36; 5.5.x ditahan sampai compileSdk 37 + AGP 9.x). `UpdateManager.kt` tidak diubah (`Response.body` non-null sejak OkHttp 5.0); coroutines 1.11.0 tetap.
+### Added
+- Pagar CI (`android-artifact.yml`): invocation `:app:checkReleaseAarMetadata` (varian release, tanpa kompilasi) di laporan; baris RINGKASAN "Syarat AAR dependensi" (LULUS / GAGAL + kutipan blok galat / NOT VERIFIED), `AARmeta=` di baris Gradle exit, bagian SYARAT AAR DEPENDENSI, baris waktu invocation. Alasan: lima invocation analisis lama tidak menjalankan task itu sehingga batch pustaka yang merusak rilis tampak hijau di laporan.
+### Note
+- Lint diharapkan 13 (bukan 12): `NewerVersionAvailable` okhttp 5.5.1 sengaja dibiarkan. Berkas: `app/build.gradle.kts` (Protected, edit parsial), `.github/workflows/android-artifact.yml`. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.54] - 2026-12-12
 ### Changed
 - Lint tahap 12: `kotlinx-coroutines-android` 1.8.1 -> 1.11.0 dan `okhttp` 4.12.0 -> 5.5.1 (versi stabil terbaru menurut lint; Kotlin 2.2.21 memenuhi syarat). `UpdateManager.kt`: dua titik menyesuaikan `Response.body` yang non-null di OkHttp 5 (`response.body.string()`, `val responseBody = response.body`); perilaku sama.

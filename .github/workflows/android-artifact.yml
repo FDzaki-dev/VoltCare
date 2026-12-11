@@ -200,6 +200,11 @@ jobs:
             attempt=$((attempt + 1))
           done
           if [ "$rrc" -ne 0 ]; then touch "$TDIR/resolve-failed"; fi
+          # [Batch 1.0.55] Pagar syarat compileSdk dependensi. Bukti: rilis run #142 gagal di `:app:checkReleaseAarMetadata` (`okhttp-android:5.5.1` minCompileSdk 37, proyek compileSdk 36) sedangkan
+          # kelima invocation di bawah (detekt/lint/ArchUnit/SpotBugs/tes debug) TIDAK menjalankan task itu, jadi batch pustaka yang merusak rilis tampak hijau di laporan ini. Task ini hanya membaca
+          # metadata AAR (tanpa kompilasi, beberapa detik) dan memakai varian release yang sama dengan `release.yml`. Hasil -> RINGKASAN + bagian AAR METADATA laporan. Tetap non-blocking.
+          # Rollback: hapus baris ini + blok AARMETA_* di langkah laporan.
+          timed_gradle aarmeta gradle-aarmeta.log AARMETA_EXIT :app:checkReleaseAarMetadata --no-build-cache
           timed_gradle static gradle-static.log STATIC_EXIT detekt lintDebug --continue --no-build-cache
           # [Batch 1.0.53] Crash detektor lint Compose di Kotlin 2.2.21 (bukti run 52: `lintAnalyzeDebug` gagal, `ComposableCoroutineCreationDetector` ->
           # "Provided Metadata instance has version 2.2.0, while maximum supported version is 2.0.0"; runtime-lint Compose 1.6.8 (BOM 2024.06) membaca metadata lewat
@@ -306,6 +311,8 @@ jobs:
           TEST_EXIT=$(sed -n 's/^TEST_EXIT=//p' gradle-exit.txt 2>/dev/null | head -n 1)
           ARCH_EXIT=$(sed -n 's/^ARCH_EXIT=//p' gradle-exit.txt 2>/dev/null | head -n 1)
           SPOTBUGS_EXIT=$(sed -n 's/^SPOTBUGS_EXIT=//p' gradle-exit.txt 2>/dev/null | head -n 1)
+          AARMETA_EXIT=$(sed -n 's/^AARMETA_EXIT=//p' gradle-exit.txt 2>/dev/null | head -n 1)
+          AARMETA_EXIT=${AARMETA_EXIT:-n/a}
           STATIC_EXIT=${STATIC_EXIT:-n/a}
           TYPED_EXIT=${TYPED_EXIT:-n/a}
           TEST_EXIT=${TEST_EXIT:-n/a}
@@ -504,6 +511,21 @@ jobs:
             echo "Tak ada baris '> Task :app:compileDebugKotlin' yang dieksekusi di gradle-static.log / gradle-typed.log / gradle-arch.log / gradle-spotbugs.log / gradle-test.log." > report-kwarn.tmp
           fi
 
+          # --- [Batch 1.0.55] Syarat AAR dependensi (`:app:checkReleaseAarMetadata`): LULUS hanya bila exit 0 DAN log memuat `BUILD SUCCESSFUL`; pelanggaran compileSdk/AGP = GAGAL + kutipan
+          #     blok "An issue was found when checking AAR metadata"; galat lain / invocation tak jalan = NOT VERIFIED (bukan bersih). ---
+          : > report-aarmeta.tmp
+          if [ "$AARMETA_EXIT" = "0" ] && grep -q -E '^BUILD SUCCESSFUL' gradle-aarmeta.log 2>/dev/null; then
+            AARMETA_SUMMARY="Syarat AAR dependensi (checkReleaseAarMetadata): LULUS"
+          elif [ "$AARMETA_EXIT" = "n/a" ]; then
+            AARMETA_SUMMARY="Syarat AAR dependensi (checkReleaseAarMetadata): NOT VERIFIED (invocation tak jalan)"
+          elif grep -q 'An issue was found when checking AAR metadata' gradle-aarmeta.log 2>/dev/null; then
+            AARMETA_SUMMARY="Syarat AAR dependensi (checkReleaseAarMetadata): GAGAL (dependensi butuh compileSdk/AGP lebih tinggi; rilis APK akan merah)"
+            awk '/An issue was found when checking AAR metadata/ && !done { on = 1 } on { print } on && /^\* Try:/ { on = 0; done = 1 }' gradle-aarmeta.log | grep -v -E '^\s+at ' | head -n 60 > report-aarmeta.tmp
+          else
+            AARMETA_SUMMARY="Syarat AAR dependensi (checkReleaseAarMetadata): NOT VERIFIED (exit $AARMETA_EXIT bukan pelanggaran AAR; lihat kutipan log)"
+            excerpt gradle-aarmeta.log > report-aarmeta.tmp
+          fi
+
           # --- WAKTU KOMPILASI & CACHE (Batch 1.0.86). Semua NON-BLOCKING: sumber data hilang -> baris `NOT VERIFIED`, bukan angka karangan. ---
           TDIR="$RUNNER_TEMP/ci-timing"
           : > report-timing.tmp
@@ -572,6 +594,7 @@ jobs:
             echo "Runner: $(cat "$TDIR/runner.txt" 2>/dev/null || echo 'n/a (NOT VERIFIED)')"
             echo "Pra-resolusi Gradle (gradle help; galat resolusi diulang dengan --refresh-dependencies, maks 3): $(awk -F'|' '{ printf "%s%s: exit %s, %s, %ss", (NR > 1 ? " -> " : ""), $1, $2, $3, $4 }' "$TDIR/resolve.txt" 2>/dev/null | grep . || echo 'n/a (NOT VERIFIED: langkah tak jalan)')"
             echo "Invocation Gradle (jumlah $(fmt_s "$INV_SUM")); \"~Ns A -> B\" = selisih waktu header task A ke header berikutnya = PERKIRAAN lama A (paralel bisa menggeser):"
+            gradle_line aarmeta gradle-aarmeta.log "checkReleaseAarMetadata"
             gradle_line static gradle-static.log "detekt + lintDebug"
             gradle_line typed gradle-typed.log "detektDebug (typed)"
             gradle_line arch gradle-arch.log "ArchUnit"
@@ -649,9 +672,10 @@ jobs:
             echo "BRANCH=$REF_NAME"
             echo "RUN_NUMBER=$RUN_NUMBER (counter workflow laporan; BUKAN versionCode APK) · RUN_ID=$RUN_ID"
             echo "DETEKT_TYPED_DIAG=$DETEKT_TYPED_DIAG"
-            echo "Gradle exit: detekt+lintDebug=$STATIC_EXIT · detektDebug=$TYPED_EXIT · ArchUnit=$ARCH_EXIT · SpotBugs=$SPOTBUGS_EXIT · tes unit=$TEST_EXIT"
+            echo "Gradle exit: AARmeta=$AARMETA_EXIT · detekt+lintDebug=$STATIC_EXIT · detektDebug=$TYPED_EXIT · ArchUnit=$ARCH_EXIT · SpotBugs=$SPOTBUGS_EXIT · tes unit=$TEST_EXIT"
             echo ""
             echo "--- RINGKASAN ---"
+            echo "$AARMETA_SUMMARY"
             echo "$ARCH_SUMMARY"
             echo "$SARIF_SUMMARY"
             echo "$DET_SUMMARY"
@@ -669,6 +693,11 @@ jobs:
               echo ""
               echo "--- LOG GAGAL release.yml (KUTIPAN) ---"
               cat report-sibling.tmp
+            fi
+            if [ -s report-aarmeta.tmp ]; then
+              echo ""
+              echo "--- SYARAT AAR DEPENDENSI (checkReleaseAarMetadata) ---"
+              cat report-aarmeta.tmp
             fi
             if [ "$A_VIOL" != "0" ] || [ "$NEED_ARCH_LOG" = "1" ] || [ "$ARCH_EXIT" != "0" ]; then
               echo ""
@@ -697,10 +726,11 @@ jobs:
             fi
           } > laporan-untuk-claude.txt
 
-          echo "::notice::$ARCH_SUMMARY · $SARIF_SUMMARY · $DET_SUMMARY · $DETT_SUMMARY · $LINT_SUMMARY · $TEST_SUMMARY · $KWARN_SUMMARY · $TIMING_SUMMARY"
+          echo "::notice::$AARMETA_SUMMARY · $ARCH_SUMMARY · $SARIF_SUMMARY · $DET_SUMMARY · $DETT_SUMMARY · $LINT_SUMMARY · $TEST_SUMMARY · $KWARN_SUMMARY · $TIMING_SUMMARY"
           {
             echo "### 🔎 Laporan untuk Claude (non-blocking)"
             echo ""
+            echo "- $AARMETA_SUMMARY"
             echo "- $ARCH_SUMMARY"
             echo "- $SARIF_SUMMARY"
             echo "- $DET_SUMMARY"
