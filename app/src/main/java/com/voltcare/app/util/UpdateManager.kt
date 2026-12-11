@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -248,7 +249,7 @@ object UpdateManager {
 
     /** Intent untuk membuka halaman izin "Install unknown apps" khusus VoltCare. */
     fun installPermissionSettingsIntent(context: Context): Intent =
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
 
     /** Trigger installer sistem lewat FileProvider (butuh entry <provider> di AndroidManifest). */
     fun installApk(context: Context, apkFile: File) {

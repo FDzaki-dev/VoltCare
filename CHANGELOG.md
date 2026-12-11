@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.42] - 2026-12-11
+### Changed
+- Lint `UseKtx` tahap 5 (5 titik sisa, perilaku sama): `SharedPreferences.edit { }` di `BatteryUtils` (penanda streak kalibrasi); `String.toUri()` pengganti `Uri.parse` di `AlarmPlayer` (nada alarm custom, fallback ke nada default tetap), `RulesScreen` (judul nada dan nada terpilih di picker), `UpdateManager` (intent izin install).
+### Note
+- Tahap 5 dari perbaikan lint bertahap. CI run 41 (Batch 1.0.41) VERIFIED: semua alat exit 0, lint 42 -> 22, 57 tes lulus; hasil rilis run 41 belum terlihat saat laporan dirakit. Berkas: `BatteryUtils.kt`, `AlarmPlayer.kt`, `RulesScreen.kt`, `UpdateManager.kt`. versionName tetap 1.0.58. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.41] - 2026-12-11
 ### Changed
 - Lint `UseKtx` tahap 4 (20 titik, perilaku sama): `SharedPreferences.edit { }` di `MainActivity` (prompt sekali, migrasi flag, DnD), `VcThemeStore` (`Theme.kt`), `PerfGuard`; `String.toUri()` pengganti `Uri.parse` di `MainActivity` dan `AutostartHelper`; `createBitmap` KTX di `GlassOrnaments` (latar Glass Burgundy, ARGB_8888 tetap eksplisit).

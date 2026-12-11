@@ -76,3 +76,4 @@ Batch 1.0.35 (baru): app/src/main/baseline-prof.txt, util/PerfGuard.kt, test/...
 Batch 1.0.36 (diubah, tanpa berkas baru): util/PerfGuard.kt, MainActivity.kt, config/spotbugs/exclude.xml, test/.../PerfGuardTest.kt
 Batch 1.0.37 (diubah, tanpa berkas baru): util/PerfGuard.kt, test/.../PerfGuardTest.kt
 Batch 1.0.41 (diubah, tanpa berkas baru): MainActivity.kt, util/{AutostartHelper,PerfGuard}.kt, ui/theme/{Theme,GlassOrnaments}.kt
+Batch 1.0.42 (diubah, tanpa berkas baru): util/{BatteryUtils,AlarmPlayer,UpdateManager}.kt, ui/screens/rules/RulesScreen.kt

@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.voltcare.app.data.db.entity.RuleEntity
@@ -393,7 +394,7 @@ private fun RuleFormDialog(
     LaunchedEffect(alarmSoundUri) {
         alarmSoundTitle = alarmSoundUri?.let { uriStr ->
             runCatching {
-                RingtoneManager.getRingtone(context, Uri.parse(uriStr))?.getTitle(context)
+                RingtoneManager.getRingtone(context, uriStr.toUri())?.getTitle(context)
             }.getOrNull()
         }
     }
@@ -520,7 +521,7 @@ private fun RuleFormDialog(
                             putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
                             putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
                             putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                            alarmSoundUri?.let { putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(it)) }
+                            alarmSoundUri?.let { putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, it.toUri()) }
                         }
                         ringtonePickerLauncher.launch(intent)
                     }) {

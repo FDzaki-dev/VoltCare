@@ -186,7 +186,10 @@ object BatteryUtils {
                 val newStreak = p.getInt(KEY_STREAK, 0) + 1
                 val startTs = p.getLong(KEY_START_TS, timestampMs)
                 val startPercent = p.getInt(KEY_START_PERCENT, 0)
-                p.edit().putInt(KEY_STREAK, newStreak).putInt(KEY_STAGE, 0).apply()
+                p.edit {
+                    putInt(KEY_STREAK, newStreak)
+                    putInt(KEY_STAGE, 0)
+                }
 
                 var finishedHealthPercent: Int? = null
                 if (newStreak >= TARGET_STREAK) {

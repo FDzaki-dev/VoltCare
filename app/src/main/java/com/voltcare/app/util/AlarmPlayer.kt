@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.core.net.toUri
 
 /**
  * AlarmPlayer (Batch 58 - core engine Custom Alarm; Batch 66 - opsi loop terus-menerus)
@@ -197,7 +198,7 @@ object AlarmPlayer {
     private fun resolveUri(context: Context, customSoundUri: String?): Uri {
         if (!customSoundUri.isNullOrBlank()) {
             try {
-                return Uri.parse(customSoundUri)
+                return customSoundUri.toUri()
             } catch (e: Throwable) {
                 // Fallback ke default di bawah.
             }
