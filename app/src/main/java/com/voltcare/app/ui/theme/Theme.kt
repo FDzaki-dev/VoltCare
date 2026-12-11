@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 
 /**
@@ -123,7 +124,7 @@ object VcThemeStore {
         VcThemeId.fromKey(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_THEME, null))
 
     fun save(context: Context, id: VcThemeId) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_THEME, id.key).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY_THEME, id.key) }
     }
 }
 

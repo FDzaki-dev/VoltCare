@@ -6,7 +6,6 @@ import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -17,6 +16,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
@@ -149,7 +150,7 @@ class MainActivity : ComponentActivity() {
     private fun claimPromptOnce(key: String): Boolean {
         val prefs = getSharedPreferences("voltcare_prefs", MODE_PRIVATE)
         if (prefs.getBoolean(key, false)) return false
-        prefs.edit().putBoolean(key, true).apply()
+        prefs.edit { putBoolean(key, true) }
         return true
     }
 
@@ -164,14 +165,14 @@ class MainActivity : ComponentActivity() {
         if (prefs.getBoolean(PROMPTS_MIGRATED, false)) return
         val launchedBefore = prefs.getBoolean("autostart_prompted", false) ||
             prefs.getBoolean("dnd_access_prompted", false)
-        val editor = prefs.edit()
-        if (launchedBefore) {
-            editor.putBoolean(PROMPT_BATTERY_OPT, true)
-            editor.putBoolean(PROMPT_EXACT_ALARM, true)
-            editor.putBoolean(PROMPT_FULL_SCREEN_INTENT, true)
+        prefs.edit {
+            if (launchedBefore) {
+                putBoolean(PROMPT_BATTERY_OPT, true)
+                putBoolean(PROMPT_EXACT_ALARM, true)
+                putBoolean(PROMPT_FULL_SCREEN_INTENT, true)
+            }
+            putBoolean(PROMPTS_MIGRATED, true)
         }
-        editor.putBoolean(PROMPTS_MIGRATED, true)
-        editor.apply()
     }
 
     /**
@@ -192,7 +193,7 @@ class MainActivity : ComponentActivity() {
             val pm = getSystemService(PowerManager::class.java) ?: return
             if (!pm.isIgnoringBatteryOptimizations(packageName) && claimPromptOnce(PROMPT_BATTERY_OPT)) {
                 val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:$packageName")
+                    data = "package:$packageName".toUri()
                 }
                 startActivity(intent)
             }
@@ -209,7 +210,7 @@ class MainActivity : ComponentActivity() {
     private fun promptAutostartIfNeeded() {
         val prefs = getSharedPreferences("voltcare_prefs", MODE_PRIVATE)
         if (prefs.getBoolean("autostart_prompted", false)) return
-        prefs.edit().putBoolean("autostart_prompted", true).apply()
+        prefs.edit { putBoolean("autostart_prompted", true) }
         AutostartHelper.openIfKnownOem(this)
     }
 
@@ -228,7 +229,7 @@ class MainActivity : ComponentActivity() {
             val am = getSystemService(AlarmManager::class.java) ?: return
             if (!am.canScheduleExactAlarms() && claimPromptOnce(PROMPT_EXACT_ALARM)) {
                 val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                    data = Uri.parse("package:$packageName")
+                    data = "package:$packageName".toUri()
                 }
                 startActivity(intent)
             }
@@ -262,7 +263,7 @@ class MainActivity : ComponentActivity() {
             if (manager.isNotificationPolicyAccessGranted) return
             val prefs = getSharedPreferences("voltcare_prefs", MODE_PRIVATE)
             if (prefs.getBoolean("dnd_access_prompted", false)) return
-            prefs.edit().putBoolean("dnd_access_prompted", true).apply()
+            prefs.edit { putBoolean("dnd_access_prompted", true) }
             startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
         } catch (e: Throwable) {
             // Fail-safe: sebagian OEM custom ROM tolak/tidak dukung intent ini - jangan crash.
@@ -287,7 +288,7 @@ class MainActivity : ComponentActivity() {
             val manager = getSystemService(NotificationManager::class.java) ?: return
             if (!manager.canUseFullScreenIntent() && claimPromptOnce(PROMPT_FULL_SCREEN_INTENT)) {
                 val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
-                    data = Uri.parse("package:$packageName")
+                    data = "package:$packageName".toUri()
                 }
                 startActivity(intent)
             }

@@ -3,9 +3,9 @@ package com.voltcare.app.util
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.core.net.toUri
 
 /**
  * Gap tambahan dari klaim Batch 64/68: `stopWithTask=false` + `onTaskRemoved()` +
@@ -106,7 +106,7 @@ object AutostartHelper {
     fun openAppDetailsSettings(context: Context) {
         try {
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.parse("package:${context.packageName}")
+                data = "package:${context.packageName}".toUri()
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)

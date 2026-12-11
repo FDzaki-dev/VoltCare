@@ -75,3 +75,4 @@ Batch 1.0.28 (diubah, tanpa berkas baru): navigation/NavGraph.kt, util/{LogcatCo
 Batch 1.0.35 (baru): app/src/main/baseline-prof.txt, util/PerfGuard.kt, test/.../PerfGuardTest.kt; (diubah): app/build.gradle.kts, MainActivity.kt, ui/screens/dashboard/DashboardScreen.kt, util/LogcatCollector.kt
 Batch 1.0.36 (diubah, tanpa berkas baru): util/PerfGuard.kt, MainActivity.kt, config/spotbugs/exclude.xml, test/.../PerfGuardTest.kt
 Batch 1.0.37 (diubah, tanpa berkas baru): util/PerfGuard.kt, test/.../PerfGuardTest.kt
+Batch 1.0.41 (diubah, tanpa berkas baru): MainActivity.kt, util/{AutostartHelper,PerfGuard}.kt, ui/theme/{Theme,GlassOrnaments}.kt

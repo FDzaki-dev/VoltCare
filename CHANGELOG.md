@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.41] - 2026-12-11
+### Changed
+- Lint `UseKtx` tahap 4 (20 titik, perilaku sama): `SharedPreferences.edit { }` di `MainActivity` (prompt sekali, migrasi flag, DnD), `VcThemeStore` (`Theme.kt`), `PerfGuard`; `String.toUri()` pengganti `Uri.parse` di `MainActivity` dan `AutostartHelper`; `createBitmap` KTX di `GlassOrnaments` (latar Glass Burgundy, ARGB_8888 tetap eksplisit).
+### Note
+- Tahap 4 dari perbaikan lint bertahap. CI run 40 (Batch 1.0.40) VERIFIED: semua alat exit 0, lint 56 -> 42, 57 tes lulus; peringatan kompilator 0 -> 3 (deprecated, akibat compileSdk 36; ditangani di tahap 6). Berkas: `MainActivity.kt` (Protected, edit parsial), `AutostartHelper.kt`, `Theme.kt`, `PerfGuard.kt`, `GlassOrnaments.kt`. versionName tetap 1.0.58. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.40] - 2026-12-11
 ### Changed
 - `compileSdk` 34 -> 36 (hanya kompilasi; `targetSdk` tetap 34, perilaku runtime tidak berubah).

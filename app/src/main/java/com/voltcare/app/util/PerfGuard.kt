@@ -12,6 +12,7 @@ import android.view.Display
 import android.view.FrameMetrics
 import android.view.View
 import android.view.Window
+import androidx.core.content.edit
 import com.voltcare.app.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -426,7 +427,7 @@ object FrameJankMonitor {
             )
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val history = LaunchEvidence.appendHistory(prefs.getString(KEY_LAUNCH_HISTORY, null), entry, MAX_LAUNCH_HISTORY)
-            prefs.edit().putString(KEY_LAUNCH_HISTORY, history).apply()
+            prefs.edit { putString(KEY_LAUNCH_HISTORY, history) }
         } catch (e: Exception) {
             Log.w(PERF_TAG, "Gagal mencatat riwayat peluncuran: ${e.javaClass.simpleName}")
         }
@@ -505,13 +506,13 @@ object AotWarmup {
         if (failed) {
             saveNote(prefs, "gagal exit=${result.exitCode} $detail")
         } else {
-            prefs.edit().putString(KEY_STAMP, stamp).apply()
+            prefs.edit { putString(KEY_STAMP, stamp) }
             saveNote(prefs, "sukses exit=${result.exitCode} $detail")
         }
     }
 
     private fun saveNote(prefs: SharedPreferences, text: String) {
-        prefs.edit().putString(KEY_NOTE, "${LogcatAnalyzer.formatTime(System.currentTimeMillis())} $text").apply()
+        prefs.edit { putString(KEY_NOTE, "${LogcatAnalyzer.formatTime(System.currentTimeMillis())} $text") }
     }
 
     /** Ringkasan untuk laporan debug. */

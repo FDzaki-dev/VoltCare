@@ -12,6 +12,7 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import androidx.core.graphics.createBitmap
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -255,7 +256,7 @@ internal object GlassReadability {
 internal object GlassBackdropRenderer {
 
     fun render(width: Int, height: Int): Bitmap {
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val w = width.toFloat()
         val h = height.toFloat()
@@ -297,9 +298,9 @@ internal object GlassBackdropRenderer {
      * tepi kiri-atas. Semua dari satu mask bentuk yang digeser (aljabar alfa), lalu diburamkan SEKALI di sini.
      */
     private fun engrave(target: Canvas, group: OrnamentGroup, box: PixelBounds, depth: Float) {
-        val mask = Bitmap.createBitmap(box.width, box.height, Bitmap.Config.ARGB_8888)
-        val region = Bitmap.createBitmap(box.width, box.height, Bitmap.Config.ARGB_8888)
-        val layer = Bitmap.createBitmap(box.width, box.height, Bitmap.Config.ARGB_8888)
+        val mask = createBitmap(box.width, box.height, Bitmap.Config.ARGB_8888)
+        val region = createBitmap(box.width, box.height, Bitmap.Config.ARGB_8888)
+        val layer = createBitmap(box.width, box.height, Bitmap.Config.ARGB_8888)
         try {
             drawShapes(Canvas(mask), group.shapes, -box.left.toFloat(), -box.top.toFloat())
             val ox = box.left.toFloat()
