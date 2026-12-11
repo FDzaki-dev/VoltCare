@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.40] - 2026-12-11
+### Changed
+- `compileSdk` 34 -> 36 (hanya kompilasi; `targetSdk` tetap 34, perilaku runtime tidak berubah).
+- Lint `UseKtx` (14 titik): penulisan SharedPreferences di `AlertEdgeStore`, `BatteryUtils`, `HibernateWorker`, `RecentsHelper` memakai `edit { }` (setara `apply()`, nilai dan urutan tulis sama).
+### Note
+- Tahap 3 perbaikan lint bertahap (setelah AGP 8.13 menaikkan lint 13 -> 56). Berkas: `app/build.gradle.kts` (Protected, edit parsial), `AlertEdgeStore.kt`, `BatteryUtils.kt`, `HibernateWorker.kt`, `RecentsHelper.kt`. versionName tetap 1.0.58. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.39] - 2026-12-11
 ### Changed
 - Toolchain build: Android Gradle Plugin 8.5.2 -> 8.13.2 dan Gradle (CI) 8.7 -> 8.13. Tahap 2 dari perbaikan lint bertahap: prasyarat untuk compileSdk 36 dan pustaka AndroidX terbaru. Tidak ada perubahan kode app, compileSdk/targetSdk (tetap 34), Kotlin, KSP, atau dependensi.

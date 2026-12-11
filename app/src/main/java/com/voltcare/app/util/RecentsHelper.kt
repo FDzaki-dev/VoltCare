@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import androidx.core.content.edit
 
 /**
  * Batch 1.0.20: saklar "Sembunyikan dari Recent Apps" (exclude from recents) yang bisa dinyalakan/dimatikan
@@ -30,7 +31,7 @@ object RecentsHelper {
     /** Simpan pilihan lalu terapkan ke task `MainActivity` yang sedang berjalan. [context] harus berasal dari Activity. */
     fun setExcluded(context: Context, excluded: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_EXCLUDE, excluded).apply()
+            .edit { putBoolean(KEY_EXCLUDE, excluded) }
         applyToTask(context, excluded)
     }
 

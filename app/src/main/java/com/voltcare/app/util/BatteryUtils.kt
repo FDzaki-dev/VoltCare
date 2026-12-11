@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.os.BatteryManager
+import androidx.core.content.edit
 
 /** Snapshot kondisi baterai pada satu titik waktu. */
 data class BatterySnapshot(
@@ -127,11 +128,11 @@ object BatteryUtils {
 
         /** User menekan "Mulai Kalibrasi": aktifkan alur & reset progres sesi berjalan (streak lama tetap). */
         fun activate(context: Context) {
-            prefs(context).edit()
-                .putBoolean(KEY_ACTIVE, true)
-                .putInt(KEY_STAGE, 0)
-                .putFloat(KEY_MAH_ACCUM, 0f)
-                .apply()
+            prefs(context).edit {
+                putBoolean(KEY_ACTIVE, true)
+                putInt(KEY_STAGE, 0)
+                putFloat(KEY_MAH_ACCUM, 0f)
+            }
         }
 
         /**
@@ -157,12 +158,12 @@ object BatteryUtils {
             if (stage == 0) {
                 // Menunggu titik mulai: baterai harus nyaris habis & sedang charging.
                 if (isCharging && percent in 0..MAX_START_PERCENT) {
-                    p.edit()
-                        .putInt(KEY_STAGE, 1)
-                        .putInt(KEY_START_PERCENT, percent)
-                        .putLong(KEY_START_TS, timestampMs)
-                        .putFloat(KEY_MAH_ACCUM, 0f)
-                        .apply()
+                    p.edit {
+                        putInt(KEY_STAGE, 1)
+                        putInt(KEY_START_PERCENT, percent)
+                        putLong(KEY_START_TS, timestampMs)
+                        putFloat(KEY_MAH_ACCUM, 0f)
+                    }
                 }
                 return null
             }
@@ -191,11 +192,11 @@ object BatteryUtils {
                 if (newStreak >= TARGET_STREAK) {
                     val health = ((mahAccum / DEFAULT_DESIGN_CAPACITY_MAH) * 100f)
                         .toInt().coerceIn(0, 100)
-                    p.edit()
-                        .putInt(KEY_CALIBRATED_HEALTH, health)
-                        .putBoolean(KEY_ACTIVE, false)
-                        .putInt(KEY_STREAK, 0)
-                        .apply()
+                    p.edit {
+                        putInt(KEY_CALIBRATED_HEALTH, health)
+                        putBoolean(KEY_ACTIVE, false)
+                        putInt(KEY_STREAK, 0)
+                    }
                     finishedHealthPercent = health
                 }
 
@@ -212,11 +213,11 @@ object BatteryUtils {
         }
 
         private fun resetProgress(p: SharedPreferences) {
-            p.edit()
-                .putInt(KEY_STAGE, 0)
-                .putInt(KEY_STREAK, 0)
-                .putFloat(KEY_MAH_ACCUM, 0f)
-                .apply()
+            p.edit {
+                putInt(KEY_STAGE, 0)
+                putInt(KEY_STREAK, 0)
+                putFloat(KEY_MAH_ACCUM, 0f)
+            }
         }
     }
 
@@ -258,17 +259,17 @@ object BatteryUtils {
 
             if (accumMah >= designCapacityMah) {
                 val remainder = accumMah - designCapacityMah
-                p.edit()
-                    .putFloat(KEY_ACCUM_MAH, remainder)
-                    .putLong(KEY_START_TS, timestampMs)
-                    .apply()
+                p.edit {
+                    putFloat(KEY_ACCUM_MAH, remainder)
+                    putLong(KEY_START_TS, timestampMs)
+                }
                 return CycleResult(startTs, timestampMs, designCapacityMah.toFloat())
             }
 
-            p.edit()
-                .putFloat(KEY_ACCUM_MAH, accumMah)
-                .putLong(KEY_START_TS, startTs)
-                .apply()
+            p.edit {
+                putFloat(KEY_ACCUM_MAH, accumMah)
+                putLong(KEY_START_TS, startTs)
+            }
             return null
         }
     }

@@ -3,6 +3,7 @@ package com.voltcare.app.util
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.voltcare.app.data.db.entity.RuleEntity
 
 /** Detak rantai jaring pengaman ([com.voltcare.app.receiver.AlarmCheckReceiver]) sejak telemetri aktif. */
@@ -168,9 +169,10 @@ object AlertEdgeStore {
             if (!p.contains(sigKey(ruleId))) return
             val lines = ledgerLines(p)
             lines += entry(nowMs, source, "REARM", "aturan#$ruleId $reason")
-            val editor = p.edit().remove(sigKey(ruleId)).remove(firedKey(ruleId)).remove(seenKey(ruleId))
-            putLedger(editor, lines)
-            editor.apply()
+            p.edit {
+                remove(sigKey(ruleId)).remove(firedKey(ruleId)).remove(seenKey(ruleId))
+                putLedger(this, lines)
+            }
         }
     }
 
@@ -184,13 +186,13 @@ object AlertEdgeStore {
                 .filter { it !in enabledIds }
             if (stale.isEmpty()) return
             val lines = ledgerLines(p)
-            val editor = p.edit()
-            stale.forEach { id ->
-                editor.remove(sigKey(id)).remove(firedKey(id)).remove(seenKey(id))
-                lines += entry(nowMs, source, "REARM", "aturan#$id dihapus/dimatikan")
+            p.edit {
+                stale.forEach { id ->
+                    remove(sigKey(id)).remove(firedKey(id)).remove(seenKey(id))
+                    lines += entry(nowMs, source, "REARM", "aturan#$id dihapus/dimatikan")
+                }
+                putLedger(this, lines)
             }
-            putLedger(editor, lines)
-            editor.apply()
         }
     }
 
@@ -200,9 +202,7 @@ object AlertEdgeStore {
             val p = prefs(context)
             val lines = ledgerLines(p)
             lines += entry(nowMs, source, event, detail)
-            val editor = p.edit()
-            putLedger(editor, lines)
-            editor.apply()
+            p.edit { putLedger(this, lines) }
         }
     }
 
@@ -211,20 +211,21 @@ object AlertEdgeStore {
         synchronized(lock) {
             val p = prefs(context)
             val last = p.getLong(KEY_TICK_LAST, 0L)
-            val editor = p.edit()
-            if (p.getLong(KEY_TICK_FIRST, 0L) == 0L) editor.putLong(KEY_TICK_FIRST, nowMs)
-            if (AlertEdgePolicy.isChainGap(last, nowMs)) {
-                val gap = nowMs - last
-                editor.putInt(KEY_BLIND, p.getInt(KEY_BLIND, 0) + 1)
-                if (gap > p.getLong(KEY_GAP_MAX, 0L)) editor.putLong(KEY_GAP_MAX, gap).putLong(KEY_GAP_MAX_AT, nowMs)
-                val lines = ledgerLines(p)
-                lines += entry(
-                    nowMs, "rcv", "RANTAI_PUTUS",
-                    "tak ada tick ${gap / MINUTE_MS} mnt (tick sebelumnya ${LogcatAnalyzer.formatTime(last)})"
-                )
-                putLedger(editor, lines)
+            p.edit {
+                if (p.getLong(KEY_TICK_FIRST, 0L) == 0L) putLong(KEY_TICK_FIRST, nowMs)
+                if (AlertEdgePolicy.isChainGap(last, nowMs)) {
+                    val gap = nowMs - last
+                    putInt(KEY_BLIND, p.getInt(KEY_BLIND, 0) + 1)
+                    if (gap > p.getLong(KEY_GAP_MAX, 0L)) putLong(KEY_GAP_MAX, gap).putLong(KEY_GAP_MAX_AT, nowMs)
+                    val lines = ledgerLines(p)
+                    lines += entry(
+                        nowMs, "rcv", "RANTAI_PUTUS",
+                        "tak ada tick ${gap / MINUTE_MS} mnt (tick sebelumnya ${LogcatAnalyzer.formatTime(last)})"
+                    )
+                    putLedger(this, lines)
+                }
+                putLong(KEY_TICK_LAST, nowMs).putLong(KEY_TICK_COUNT, p.getLong(KEY_TICK_COUNT, 0L) + 1)
             }
-            editor.putLong(KEY_TICK_LAST, nowMs).putLong(KEY_TICK_COUNT, p.getLong(KEY_TICK_COUNT, 0L) + 1).apply()
         }
     }
 
@@ -250,9 +251,10 @@ object AlertEdgeStore {
                 nowMs, "rcv", "JADWAL",
                 if (exact) "setAlarmClock (exact)" else "setAndAllowWhileIdle (inexact; izin exact alarm tidak ada)"
             )
-            val editor = p.edit().putString(KEY_MODE, mode)
-            putLedger(editor, lines)
-            editor.apply()
+            p.edit {
+                putString(KEY_MODE, mode)
+                putLedger(this, lines)
+            }
         }
     }
 

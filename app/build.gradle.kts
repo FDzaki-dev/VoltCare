@@ -13,7 +13,9 @@ plugins {
 
 android {
     namespace = "com.voltcare.app"
-    compileSdk = 34
+    // Batch 1.0.40 (lint tahap 3): compileSdk 34 -> 36 (AGP 8.13.2 mendukung API 36.1; API 36 minimal AGP 8.9.1). HANYA kompilasi: targetSdk tetap 34 (perilaku runtime tak berubah).
+    // Rollback: kembalikan 34.
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.voltcare.app"

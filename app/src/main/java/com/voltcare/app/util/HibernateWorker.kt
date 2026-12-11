@@ -1,6 +1,7 @@
 package com.voltcare.app.util
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -28,13 +29,13 @@ object HibernateWhitelistStore {
     fun toggle(context: Context, packageName: String) {
         val current = getAll(context).toMutableSet()
         if (!current.add(packageName)) current.remove(packageName)
-        prefs(context).edit().putStringSet(KEY_APPS, current).apply()
+        prefs(context).edit { putStringSet(KEY_APPS, current) }
     }
 
     fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+        prefs(context).edit { putBoolean(KEY_ENABLED, enabled) }
     }
 }
 
