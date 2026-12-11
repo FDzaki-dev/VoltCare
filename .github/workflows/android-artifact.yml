@@ -95,7 +95,9 @@ jobs:
 
       - name: Hitung kunci cache Gradle (hash berkas build)
         id: cache_key
-        run: echo "key=gradle-v1-android-artifact-${{ hashFiles('**/*.gradle.kts', 'gradle.properties') }}" >> "$GITHUB_OUTPUT"
+        # [Batch 1.0.52] gradle-v1 -> gradle-v2: entri v1 terbaru berasal dari run 51 yang GAGAL resolusi plugin (hasil 'tidak ada' ikut tersimpan di ~/.gradle/caches
+        # dengan kunci hash berkas build Batch 1.0.51) dan HIT persis akan melewatkan simpan, jadi artefak toolchain Kotlin 2.2.21 tak pernah masuk cache. Run pertama = dingin (sekali).
+        run: echo "key=gradle-v2-android-artifact-${{ hashFiles('**/*.gradle.kts', 'gradle.properties') }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore Gradle cache
         id: gradle_cache
@@ -106,7 +108,7 @@ jobs:
             ~/.gradle/caches
           key: ${{ steps.cache_key.outputs.key }}
           restore-keys: |
-            gradle-v1-android-artifact-
+            gradle-v2-android-artifact-
 
       - name: Catat ukuran cache Gradle (setelah restore)
         continue-on-error: true
@@ -171,6 +173,33 @@ jobs:
             echo "$key=$code" >> gradle-exit.txt
             echo "$name|$((t1 - t0))|$code" >> "$TDIR/invocations.txt"
           }
+          # [Batch 1.0.52] Pra-resolusi plugin/skrip build (`gradle help`) SEBELUM lima invocation. Bukti: run 51 gagal di `build.gradle.kts` baris 1 ("Plugin [id: 'com.google.devtools.ksp',
+          # version: '2.2.21-2.0.5'] was not found" di Google, MavenRepo, Gradle Central Plugin Repository) padahal marker ada di Maven Central (POM 2026-02-02); pola yang sama dengan run #134
+          # rilis (KSP 2.0.21-1.0.28, Batch 1.0.47). Gradle menyimpan hasil 'tidak ada' sehingga kelima invocation gagal 12 dtk berturut-turut. Bila galat cocok pola resolusi/jaringan:
+          # jeda 20/40 dtk lalu ulang dengan `--refresh-dependencies` (abaikan cache 'tidak ada'); maks 3 percobaan; galat lain (mis. kompilasi skrip) tak diulang. Hasil -> resolve.txt (laporan);
+          # gagal menetap -> berkas resolve-failed (cache TIDAK disimpan). Langkah ini tetap non-blocking.
+          RESOLVE_PATTERN='was not found in any of the following sources|Could not resolve|Could not GET|Could not HEAD|Read timed out|Connection reset|Connection timed out|Remote host terminated|status code 5[0-9][0-9]'
+          : > "$TDIR/resolve.txt"
+          rm -f "$TDIR/resolve-failed"
+          attempt=1
+          rrc=1
+          while [ "$attempt" -le 3 ]; do
+            rmode=""
+            if [ "$attempt" -gt 1 ]; then rmode="--refresh-dependencies"; fi
+            r0=$(date +%s)
+            gradle help $rmode > "gradle-resolve-$attempt.log" 2>&1
+            rrc=$?
+            r1=$(date +%s)
+            echo "percobaan $attempt|$rrc|${rmode:-tanpa refresh}|$((r1 - r0))" >> "$TDIR/resolve.txt"
+            if [ "$rrc" -eq 0 ]; then break; fi
+            if ! grep -q -E "$RESOLVE_PATTERN" "gradle-resolve-$attempt.log"; then break; fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Pra-resolusi percobaan $attempt gagal (pola resolusi/jaringan); ulang dengan --refresh-dependencies setelah jeda $((attempt * 20)) dtk"
+              sleep $((attempt * 20))
+            fi
+            attempt=$((attempt + 1))
+          done
+          if [ "$rrc" -ne 0 ]; then touch "$TDIR/resolve-failed"; fi
           timed_gradle static gradle-static.log STATIC_EXIT detekt lintDebug --continue --no-build-cache
           timed_gradle typed gradle-typed.log TYPED_EXIT detektDebug --continue --no-build-cache
           timed_gradle arch gradle-arch.log ARCH_EXIT testDebugUnitTest --tests "com.voltcare.app.ArchitectureTest" --continue --no-build-cache --no-configuration-cache
@@ -193,7 +222,10 @@ jobs:
           MB=${MB:-0}
           echo "$MB" > "$RUNNER_TEMP/ci-timing/cache-mb-end.txt"
           echo "Gradle caches sebelum simpan: $MB MB"
-          if [ "$MB" -ge 200 ]; then
+          if [ -f "$RUNNER_TEMP/ci-timing/resolve-failed" ]; then
+            echo "save=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Pra-resolusi Gradle gagal: cache TIDAK disimpan (bisa memuat hasil 'tidak ada' yang mengulang kegagalan pada hash berkas build yang sama)."
+          elif [ "$MB" -ge 200 ]; then
             echo "save=true" >> "$GITHUB_OUTPUT"
           else
             echo "save=false" >> "$GITHUB_OUTPUT"
@@ -483,6 +515,7 @@ jobs:
             success) SAVE_STATE="tersimpan (kunci ${CACHE_KEY_USED:-n/a})" ;;
             skipped)
               if [ "$CACHE_HIT" = "true" ]; then SAVE_STATE="dilewati (HIT persis: hash berkas build sama)"
+              elif [ -f "$TDIR/resolve-failed" ]; then SAVE_STATE="dilewati (pra-resolusi Gradle gagal menetap: cache bisa memuat hasil 'tidak ada')"
               elif [ "$CACHE_PREP_SAVE" = "false" ]; then SAVE_STATE="dilewati (cache < 200 MB, dianggap tak lengkap)"
               else SAVE_STATE="dilewati (run dibatalkan / langkah ukur gagal)"; fi ;;
             failure) SAVE_STATE="GAGAL disimpan (lihat anotasi/log langkah Save Gradle cache)" ;;
@@ -495,6 +528,7 @@ jobs:
             echo "Cache Gradle: $CACHE_STATE"
             echo "  ukuran ~/.gradle/caches: ${CACHE_MB_RESTORE:-n/a} MB setelah restore -> ${CACHE_MB_END:-n/a} MB sebelum simpan · simpan: $SAVE_STATE"
             echo "Runner: $(cat "$TDIR/runner.txt" 2>/dev/null || echo 'n/a (NOT VERIFIED)')"
+            echo "Pra-resolusi Gradle (gradle help; galat resolusi diulang dengan --refresh-dependencies, maks 3): $(awk -F'|' '{ printf "%s%s: exit %s, %s, %ss", (NR > 1 ? " -> " : ""), $1, $2, $3, $4 }' "$TDIR/resolve.txt" 2>/dev/null | grep . || echo 'n/a (NOT VERIFIED: langkah tak jalan)')"
             echo "Invocation Gradle (jumlah $(fmt_s "$INV_SUM")); \"~Ns A -> B\" = selisih waktu header task A ke header berikutnya = PERKIRAAN lama A (paralel bisa menggeser):"
             gradle_line static gradle-static.log "detekt + lintDebug"
             gradle_line typed gradle-typed.log "detektDebug (typed)"

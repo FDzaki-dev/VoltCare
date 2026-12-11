@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.52] - 2026-12-11
+### Fixed
+- Workflow laporan (`android-artifact.yml`): CI run 51 gagal sebelum kompilasi (`Plugin [id: 'com.google.devtools.ksp', version: '2.2.21-2.0.5'] was not found`, kelima invocation exit 1) padahal versinya ada di Maven Central; pola sama dengan run #134 (Batch 1.0.47). Kini `gradle help` dijalankan lebih dulu dan galat resolusi/jaringan diulang dengan `--refresh-dependencies` (maks 3 percobaan); hasilnya tampil di baris "Pra-resolusi Gradle" laporan.
+- Cache laporan: tidak disimpan bila pra-resolusi gagal menetap; kunci `gradle-v1-` -> `gradle-v2-` (entri v1 terbaru memuat hasil gagal run 51).
+### Note
+- Build files, versi Kotlin/KSP, dan kode app sama dengan Batch 1.0.51 (Kotlin 2.2.21 masih NOT VERIFIED: belum pernah sampai tahap kompilasi). Berkas: `.github/workflows/android-artifact.yml` (Protected, edit parsial). NOT VERIFIED di runner.
+
 ## [v1.0.58-batch1.0.51] - 2026-12-11
 ### Changed
 - Lint tahap 11 (lapisan toolchain 2): Kotlin 2.0.21 -> 2.2.21, plugin Compose compiler 2.0.21 -> 2.2.21, KSP 2.0.21-1.0.28 -> 2.2.21-2.0.5 (KSP1 dipertahankan lewat `ksp.useKSP2=false`; Room 2.6.1 tak diubah). Syarat minimum kotlinx.coroutines 1.11.0 (Kotlin 2.2.20) untuk batch berikutnya.
