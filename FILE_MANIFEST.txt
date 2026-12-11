@@ -78,3 +78,4 @@ Batch 1.0.37 (diubah, tanpa berkas baru): util/PerfGuard.kt, test/.../PerfGuardT
 Batch 1.0.41 (diubah, tanpa berkas baru): MainActivity.kt, util/{AutostartHelper,PerfGuard}.kt, ui/theme/{Theme,GlassOrnaments}.kt
 Batch 1.0.42 (diubah, tanpa berkas baru): util/{BatteryUtils,AlarmPlayer,UpdateManager}.kt, ui/screens/rules/RulesScreen.kt
 Batch 1.0.43 (diubah, tanpa berkas baru): util/{BatteryUtils,UsageStatsHelper}.kt, ui/screens/history/HistoryViewModel.kt
+Batch 1.0.44 (diubah, tanpa berkas baru): .github/workflows/release.yml

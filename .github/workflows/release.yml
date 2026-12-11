@@ -319,7 +319,31 @@ jobs:
       # --- GitHub Release Rule ---
       # Publikasikan sebagai GitHub Release (bukan hanya Actions artifact) agar file .apk
       # muncul langsung di sidebar beranda repository.
+      # [Batch 1.0.44] Publish dicoba ulang SEKALI. Run 43 (build 131): kompilasi/R8 BUILD SUCCESSFUL, APK signed + artifact terunggah,
+      # tetapi langkah ini merah karena GitHub membalas halaman HTML "Unicorn! We couldn't respond to your request in time" (galat/timeout
+      # sisi GitHub, bukan kode) saat action mengambil rilis untuk tag. Percobaan pertama `continue-on-error`; bila gagal, jeda 30 dtk lalu
+      # ulang. Percobaan kedua TIDAK `continue-on-error`: bila gagal juga, job tetap merah (kegagalan nyata tidak disembunyikan).
+      # Aman diulang: `overwrite_files` bawaan action = true, rilis/tag yang sudah separuh terbentuk diperbarui, bukan digandakan.
       - name: Publish GitHub Release
+        id: publish_release
+        continue-on-error: true
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ steps.version.outputs.version }}-${{ github.run_number }}
+          name: VoltCare v${{ steps.version.outputs.version }} (build ${{ github.run_number }})
+          files: ${{ steps.rename.outputs.path }}
+          body_path: release_notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Jeda sebelum coba ulang Publish
+        if: ${{ steps.publish_release.outcome == 'failure' }}
+        run: |
+          echo "::warning::Publish GitHub Release gagal (kemungkinan galat sementara dari GitHub). Coba ulang 1x setelah 30 dtk."
+          sleep 30
+
+      - name: Publish GitHub Release (coba ulang)
+        if: ${{ steps.publish_release.outcome == 'failure' }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.version.outputs.version }}-${{ github.run_number }}

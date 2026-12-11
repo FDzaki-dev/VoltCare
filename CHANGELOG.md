@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.44] - 2026-12-11
+### Fixed
+- Rilis build 131 merah padahal kompilasi sukses: langkah `Publish GitHub Release` gagal karena GitHub membalas halaman "Unicorn! We couldn't respond to your request in time" (timeout sisi GitHub). `release.yml` kini mencoba ulang Publish sekali (jeda 30 detik); kegagalan menetap tetap membuat job merah.
+### Note
+- CI run 43 (Batch 1.0.43) VERIFIED: semua alat exit 0, lint 18 -> 17, peringatan kompilator 3 -> 0, 57 tes lulus. APK build 131 tersedia sebagai Actions artifact, bukan sebagai GitHub Release. Berkas: `.github/workflows/release.yml` (Protected, edit parsial). Kode app tidak berubah. versionName tetap 1.0.58. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.43] - 2026-12-11
 ### Changed
 - Lint `UseKtx` tahap 6 (sisa terakhir): `SharedPreferences.edit { }` di `BatteryUtils` untuk persen terakhir dan akumulasi mAh sesi kalibrasi (perilaku sama).
