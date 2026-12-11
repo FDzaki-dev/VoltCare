@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.38] - 2026-12-11
+### Fixed
+- Lint `BatteryLife` (`MainActivity.requestIgnoreBatteryOptimization`): peringatan kebijakan Google Play di-suppress dengan alasan tertulis (VoltCare dirilis lewat GitHub, bukan Play). Perilaku prompt tidak berubah.
+- Lint `GradleDependency` (2 dari 14): `androidx.test.ext:junit` 1.3.0 dan `androidx.test.espresso:espresso-core` 3.7.0 (dependensi androidTest saja; tidak memengaruhi APK maupun tes unit).
+### Note
+- Tahap 1 dari perbaikan lint bertahap (16 -> target 13). Sisa: OldTargetApi + 12 GradleDependency runtime, butuh migrasi toolchain bertahap. Berkas: `MainActivity.kt` (Protected, edit parsial), `app/build.gradle.kts` (Protected, edit parsial). versionName tetap 1.0.58. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.37] - 2026-12-11
 ### Added
 - Laporan Debug "Frame UI" kini memuat riwayat 5 peluncuran terakhir: waktu, build, frame pertama, dan ukuran kode AOT yang terpeta di proses (`kode-aot=0KB` = belum terkompilasi) - bukti objektif apakah warm-up AOT benar-benar mempercepat cold start berikutnya.

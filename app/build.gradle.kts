@@ -158,8 +158,10 @@ dependencies {
     // Sortify sebelum dinaikkan ke 1.5.1 (Batch 1.0.56 Sortify, hanya demi lint NewerVersionAvailable); 1.5.1 belum terbukti membaca Kotlin 1.9.24.
     // Rollback: hapus baris ini dan app/src/test/java/com/voltcare/app/ArchitectureTest.kt.
     testImplementation("com.tngtech.archunit:archunit:1.3.0")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    // Batch 1.0.38 (lint GradleDependency tahap 1): dua dependensi androidTest dinaikkan ke versi yang disarankan lint (1.3.0 / 3.7.0).
+    // Belum ada src/androidTest dan CI tidak membangun varian androidTest, jadi tak memengaruhi APK/tes unit. Rollback: kembalikan 1.2.1 / 3.6.1.
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

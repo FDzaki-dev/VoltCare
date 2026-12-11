@@ -1,6 +1,7 @@
 package com.voltcare.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Intent
@@ -180,7 +181,12 @@ class MainActivity : ComponentActivity() {
      * kalau app belum di-whitelist dari battery optimization. Ini exemption resmi
      * via API standar Android (bukan intent OEM-spesifik yg tidak reliable).
      * Batch 1.0.22: prompt hanya sekali (lihat [claimPromptOnce]).
+     *
+     * Batch 1.0.38: `@SuppressLint("BatteryLife")` DISENGAJA. Lint BatteryLife memperingatkan kebijakan Google Play atas
+     * `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; VoltCare tidak didistribusikan lewat Play (rilis GitHub + updater internal)
+     * dan monitor baterai/alarm memang butuh pengecualian ini agar tidak dibunuh OEM. Perilaku tidak berubah.
      */
+    @SuppressLint("BatteryLife")
     private fun requestIgnoreBatteryOptimization() {
         try {
             val pm = getSystemService(PowerManager::class.java) ?: return
