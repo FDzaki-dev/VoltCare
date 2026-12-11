@@ -201,6 +201,40 @@ jobs:
           done
           if [ "$rrc" -ne 0 ]; then touch "$TDIR/resolve-failed"; fi
           timed_gradle static gradle-static.log STATIC_EXIT detekt lintDebug --continue --no-build-cache
+          # [Batch 1.0.53] Crash detektor lint Compose di Kotlin 2.2.21 (bukti run 52: `lintAnalyzeDebug` gagal, `ComposableCoroutineCreationDetector` ->
+          # "Provided Metadata instance has version 2.2.0, while maximum supported version is 2.0.0"; runtime-lint Compose 1.6.8 (BOM 2024.06) membaca metadata lewat
+          # kotlinx-metadata-jvm bawaan lint). Lint menyebut ID detektor penyebab ("disable \"ID\""). Bila lint crash: tulis `app/lint.xml` SEMENTARA (hanya di runner, tak masuk repo/ZIP)
+          # dengan `severity="ignore"` untuk ID yang disebut log, ulang `lintDebug` (maks 8 kali; tiap crash baru = ID baru); daftar ID tampil di laporan. Galat selain crash tak diulang.
+          # Rollback: hapus blok ini. Perbaikan permanen = naikkan Compose BOM (lint Compose terbaru memakai Kotlin Analysis API) di batch tersendiri.
+          LINT_DISABLED=""
+          if [ ! -f app/lint.xml ]; then
+            li=1
+            while [ "$li" -le 8 ]; do
+              if [ -f app/build/reports/lint-results-debug.xml ]; then break; fi
+              if ! grep -q 'Unexpected failure during lint analysis' gradle-static.log 2>/dev/null; then break; fi
+              lid=$(grep -o -m1 'disable "[A-Za-z0-9_]*"' gradle-static.log | head -n 1 | sed 's/^disable "//; s/"$//')
+              if [ -z "$lid" ]; then break; fi
+              case ",$LINT_DISABLED," in *",$lid,"*) break ;; esac
+              LINT_DISABLED="${LINT_DISABLED:+$LINT_DISABLED,}$lid"
+              echo "::warning::lintDebug crash (metadata Kotlin 2.2): detektor $lid dinonaktifkan sementara (percobaan $li)"
+              cp gradle-static.log "gradle-static-crash$li.log"
+              {
+                echo '<?xml version="1.0" encoding="UTF-8"?>'
+                echo '<lint>'
+                echo "$LINT_DISABLED" | tr ',' '\n' | while read -r one; do echo "    <issue id=\"$one\" severity=\"ignore\" />"; done
+                echo '</lint>'
+              } > app/lint.xml
+              timed_gradle "lintretry$li" gradle-static.log STATIC_EXIT lintDebug --continue --no-build-cache
+              li=$((li + 1))
+            done
+            rm -f app/lint.xml
+          fi
+          echo "$LINT_DISABLED" > "$TDIR/lint-disabled.txt"
+          if [ -n "$LINT_DISABLED" ]; then
+            LAST_STATIC=$(grep '^STATIC_EXIT=' gradle-exit.txt | tail -n 1)
+            { echo "$LAST_STATIC"; grep -v '^STATIC_EXIT=' gradle-exit.txt || true; } > gradle-exit.tmp
+            mv gradle-exit.tmp gradle-exit.txt
+          fi
           timed_gradle typed gradle-typed.log TYPED_EXIT detektDebug --continue --no-build-cache
           timed_gradle arch gradle-arch.log ARCH_EXIT testDebugUnitTest --tests "com.voltcare.app.ArchitectureTest" --continue --no-build-cache --no-configuration-cache
           timed_gradle spotbugs gradle-spotbugs.log SPOTBUGS_EXIT spotbugsDebug -Pvoltcare.spotbugs=true --continue --no-build-cache --no-configuration-cache
@@ -400,6 +434,11 @@ jobs:
             LINT_SUMMARY="lintDebug: NOT VERIFIED (lint-results-debug.xml tidak terbentuk; lihat kutipan log)"
             echo "Berkas $LINT_XML tidak ada." >> report-static.tmp
             NEED_STATIC_LOG=1
+          fi
+          LINT_DISABLED=$(tr -d '\n' < "$RUNNER_TEMP/ci-timing/lint-disabled.txt" 2>/dev/null)
+          if [ -n "$LINT_DISABLED" ]; then
+            LINT_SUMMARY="$LINT_SUMMARY [detektor lint DINONAKTIFKAN otomatis karena crash metadata Kotlin 2.2 (hasil lint tanpa detektor ini): $LINT_DISABLED]"
+            echo "Detektor lint dinonaktifkan sementara di CI (crash kotlinx-metadata lawas vs metadata Kotlin 2.2; log awal: gradle-static-crash*.log di runner): $LINT_DISABLED" >> report-static.tmp
           fi
           if [ "$NEED_STATIC_LOG" = "1" ] || [ "$STATIC_EXIT" != "0" ]; then
             { echo ""; excerpt gradle-static.log; } >> report-static.tmp

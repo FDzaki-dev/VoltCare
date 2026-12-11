@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.53] - 2026-12-12
+### Fixed
+- Workflow laporan (`android-artifact.yml`): CI run 52 membuktikan Kotlin 2.2.21 + KSP1 + Room terkompilasi, 57 tes lulus, peringatan kompilator 0, detekt 0, release sukses; hanya `lintDebug` crash (`Provided Metadata instance has version 2.2.0, while maximum supported version is 2.0.0`, detektor Compose runtime-lint 1.6.8). Kini bila lint crash dan log menyebut `disable "ID"`, CI menulis `app/lint.xml` sementara (hanya di runner) dan mengulang lint tanpa detektor itu (maks 8 kali); daftar ID tampil di RINGKASAN laporan.
+### Note
+- Build files, versi Kotlin/KSP, dan kode app sama dengan Batch 1.0.52. Perbaikan permanen = naikkan Compose BOM (batch tersendiri). SpotBugs: komposisi 3 temuan bergeser oleh bytecode Kotlin 2.2 (NavGraph.kt:114 hilang; GlassTheme.kt:156 baru), filter tidak diubah. NOT VERIFIED di runner.
+
 ## [v1.0.58-batch1.0.52] - 2026-12-11
 ### Fixed
 - Workflow laporan (`android-artifact.yml`): CI run 51 gagal sebelum kompilasi (`Plugin [id: 'com.google.devtools.ksp', version: '2.2.21-2.0.5'] was not found`, kelima invocation exit 1) padahal versinya ada di Maven Central; pola sama dengan run #134 (Batch 1.0.47). Kini `gradle help` dijalankan lebih dulu dan galat resolusi/jaringan diulang dengan `--refresh-dependencies` (maks 3 percobaan); hasilnya tampil di baris "Pra-resolusi Gradle" laporan.
