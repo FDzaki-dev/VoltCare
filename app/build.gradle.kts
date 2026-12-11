@@ -157,9 +157,11 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     // [Batch 1.0.1] ArchUnit core (JUnit4 polos, report-only) -- dipakai ArchitectureTest.kt; lihat android-artifact.yml. Versi 1.3.0 = baseline
-    // Sortify sebelum dinaikkan ke 1.5.1 (Batch 1.0.56 Sortify, hanya demi lint NewerVersionAvailable); 1.5.1 belum terbukti membaca Kotlin 1.9.24.
-    // Rollback: hapus baris ini dan app/src/test/java/com/voltcare/app/ArchitectureTest.kt.
-    testImplementation("com.tngtech.archunit:archunit:1.3.0")
+    // Sortify sebelum dinaikkan ke 1.5.1 (Batch 1.0.56 Sortify, hanya demi lint NewerVersionAvailable).
+    // Batch 1.0.45 (lint tahap 7): 1.3.0 -> 1.5.1 (versi yang disarankan lint run 44). HANYA classpath tes unit; APK/kode app/runtime tak berubah.
+    // 1.5.1 belum terbukti membaca kelas Kotlin 1.9.24 VoltCare: bukti = ARCHUNIT_STATUS=OK dan CLASSES>0 di laporan CI run 45.
+    // Rollback: kembalikan 1.3.0 (hapus seluruh dependensi ini + app/src/test/java/com/voltcare/app/ArchitectureTest.kt hanya bila ArchUnit dilepas).
+    testImplementation("com.tngtech.archunit:archunit:1.5.1")
     // Batch 1.0.38 (lint GradleDependency tahap 1): dua dependensi androidTest dinaikkan ke versi yang disarankan lint (1.3.0 / 3.7.0).
     // Belum ada src/androidTest dan CI tidak membangun varian androidTest, jadi tak memengaruhi APK/tes unit. Rollback: kembalikan 1.2.1 / 3.6.1.
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

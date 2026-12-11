@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.45] - 2026-12-11
+### Changed
+- Lint `NewerVersionAvailable` tahap 7: ArchUnit (dependensi tes unit) 1.3.0 -> 1.5.1. Hanya classpath tes; APK dan kode app tidak berubah.
+### Note
+- CI run 44 (Batch 1.0.44) VERIFIED: semua alat exit 0, lint 17, 57 tes lulus, peringatan kompilator 0, SpotBugs 2 = baseline NavGraph. Hasil rilis build 132 tidak ada di laporan (belum selesai saat dirakit). Berkas: `app/build.gradle.kts` (Protected, edit parsial). versionName tetap 1.0.58. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.44] - 2026-12-11
 ### Fixed
 - Rilis build 131 merah padahal kompilasi sukses: langkah `Publish GitHub Release` gagal karena GitHub membalas halaman "Unicorn! We couldn't respond to your request in time" (timeout sisi GitHub). `release.yml` kini mencoba ulang Publish sekali (jeda 30 detik); kegagalan menetap tetap membuat job merah.
