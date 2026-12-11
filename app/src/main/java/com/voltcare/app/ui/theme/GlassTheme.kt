@@ -134,6 +134,10 @@ internal fun GlassBackdrop(enabled: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current.applicationContext
     var sizePx by remember { mutableStateOf(IntSize.Zero) }
     val reveal = remember { Animatable(0f) }
+    // Batch 1.0.48: lint `ProduceStateDoesNotAssignValue` (Error) muncul sejak Batch 1.0.46 (Kotlin 1.9.24 -> 2.0.21) pada sumber yang SAMA dengan run 45
+    // (0 error), padahal lambda di bawah menetapkan `value` di tiga cabang (null, cache, hasil render). Diduga salah baca analisis lint pada mode K2
+    // (inferensi: satu-satunya variabel yang berubah = versi Kotlin). Hanya isu ini, hanya di deklarasi ini; perilaku tak berubah. Rollback: hapus anotasi.
+    @Suppress("ProduceStateDoesNotAssignValue")
     val rendered = produceState<ImageBitmap?>(initialValue = null, enabled, sizePx) {
         val w = sizePx.width
         val h = sizePx.height

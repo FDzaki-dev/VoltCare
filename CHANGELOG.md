@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.48] - 2026-12-11
+### Fixed
+- Lint error baru `ProduceStateDoesNotAssignValue` di `GlassTheme.kt` (latar tema Glass) sejak toolchain Kotlin 2.0.21: peringatan palsu (lambda `produceState` menetapkan `value` di semua cabang), ditekan hanya pada satu deklarasi dengan alasan tertulis. Perilaku app tidak berubah.
+### Note
+- CI run 47 (Batch 1.0.47) VERIFIED: KSP 2.0.21-1.0.28 ter-resolve, kompilasi debug di Kotlin 2.0.21 sukses, peringatan kompilator 0, detekt 0, ArchUnit 10/0, 57 tes lulus. SpotBugs 2 -> 3 (baseline `NavGraph.kt`, bytecode K2; filter tidak diperlebar). Hasil rilis commit 47 belum terlihat saat laporan dirakit. Berkas: `GlassTheme.kt`. versionName tetap 1.0.58. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.47] - 2026-12-11
 ### Fixed
 - Rilis run #134 (Batch 1.0.46) merah di resolusi plugin Gradle: `com.google.devtools.ksp` 2.0.21-1.0.28 "was not found" padahal versi itu ada di Maven Central. `release.yml` kini mengulang percobaan Gradle SEKALI (jeda 20 detik, `--refresh-dependencies`) bila galat resolusi/jaringan; galat kompilasi tidak diulang.
