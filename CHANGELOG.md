@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.37] - 2026-12-11
+### Added
+- Laporan Debug "Frame UI" kini memuat riwayat 5 peluncuran terakhir: waktu, build, frame pertama, dan ukuran kode AOT yang terpeta di proses (`kode-aot=0KB` = belum terkompilasi) - bukti objektif apakah warm-up AOT benar-benar mempercepat cold start berikutnya.
+- Hitung frame "tersendat" (jeda 20-100 ms antar-frame saat merender) dan tiga fase teratas penyebab frame lambat.
+### Changed
+- Label jank dijelaskan sebagai latensi (>2x deadline platform); hasil snapshot 11 Des 18:00 membuktikan kadens 120 Hz (1554 dari 1673 frame >=105 Hz).
+### Note
+- Berkas: `util/PerfGuard.kt`, `PerfGuardTest.kt`. Tidak ada perubahan perilaku UI. versionName tetap 1.0.58. NOT VERIFIED di CI dan device.
+
 ## [v1.0.58-batch1.0.36] - 2026-12-11
 ### Fixed
 - Temuan CI run 35 dari kode Batch 1.0.35: detekt `InstanceOfCheckForException` (`AotWarmup`) dan 5x SpotBugs `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` (`HighRefreshRate`/`FrameJankMonitor`, pola `object` Kotlin; filter dibatasi ke 3 kelas di `config/spotbugs/exclude.xml`).

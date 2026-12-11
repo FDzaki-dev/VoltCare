@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -68,6 +69,7 @@ internal object FrameJankMath {
     private const val HIGH_MAX_NS = 9_500_000L
     private const val MID_MAX_NS = 13_000_000L
     private const val LOW_MAX_NS = 20_000_000L
+    private const val STALL_MAX_NS = 100_000_000L
 
     /**
      * Durasi frame yang DIHARAPKAN platform (`FrameMetrics.DEADLINE`, API 31+) pada refresh rate frame itu sendiri. Nilai bisa
@@ -85,15 +87,48 @@ internal object FrameJankMath {
 
     /**
      * Kelas kadens dari selisih intended-vsync dua frame BERURUTAN (bukti refresh rate nyata saat merender, bukan permintaan):
-     * 0 = >=105 Hz, 1 = 77-105 Hz, 2 = 50-77 Hz, -1 = bukan kadens kontinu (jeda/frame terlewat).
+     * 0 = >=105 Hz, 1 = 77-105 Hz, 2 = 50-77 Hz, 3 = TERSENDAT (jeda 20-100 ms = beberapa vsync terlewat saat merender),
+     * -1 = bukan kadens (frame pertama, atau jeda > 100 ms = layar diam/stall berat).
      */
     fun cadenceBucket(deltaNs: Long): Int = when {
         deltaNs <= 0L -> -1
         deltaNs <= HIGH_MAX_NS -> 0
         deltaNs <= MID_MAX_NS -> 1
         deltaNs <= LOW_MAX_NS -> 2
+        deltaNs <= STALL_MAX_NS -> 3
         else -> -1
     }
+}
+
+/**
+ * Bukti per-peluncuran (murni, bisa diuji): ukuran segmen KODE hasil kompilasi AOT milik app yang terpeta di proses
+ * (`/proc/self/maps`, baris `r-xp` pada `<paket>...base.odex`; filter `verify` = tanpa kode = 0 KB) dan riwayat peluncuran
+ * terakhir (frame pertama + ukuran kode AOT) agar efek AOT pada cold start KEDUA terbukti, bukan diasumsikan.
+ */
+internal object LaunchEvidence {
+    private const val BYTES_PER_KB = 1024L
+    private const val HEX_RADIX = 16
+    private const val SEPARATOR = " | "
+
+    fun appOdexTextKb(mapsLines: Sequence<String>, packageName: String): Long =
+        mapsLines
+            .filter { it.contains(" r-xp ") && it.contains(packageName) && it.contains(".odex") }
+            .sumOf { rangeBytes(it) } / BYTES_PER_KB
+
+    private fun rangeBytes(mapsLine: String): Long {
+        val range = mapsLine.substringBefore(' ')
+        val start = range.substringBefore('-').toLongOrNull(HEX_RADIX) ?: return 0L
+        val end = range.substringAfter('-').toLongOrNull(HEX_RADIX) ?: return 0L
+        return if (end > start) end - start else 0L
+    }
+
+    fun formatEntry(time: String, build: String, firstFrameMs: Long, odexTextKb: Long): String =
+        "$time b$build awal=${firstFrameMs}ms kode-aot=${odexTextKb}KB"
+
+    fun appendHistory(existing: String?, entry: String, max: Int): String =
+        ((existing?.split(SEPARATOR)?.filter { it.isNotBlank() } ?: emptyList()) + entry)
+            .takeLast(max)
+            .joinToString(SEPARATOR)
 }
 
 private const val PERF_TAG = "VoltCarePerf"
@@ -256,7 +291,11 @@ object FrameJankMonitor {
     private const val DEFAULT_HZ = 60f
     private const val NS_PER_MS = 1_000_000L
     private const val PERCENT = 100.0
-    private const val CADENCE_BUCKETS = 3
+    private const val CADENCE_BUCKETS = 4
+    private const val TOP_PHASES = 3
+    private const val PREFS = "voltcare_prefs"
+    private const val KEY_LAUNCH_HISTORY = "perf_launch_hist"
+    private const val MAX_LAUNCH_HISTORY = 5
 
     private val phaseIds = intArrayOf(
         FrameMetrics.INPUT_HANDLING_DURATION,
@@ -280,6 +319,9 @@ object FrameJankMonitor {
     private var firstFrameNs = -1L
     private var loggedCount = 0
     private var lastIntendedVsync = 0L
+
+    @Volatile
+    private var appContext: Context? = null
     private val phaseCounts = LongArray(phaseIds.size)
     private val cadenceCounts = LongArray(CADENCE_BUCKETS)
 
@@ -300,6 +342,7 @@ object FrameJankMonitor {
                 thread = current
                 Handler(current.looper)
             }
+            appContext = window.context.applicationContext
             window.addOnFrameMetricsAvailableListener(listener, handler)
         } catch (e: Throwable) {
             Log.w(PERF_TAG, "Gagal memasang monitor frame: ${e.javaClass.simpleName}")
@@ -347,10 +390,14 @@ object FrameJankMonitor {
                 }
             }
         }
+        var firstOfProcess = false
         val shouldLog = synchronized(lock) {
             frames++
             droppedFrames += dropped
-            if (isFirst && firstFrameNs < 0L) firstFrameNs = total
+            if (isFirst && firstFrameNs < 0L) {
+                firstFrameNs = total
+                firstOfProcess = true
+            }
             if (total > worstNs) worstNs = total
             if (total >= FROZEN_NS) frozenFrames++
             if (bucket >= 0) cadenceCounts[bucket]++
@@ -362,9 +409,26 @@ object FrameJankMonitor {
             if (log) loggedCount++
             log
         }
+        if (firstOfProcess) recordLaunch(total / NS_PER_MS)
         if (shouldLog) {
             val phase = if (worstPhase >= 0) "${phaseNames[worstPhase]}(${worstPhaseNs / NS_PER_MS}ms)" else "n/a"
             Log.w(PERF_TAG, "frame lambat ${total / NS_PER_MS}ms fase=$phase anggaran=${budget / NS_PER_MS}ms pertama=$isFirst drop=$dropped")
+        }
+    }
+
+    /** Sekali per proses (frame pertama, thread latar): catat frame pertama + ukuran kode AOT yang terpeta ke riwayat peluncuran. */
+    private fun recordLaunch(firstFrameMs: Long) {
+        val context = appContext ?: return
+        try {
+            val kb = File("/proc/self/maps").useLines { LaunchEvidence.appOdexTextKb(it, context.packageName) }
+            val entry = LaunchEvidence.formatEntry(
+                LogcatAnalyzer.formatTime(System.currentTimeMillis()), BuildConfig.CI_RUN_NUMBER, firstFrameMs, kb
+            )
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val history = LaunchEvidence.appendHistory(prefs.getString(KEY_LAUNCH_HISTORY, null), entry, MAX_LAUNCH_HISTORY)
+            prefs.edit().putString(KEY_LAUNCH_HISTORY, history).apply()
+        } catch (e: Exception) {
+            Log.w(PERF_TAG, "Gagal mencatat riwayat peluncuran: ${e.javaClass.simpleName}")
         }
     }
 
@@ -375,15 +439,18 @@ object FrameJankMonitor {
         } else {
             val percent = String.format(Locale.US, "%.1f", jankyFrames * PERCENT / frames)
             val first = if (firstFrameNs >= 0L) "${firstFrameNs / NS_PER_MS}ms" else "n/a"
-            var dominant = "n/a"
-            if (jankyFrames > 0L) {
-                var best = 0
-                for (i in phaseCounts.indices) if (phaseCounts[i] > phaseCounts[best]) best = i
-                dominant = "${phaseNames[best]}(${phaseCounts[best]}x)"
-            }
-            "frame=$frames janky=$jankyFrames ($percent%) beku=$frozenFrames drop=$droppedFrames " +
+            val dominant = phaseCounts.indices
+                .filter { phaseCounts[it] > 0L }
+                .sortedByDescending { phaseCounts[it] }
+                .take(TOP_PHASES)
+                .joinToString(",") { "${phaseNames[it]}(${phaseCounts[it]}x)" }
+                .ifEmpty { "n/a" }
+            val history = appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                ?.getString(KEY_LAUNCH_HISTORY, null) ?: "n/a"
+            "frame=$frames janky(>2x deadline, latensi)=$jankyFrames ($percent%) beku=$frozenFrames drop=$droppedFrames " +
                 "terburuk=${worstNs / NS_PER_MS}ms frame-pertama=$first fase-dominan=$dominant " +
-                "kadens(>=105Hz/77-105Hz/50-77Hz)=${cadenceCounts[0]}/${cadenceCounts[1]}/${cadenceCounts[2]}"
+                "kadens(>=105Hz/77-105Hz/50-77Hz/tersendat20-100ms)=" +
+                "${cadenceCounts[0]}/${cadenceCounts[1]}/${cadenceCounts[2]}/${cadenceCounts[3]} peluncuran=[$history]"
         }
     }
 }

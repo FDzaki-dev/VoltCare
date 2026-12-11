@@ -1,6 +1,7 @@
 package com.voltcare.app
 
 import com.voltcare.app.util.FrameJankMath
+import com.voltcare.app.util.LaunchEvidence
 import com.voltcare.app.util.ModeSpec
 import com.voltcare.app.util.RefreshRatePolicy
 import org.junit.Assert.assertEquals
@@ -100,9 +101,41 @@ class PerfGuardTest {
         assertEquals(0, FrameJankMath.cadenceBucket(6_900_000L))
         assertEquals(1, FrameJankMath.cadenceBucket(11_111_111L))
         assertEquals(2, FrameJankMath.cadenceBucket(16_666_667L))
-        assertEquals(-1, FrameJankMath.cadenceBucket(33_333_333L))
+        assertEquals(2, FrameJankMath.cadenceBucket(20_000_000L))
+        assertEquals(3, FrameJankMath.cadenceBucket(20_000_001L))
+        assertEquals(3, FrameJankMath.cadenceBucket(33_333_333L))
+        assertEquals(3, FrameJankMath.cadenceBucket(100_000_000L))
+        assertEquals(-1, FrameJankMath.cadenceBucket(100_000_001L))
+        assertEquals(-1, FrameJankMath.cadenceBucket(2_000_000_000L))
         assertEquals(-1, FrameJankMath.cadenceBucket(0L))
         assertEquals(-1, FrameJankMath.cadenceBucket(-5L))
+    }
+
+    @Test
+    fun kodeAotHanyaDihitungDariSegmenOdexAppSendiri() {
+        val pkg = "com.voltcare.app"
+        val lines = sequenceOf(
+            "70a0000000-70a0100000 r--p 00000000 fe:00 123 /data/app/~~x==/$pkg-y==/oat/arm64/base.odex",
+            "70a0100000-70a0500000 r-xp 00100000 fe:00 123 /data/app/~~x==/$pkg-y==/oat/arm64/base.odex",
+            "70b0000000-70b0800000 r-xp 00000000 fe:00 9 /system/framework/arm64/boot-framework.oat",
+            "70c0000000-70c0100000 r-xp 00000000 fe:00 7 /data/app/~~z==/com.other.app-q==/oat/arm64/base.odex"
+        )
+        assertEquals(4096L, LaunchEvidence.appOdexTextKb(lines, pkg))
+        val verifyOnly = sequenceOf("70a0000000-70a0100000 r--p 00000000 fe:00 123 /data/app/~~x==/$pkg-y==/oat/arm64/base.odex")
+        assertEquals(0L, LaunchEvidence.appOdexTextKb(verifyOnly, pkg))
+        assertEquals(0L, LaunchEvidence.appOdexTextKb(sequenceOf("rusak r-xp $pkg base.odex"), pkg))
+    }
+
+    @Test
+    fun riwayatPeluncuranDibatasiDanBerurut() {
+        assertEquals(
+            "2026-12-11 18:00:10 b124 awal=203ms kode-aot=0KB",
+            LaunchEvidence.formatEntry("2026-12-11 18:00:10", "124", 203L, 0L)
+        )
+        val one = LaunchEvidence.appendHistory(null, "a", 2)
+        assertEquals("a", one)
+        assertEquals("a | b", LaunchEvidence.appendHistory(one, "b", 2))
+        assertEquals("b | c", LaunchEvidence.appendHistory("a | b", "c", 2))
     }
 
     @Test
