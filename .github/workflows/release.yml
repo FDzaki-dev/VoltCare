@@ -56,9 +56,13 @@ jobs:
           gradle-version: "8.13"
           cache-disabled: true
 
+      # [Batch 1.0.47] Prefix v1 -> v2: run #134 (Batch 1.0.46) gagal di resolusi plugin KSP 2.0.21-1.0.28 padahal penanda plugin itu ADA di Maven Central
+      # (terbit 15 Nov 2024) = pencarian 'tidak ditemukan' sesaat. Langkah simpan lama berjalan juga setelah build GAGAL, jadi hasil 'tidak ada' itu bisa
+      # ikut tersimpan di cache v1 (Gradle menyimpan modul 'tidak ada' sekitar 24 jam) dan kembali lewat HIT persis/prefix pada commit dengan hash berkas
+      # build yang sama. v2 = mulai bersih (build pertama dingin, sekali). Rollback: kembalikan `v1` di kunci + restore-keys.
       - name: Hitung kunci cache Gradle (hash berkas build)
         id: cache_key
-        run: echo "key=gradle-v1-release-${{ hashFiles('*.gradle.kts', 'app/*.gradle.kts', 'gradle.properties') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=gradle-v2-release-${{ hashFiles('*.gradle.kts', 'app/*.gradle.kts', 'gradle.properties') }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore Gradle cache
         id: gradle_cache
@@ -69,7 +73,7 @@ jobs:
             ~/.gradle/caches
           key: ${{ steps.cache_key.outputs.key }}
           restore-keys: |
-            gradle-v1-release-
+            gradle-v2-release-
 
       # Diekstrak lebih awal (sebelum build) agar tetap tersedia untuk penamaan
       # artifact log_fail_<version>_<run-number> walau compile gagal di step berikutnya.
@@ -157,13 +161,28 @@ jobs:
           }
           PERL
           GH_MB=$(du -sm "$HOME/.gradle/caches" 2>/dev/null | cut -f1)
+          # [Batch 1.0.47] Coba-ulang SEKALI bila percobaan 1 gagal karena resolusi/jaringan (pola di bawah): jeda 20 dtk, lalu `--refresh-dependencies`
+          # (mengabaikan cache metadata 'modul tidak ada'). Galat kompilasi biasa tidak cocok pola -> TIDAK diulang. `gradle-build.log` = percobaan TERAKHIR
+          # (semua penghitung di bawah membacanya); log percobaan 1 disimpan sebagai `gradle-build-attempt1.log` hanya bila ada coba-ulang.
+          run_gradle() {
+            if command -v perl > /dev/null 2>&1; then
+              gradle :app:assembleRelease --no-daemon --stacktrace "$@" 2>&1 | tee -p gradle-build.log | perl "$TDIR/task-gaps.pl" "$TDIR/tasks-release.txt"
+              return "${PIPESTATUS[0]}"
+            fi
+            gradle :app:assembleRelease --no-daemon --stacktrace "$@" 2>&1 | tee gradle-build.log
+            return "${PIPESTATUS[0]}"
+          }
           T0=$(date +%s)
-          if command -v perl > /dev/null 2>&1; then
-            gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -p gradle-build.log | perl "$TDIR/task-gaps.pl" "$TDIR/tasks-release.txt"
-            RC=${PIPESTATUS[0]}
-          else
-            gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle-build.log
-            RC=${PIPESTATUS[0]}
+          ATTEMPTS=1
+          run_gradle
+          RC=$?
+          if [ "$RC" != "0" ] && grep -q -E 'was not found in any of the following sources|Could not resolve|Could not GET|Could not HEAD|Could not get resource|Read timed out|Connection reset|Remote host terminated|Received status code 5[0-9][0-9]|Premature end of Content-Length' gradle-build.log 2>/dev/null; then
+            echo "::warning::Galat resolusi/jaringan di percobaan 1 (exit $RC); coba ulang sekali dengan --refresh-dependencies setelah jeda 20 dtk."
+            cp gradle-build.log gradle-build-attempt1.log
+            sleep 20
+            ATTEMPTS=2
+            run_gradle --refresh-dependencies
+            RC=$?
           fi
           T1=$(date +%s)
           RC=${RC:-1}
@@ -183,6 +202,7 @@ jobs:
             echo "Hasil: $RESULT"
             echo "Versi: ${VERSION_NAME:-n/a} · run #${GITHUB_RUN_NUMBER:-n/a} · commit ${GITHUB_SHA:-n/a}"
             echo "Gradle assembleRelease (wall-clock): ${SECS}s · ${BL:-baris BUILD tak ada}"
+            if [ "${ATTEMPTS:-1}" = "2" ]; then echo "Percobaan Gradle: 2 (percobaan 1 gagal galat resolusi/jaringan -> diulang dengan --refresh-dependencies; log percobaan 1 = gradle-build-attempt1.log)"; else echo "Percobaan Gradle: 1"; fi
             echo "Task: total $TOT (jalan $((TOT - UTD - FCC)), up-to-date $UTD, dari-cache $FCC)"
             echo "Runner: $(nproc 2>/dev/null || echo '?') vCPU, $(free -m 2>/dev/null | awk '/^Mem:/ {print $2}') MB RAM"
             echo "Cache Gradle: $CACHE_STATE"
@@ -234,6 +254,7 @@ jobs:
           name: log_fail_${{ steps.version.outputs.version }}_${{ github.run_number }}
           path: |
             gradle-build.log
+            gradle-build-attempt1.log
             build-timing.txt
           retention-days: 7
           if-no-files-found: warn
@@ -357,6 +378,9 @@ jobs:
       # Gerbang ukuran: < 200 MB = restore/unduhan jelas tak lengkap -> JANGAN simpan (entri rusak akan jadi `restore-keys` run berikutnya).
       # Tak disimpan bila restore HIT persis (hash berkas build sama) atau run dibatalkan. Berjalan juga setelah build/Release gagal
       # (`!cancelled()`): dependensi yang sudah terunduh tetap berguna. `continue-on-error`: cache tak boleh menggagalkan job rilis.
+      # [Batch 1.0.47] KOREKSI: kini hanya bila langkah build SUKSES (`steps.build.outcome == 'success'`); build gagal tidak lagi menyimpan cache (hasil pencarian
+      # 'tidak ada' dari run gagal ikut tersimpan dan mengulang kegagalan yang sama pada commit dengan hash berkas build sama). Konsekuensi: build dingin yang
+      # gagal tidak menyisakan dependensi terunduh. Rollback: hapus syarat `steps.build.outcome == 'success'`.
       - name: Ukur cache Gradle + hentikan daemon (sebelum simpan)
         id: cache_prep
         if: ${{ !cancelled() }}
@@ -375,7 +399,7 @@ jobs:
           echo "Cache Gradle release: ${MB} MB sebelum simpan; restore = ${{ steps.gradle_cache.outputs.cache-hit == 'true' && 'HIT persis (tidak disimpan ulang)' || 'bukan HIT persis' }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save Gradle cache
-        if: ${{ !cancelled() && steps.cache_prep.outputs.save == 'true' && steps.gradle_cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.cache_prep.outputs.save == 'true' && steps.gradle_cache.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v5
         with:

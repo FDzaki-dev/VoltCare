@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.47] - 2026-12-11
+### Fixed
+- Rilis run #134 (Batch 1.0.46) merah di resolusi plugin Gradle: `com.google.devtools.ksp` 2.0.21-1.0.28 "was not found" padahal versi itu ada di Maven Central. `release.yml` kini mengulang percobaan Gradle SEKALI (jeda 20 detik, `--refresh-dependencies`) bila galat resolusi/jaringan; galat kompilasi tidak diulang.
+### Changed
+- Kunci cache Gradle rilis `gradle-v1-release-` -> `gradle-v2-release-` (build pertama dingin sekali); cache hanya disimpan bila build sukses (sebelumnya juga setelah build gagal, sehingga hasil "modul tidak ada" bisa ikut tersimpan). `build-timing.txt` memuat baris `Percobaan Gradle`; artifact `log_fail_*` memuat log percobaan 1 bila ada.
+### Note
+- Akar "tidak ditemukan" sesaat adalah inferensi dari bukti (penanda plugin ada di Maven Central, tag ada di google/ksp), bukan hasil reproduksi. Berkas: `.github/workflows/release.yml` (Protected, edit parsial). Kode app, `build.gradle.kts`, versi Kotlin/KSP tidak berubah. versionName tetap 1.0.58. NOT VERIFIED di runner.
+
 ## [v1.0.58-batch1.0.46] - 2026-12-11
 ### Changed
 - Toolchain (lint tahap 8): Kotlin 1.9.24 -> 2.0.21 (K2), plugin Compose compiler 2.0.21 menggantikan `composeOptions` (strong skipping dimatikan agar perilaku UI sama), KSP 2.0.21-1.0.28, detekt 1.23.8. Kode app, library, dan tes tidak diubah.
