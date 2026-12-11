@@ -105,6 +105,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
+    // Batch 1.0.35: memasang baseline profile (src/main/baseline-prof.txt) agar kode app ter-AOT pada install sideload/updater.
+    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
     // Batch 1.0.17 (#42): collectAsStateWithLifecycle; versi sejajar lifecycle-runtime-ktx/viewmodel-compose.
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.4")

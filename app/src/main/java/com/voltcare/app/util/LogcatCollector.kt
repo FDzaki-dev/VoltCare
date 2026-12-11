@@ -396,6 +396,10 @@ object LogcatCollector {
             val night = (c.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             "fontScale=${c.fontScale} dpi=${c.densityDpi} ${c.screenWidthDp}x${c.screenHeightDp}dp gelap=$night"
         }
+        // Batch 1.0.35: pengaman performa (lihat PerfGuard.kt) - bukti jank cold start & refresh rate di tiap laporan.
+        add("Refresh rate") { HighRefreshRate.summary(context) }
+        add("Frame UI") { FrameJankMonitor.summary() }
+        add("AOT warm-up") { AotWarmup.summary(context) }
         add("Lokal & zona waktu") { "${Locale.getDefault()} ${TimeZone.getDefault().id}" }
         return out
     }

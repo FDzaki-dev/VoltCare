@@ -10,16 +10,29 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.Choreographer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStarted
 import com.voltcare.app.navigation.VoltCareNavGraph
 import com.voltcare.app.service.BatteryMonitorService
 import com.voltcare.app.ui.theme.VoltCareTheme
+import com.voltcare.app.util.AotWarmup
 import com.voltcare.app.util.AutostartHelper
+import com.voltcare.app.util.CrashLogger
+import com.voltcare.app.util.FrameJankMonitor
+import com.voltcare.app.util.HighRefreshRate
 import com.voltcare.app.util.RecentsHelper
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 
 class MainActivity : ComponentActivity() {
 
@@ -35,23 +48,71 @@ class MainActivity : ComponentActivity() {
 
         super.onCreate(savedInstanceState)
 
+        // Batch 1.0.35: frame pertama TIDAK boleh menunggu kerja non-UI (bukti snapshot debug 11 Des 2026: 30-43 frame
+        // terlewat tepat saat komposisi pertama; startForegroundService + 5 prompt dulu dijalankan sebelum setContent).
+        setContent {
+            VoltCareTheme {
+                VoltCareNavGraph()
+            }
+        }
+        FrameJankMonitor.attach(window)
+        scheduleDeferredStartup()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Batch 1.0.35: minta mode layar refresh rate tertinggi (idempoten; lihat HighRefreshRate).
+        HighRefreshRate.apply(this)
+    }
+
+    override fun onDestroy() {
+        FrameJankMonitor.detach(window)
+        super.onDestroy()
+    }
+
+    /**
+     * Batch 1.0.35: kerja yang dulu berjalan sebelum `setContent` kini menunggu frame pertama selesai digambar
+     * ([SETTLE_FRAMES] frame, maks. [FIRST_FRAME_WAIT_MS]) + [POST_FRAME_DELAY_MS], lalu berjalan dengan urutan SAMA.
+     * Dibatalkan otomatis bila Activity dihancurkan (lifecycleScope).
+     */
+    private fun scheduleDeferredStartup() {
+        lifecycleScope.launch {
+            lifecycle.withStarted { }
+            withTimeoutOrNull(FIRST_FRAME_WAIT_MS) {
+                repeat(SETTLE_FRAMES) { awaitNextFrame() }
+            }
+            delay(POST_FRAME_DELAY_MS)
+            runDeferredStartup()
+        }
+    }
+
+    private suspend fun awaitNextFrame() = suspendCancellableCoroutine<Unit> { cont ->
+        val choreographer = Choreographer.getInstance()
+        val callback = Choreographer.FrameCallback { cont.resume(Unit) }
+        choreographer.postFrameCallback(callback)
+        cont.invokeOnCancellation { choreographer.removeFrameCallback(callback) }
+    }
+
+    private fun runDeferredStartup() {
         // Batch 1.0.20: terapkan pilihan saklar "Sembunyikan dari Recent Apps" ke task ini.
         RecentsHelper.applySaved(this)
 
         // Batch 1.0.22: HARUS sebelum prompt di bawah (membaca flag lama sebelum promptAutostartIfNeeded() menyetelnya).
         migratePromptFlagsIfNeeded()
+        // Batch 1.0.35: warm-up AOT sekali per build (butuh Shizuku; berjalan di Dispatchers.IO, tertunda 20 dtk).
+        AotWarmup.launchIfNeeded(applicationContext)
+
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            // Activity sudah di latar: layanan monitor tetap dijamin hidup, prompt Settings tidak ditampilkan.
+            startMonitorService()
+            return
+        }
         ensureNotificationPermissionThenStartService()
         requestIgnoreBatteryOptimization()
         promptAutostartIfNeeded()
         requestExactAlarmPermission()
         requestDndAccessIfNeeded()
         requestFullScreenIntentAccessIfNeeded()
-
-        setContent {
-            VoltCareTheme {
-                VoltCareNavGraph()
-            }
-        }
     }
 
     private fun ensureNotificationPermissionThenStartService() {
@@ -229,11 +290,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startMonitorService() {
-        val intent = Intent(this, BatteryMonitorService::class.java)
-        ContextCompat.startForegroundService(this, intent)
+        // Batch 1.0.35: dijalankan setelah jeda; bila Activity sudah di latar, OS bisa menolak start FGS - jangan crash.
+        try {
+            val intent = Intent(this, BatteryMonitorService::class.java)
+            ContextCompat.startForegroundService(this, intent)
+        } catch (e: Exception) {
+            CrashLogger.logCaught(applicationContext, "MainActivity.startMonitorService", e)
+        }
     }
 
     private companion object {
+        // Batch 1.0.35: penundaan kerja non-UI sampai setelah frame pertama (lihat scheduleDeferredStartup()).
+        const val FIRST_FRAME_WAIT_MS = 2_000L
+        const val POST_FRAME_DELAY_MS = 400L
+        const val SETTLE_FRAMES = 2
+
         // Batch 1.0.22: flag "prompt sudah pernah ditampilkan" di voltcare_prefs (lihat claimPromptOnce()).
         const val PROMPT_BATTERY_OPT = "battery_opt_prompted"
         const val PROMPT_EXACT_ALARM = "exact_alarm_prompted"

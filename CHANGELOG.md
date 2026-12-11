@@ -1,6 +1,18 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.35] - 2026-12-11
+### Fixed
+- Jank saat membuka app (30-43 frame terlewat di tiap cold start setelah install, bukti Laporan Debug 11 Des): kerja non-UI (`startForegroundService`, prompt izin, `RecentsHelper`) tidak lagi berjalan sebelum frame pertama - ditunda sampai 2 frame pertama selesai (maks. 2 dtk) + 400 ms dengan urutan yang sama; bagian bawah Dashboard dikomposisi satu bagian per frame.
+- Baseline profile (`baseline-prof.txt` + `profileinstaller`) agar kode app ter-AOT tanpa menunggu JIT; warm-up AOT sekali per build lewat Shizuku (`cmd package compile -f -m speed`, hanya bila izin Shizuku siap).
+### Added
+- App kini meminta mode layar refresh rate tertinggi pada resolusi yang sama (`preferredDisplayModeId`), memverifikasinya 1,5 dtk kemudian, dan di Android 15+ meminta kategori frame-rate tinggi bila layar masih lebih rendah. Sistem/OEM/pengaturan layar tetap berwenang.
+- Pengaman berlapis: `FrameJankMonitor` (frame janky/beku, frame pertama, fase dominan; frame >= 100 ms ke logcat `VoltCarePerf`), tiga baris baru di Laporan Debug (Refresh rate, Frame UI, AOT warm-up), dan `PerfGuardTest` (logika murni + pagar sumber agar lapisan ini tidak hilang diam-diam).
+### Changed
+- `MainActivity.startMonitorService()` kini try/catch (+ `CrashLogger.logCaught`) karena berjalan setelah jeda.
+### Note
+- Berkas: `baseline-prof.txt`, `app/build.gradle.kts` (Protected, edit parsial), `util/PerfGuard.kt`, `MainActivity.kt` (Protected, edit parsial), `DashboardScreen.kt`, `LogcatCollector.kt`, `PerfGuardTest.kt`. versionName tetap 1.0.58. NOT VERIFIED di CI dan device.
+
 ## [v1.0.58-batch1.0.34] - 2026-12-11
 ### Fixed
 - Build release Batch 1.0.33 gagal kompilasi (`NavGraph.kt`, 16 galat "This foundation API is experimental"): `HorizontalPager`/`PagerState` masih eksperimental di Compose foundation 1.6.x. Ditambahkan `@OptIn(ExperimentalFoundationApi::class)` pada `VoltCareNavGraph` dan `TabPager`. Tidak ada perubahan perilaku; fitur geser antar tab sama dengan Batch 1.0.33.

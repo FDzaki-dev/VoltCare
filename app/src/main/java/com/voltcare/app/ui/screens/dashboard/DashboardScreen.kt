@@ -35,10 +35,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -131,19 +135,56 @@ fun DashboardScreen(
         VcSectionLabel("Kondisi Baterai")
         MetricGrid(state)
 
-        VcSectionLabel("Aksi Cepat")
-        QuickActionsCard(
+        DashboardLowerSections(
             calibrating = calibrating,
             onStartCalibration = { viewModel.startCalibration() },
             onOpenStressTest = onOpenStressTest
         )
+    }
+}
 
+/** Batch 1.0.35: jumlah tahap komposisi bertahap bagian bawah Dashboard (satu bagian per frame). */
+private const val DASH_LOWER_STAGES = 4
+
+/**
+ * Batch 1.0.35: bagian di bawah "Kondisi Baterai" dikomposisi SATU BAGIAN PER FRAME setelah frame pertama (bukti snapshot
+ * debug 11 Des 2026: 30-43 frame terlewat saat komposisi pertama pada cold start). Setelah selesai sekali, penanda
+ * `rememberSaveable` membuat rotasi/kembali ke tab langsung menampilkan semuanya (tanpa kedip bertahap).
+ * Dipisah menjadi composable sendiri agar perubahan tahap hanya me-recompose fungsi ini, bukan seluruh Dashboard.
+ */
+@Composable
+private fun DashboardLowerSections(
+    calibrating: Boolean,
+    onStartCalibration: () -> Unit,
+    onOpenStressTest: () -> Unit
+) {
+    val done = rememberSaveable { mutableStateOf(false) }
+    var stage by remember { mutableIntStateOf(if (done.value) DASH_LOWER_STAGES else 0) }
+    LaunchedEffect(Unit) {
+        while (stage < DASH_LOWER_STAGES) {
+            withFrameNanos { }
+            stage++
+        }
+        done.value = true
+    }
+
+    if (stage >= 1) {
+        VcSectionLabel("Aksi Cepat")
+        QuickActionsCard(
+            calibrating = calibrating,
+            onStartCalibration = onStartCalibration,
+            onOpenStressTest = onOpenStressTest
+        )
+    }
+    if (stage >= 2) {
         VcSectionLabel("Tampilan")
         ThemePickerCard()
-
+    }
+    if (stage >= 3) {
         VcSectionLabel("Pengaturan")
         RecentsToggleCard()
-
+    }
+    if (stage >= 4) {
         VcSectionLabel("Diagnostik")
         DebugReportCard()
     }
