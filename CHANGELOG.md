@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.46] - 2026-12-11
+### Changed
+- Toolchain (lint tahap 8): Kotlin 1.9.24 -> 2.0.21 (K2), plugin Compose compiler 2.0.21 menggantikan `composeOptions` (strong skipping dimatikan agar perilaku UI sama), KSP 2.0.21-1.0.28, detekt 1.23.8. Kode app, library, dan tes tidak diubah.
+### Note
+- CI run 45 (Batch 1.0.45) VERIFIED: ArchUnit 1.5.1 membaca kelas Kotlin dan lulus (10 aturan, 0 pelanggaran), lint 17 -> 16, 57 tes lulus, SpotBugs 2 = baseline NavGraph. Berkas: `build.gradle.kts` (root) + `app/build.gradle.kts` (Protected, edit parsial), `config/detekt/detekt.yml` (komentar). versionName tetap 1.0.58. NOT VERIFIED di CI; rollback = kembali ke versi yang tertulis di komentar `build.gradle.kts`.
+
 ## [v1.0.58-batch1.0.45] - 2026-12-11
 ### Changed
 - Lint `NewerVersionAvailable` tahap 7: ArchUnit (dependensi tes unit) 1.3.0 -> 1.5.1. Hanya classpath tes; APK dan kode app tidak berubah.

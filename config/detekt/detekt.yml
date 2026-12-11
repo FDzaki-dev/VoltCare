@@ -11,8 +11,8 @@
 # karena fail-safe by design (PROJECT_STATE: monitorLoop dibungkus try-catch, logger tak boleh menyebabkan crash tambahan)
 # → TooGenericExceptionCaught/SwallowedException tidak diaktifkan. Nama rule salah ketik = config validation gagal
 # (lihat log CI), bukan diam-diam hilang. Tambah rule baru HANYA kalau punya bukti temuan nyata, jangan "biar lengkap".
-# Plugin detekt = 1.23.6 (dibangun thd Kotlin 1.9.23; proyek Kotlin 1.9.24). Sortify memakai 1.23.8 karena Kotlin 2.x: JANGAN
-# disamakan, 1.23.8 dibangun thd Kotlin 2.0.21 (selisih besar dari Kotlin proyek).
+# Plugin detekt = 1.23.8 sejak Batch 1.0.46 (dibangun thd Kotlin 2.0.21 = Kotlin proyek sejak batch itu; Sortify memakai pasangan sama).
+# Sebelumnya 1.23.6 (dibangun thd Kotlin 1.9.23) bersama Kotlin proyek 1.9.24: JANGAN pasangkan 1.23.8 dengan Kotlin 1.9.x (selisih besar).
 # STATUS: NOT VERIFIED — belum pernah dijalankan di VoltCare (tanpa Gradle/SDK di sandbox); daftar rule yang sama sudah
 # dijalankan Sortify di CI-nya (detekt 1.23.6 lalu 1.23.8). Baru terverifikasi setelah laporan CI VoltCare pertama.
 

@@ -3,12 +3,15 @@ import io.gitlab.arturbosch.detekt.Detekt
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    // Batch 1.0.46: plugin Compose compiler (Kotlin 2.0+); versi dideklarasikan di build.gradle.kts root.
+    id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     // [Batch 1.0.1, adaptasi CI Sortify] detekt dideklarasikan di modul ini (bukan root), NON-BLOCKING, hanya dipanggil workflow
-    // android-artifact.yml (release.yml tidak menyentuh task detekt). Versi 1.23.6 = dibangun thd Kotlin 1.9.23 (proyek 1.9.24);
-    // Sortify memakai 1.23.8 karena Kotlin 2.x. Plugin ini hanya menambah task: kode/APK tidak berubah.
-    // Rollback: hapus baris ini, import Detekt di atas, serta blok `detekt {}`/`tasks.withType<Detekt>` di bawah.
-    id("io.gitlab.arturbosch.detekt") version "1.23.6"
+    // android-artifact.yml (release.yml tidak menyentuh task detekt). Plugin ini hanya menambah task: kode/APK tidak berubah.
+    // Batch 1.0.46: 1.23.6 (dibangun thd Kotlin 1.9.23) -> 1.23.8 (dibangun thd Kotlin 2.0.21 = sama dengan Kotlin proyek sejak batch ini; pasangan
+    // yang sama dipakai Sortify). Rollback: kembalikan 1.23.6 hanya bersama Kotlin 1.9.24; atau hapus baris ini, import Detekt di atas, serta blok
+    // `detekt {}`/`tasks.withType<Detekt>` di bawah.
+    id("io.gitlab.arturbosch.detekt") version "1.23.8"
 }
 
 android {
@@ -80,9 +83,8 @@ android {
         compose = true
         buildConfig = true
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.14"
-    }
+    // Batch 1.0.46: `composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }` dihapus; sejak Kotlin 2.0 compiler Compose dibawa plugin
+    // `org.jetbrains.kotlin.plugin.compose` (blok `composeCompiler {}` di bawah).
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -97,6 +99,13 @@ android {
     lint {
         ignoreTestSources = true
     }
+}
+
+// Batch 1.0.46: Kotlin 2.0.20+ menyalakan "strong skipping" Compose secara bawaan (skip composable dengan parameter tak stabil, lambda otomatis
+// di-remember) = perubahan perilaku rekomposisi. Compiler 1.5.14 sebelumnya memakai mode lama, jadi dimatikan agar batch toolchain ini tidak
+// mengubah perilaku UI. Menyalakannya = batch terpisah. Rollback/lepas: hapus blok ini.
+composeCompiler {
+    enableStrongSkippingMode.set(false)
 }
 
 dependencies {
@@ -159,7 +168,7 @@ dependencies {
     // [Batch 1.0.1] ArchUnit core (JUnit4 polos, report-only) -- dipakai ArchitectureTest.kt; lihat android-artifact.yml. Versi 1.3.0 = baseline
     // Sortify sebelum dinaikkan ke 1.5.1 (Batch 1.0.56 Sortify, hanya demi lint NewerVersionAvailable).
     // Batch 1.0.45 (lint tahap 7): 1.3.0 -> 1.5.1 (versi yang disarankan lint run 44). HANYA classpath tes unit; APK/kode app/runtime tak berubah.
-    // 1.5.1 belum terbukti membaca kelas Kotlin 1.9.24 VoltCare: bukti = ARCHUNIT_STATUS=OK dan CLASSES>0 di laporan CI run 45.
+    // VERIFIED di CI run 45 (Kotlin 1.9.24): ArchUnit LULUS, 10 aturan, 0 pelanggaran. Dibaca ulang di CI run 46 (Kotlin 2.0.21).
     // Rollback: kembalikan 1.3.0 (hapus seluruh dependensi ini + app/src/test/java/com/voltcare/app/ArchitectureTest.kt hanya bila ArchUnit dilepas).
     testImplementation("com.tngtech.archunit:archunit:1.5.1")
     // Batch 1.0.38 (lint GradleDependency tahap 1): dua dependensi androidTest dinaikkan ke versi yang disarankan lint (1.3.0 / 3.7.0).
