@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.51] - 2026-12-11
+### Changed
+- Lint tahap 11 (lapisan toolchain 2): Kotlin 2.0.21 -> 2.2.21, plugin Compose compiler 2.0.21 -> 2.2.21, KSP 2.0.21-1.0.28 -> 2.2.21-2.0.5 (KSP1 dipertahankan lewat `ksp.useKSP2=false`; Room 2.6.1 tak diubah). Syarat minimum kotlinx.coroutines 1.11.0 (Kotlin 2.2.20) untuk batch berikutnya.
+- `app/build.gradle.kts`: `android { kotlinOptions { jvmTarget = "17" } }` -> `kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }` (DSL `kotlinOptions` berlevel ERROR sejak Kotlin 2.2.0). Target JVM tetap 17; strong skipping tetap MATI; kode app tidak berubah.
+### Note
+- CI run 50 (Batch 1.0.50) VERIFIED hijau: peringatan kompilator 1 -> 0, lint 14 (0 error), detekt 0, ArchUnit 10/0, 57 tes, SpotBugs 3 (baseline `NavGraph.kt`), rilis sukses. Berkas: `build.gradle.kts`, `app/build.gradle.kts`, `gradle.properties` (Protected). NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.50] - 2026-12-11
 ### Fixed
 - Peringatan kompilator Kotlin `enableStrongSkippingMode ... is deprecated` (`app/build.gradle.kts`): diganti opsi `featureFlags` dengan `ComposeFeatureFlag.StrongSkipping.disabled()`, flag yang sama persis dengan konvensi lama; strong skipping tetap MATI, perilaku UI/app tidak berubah.

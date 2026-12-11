@@ -1,5 +1,6 @@
 import io.gitlab.arturbosch.detekt.Detekt
 import org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -77,9 +78,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    // Batch 1.0.51: blok `kotlinOptions { jvmTarget = "17" }` dihapus dari sini; sejak Kotlin 2.2.0 DSL `kotlinOptions` berlevel ERROR (KGP v2.2.21:
+    // `KotlinJvmOptions` @Deprecated(level = ERROR)). Penggantinya `kotlin { compilerOptions { ... } }` (di bawah, di luar blok `android {}`).
     buildFeatures {
         compose = true
         buildConfig = true
@@ -99,6 +99,13 @@ android {
     // `assembleRelease` = perilaku rilis; satu variabel risiko per batch). Rollback: hapus blok ini.
     lint {
         ignoreTestSources = true
+    }
+}
+
+// Batch 1.0.51: pengganti `android { kotlinOptions { jvmTarget = "17" } }` (ERROR sejak Kotlin 2.2.0); target JVM tetap 17 (sama dengan `compileOptions`).
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
