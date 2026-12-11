@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.50] - 2026-12-11
+### Fixed
+- Peringatan kompilator Kotlin `enableStrongSkippingMode ... is deprecated` (`app/build.gradle.kts`): diganti opsi `featureFlags` dengan `ComposeFeatureFlag.StrongSkipping.disabled()`, flag yang sama persis dengan konvensi lama; strong skipping tetap MATI, perilaku UI/app tidak berubah.
+### Note
+- CI run 49 (Batch 1.0.49) VERIFIED hijau: lint 15 -> 14 (0 error), detekt 0, ArchUnit 10/0, 57 tes, SpotBugs 3 (baseline `NavGraph.kt`), rilis sukses. Berkas: `app/build.gradle.kts` (Protected, edit parsial). NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.49] - 2026-12-11
 ### Changed
 - Lint tahap 9: `androidx.profileinstaller` 1.3.1 -> 1.4.1 (pemasang baseline profile; sejak 1.4.0 mendukung API 35+). Kode app tidak berubah.

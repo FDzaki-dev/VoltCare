@@ -1,4 +1,5 @@
 import io.gitlab.arturbosch.detekt.Detekt
+import org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag
 
 plugins {
     id("com.android.application")
@@ -104,8 +105,11 @@ android {
 // Batch 1.0.46: Kotlin 2.0.20+ menyalakan "strong skipping" Compose secara bawaan (skip composable dengan parameter tak stabil, lambda otomatis
 // di-remember) = perubahan perilaku rekomposisi. Compiler 1.5.14 sebelumnya memakai mode lama, jadi dimatikan agar batch toolchain ini tidak
 // mengubah perilaku UI. Menyalakannya = batch terpisah. Rollback/lepas: hapus blok ini.
+// Batch 1.0.50: `enableStrongSkippingMode` ditandai @Deprecated("Use the featureFlags option instead") di plugin 2.0.21 (peringatan kompilator CI run 49);
+// diganti `featureFlags` dengan flag yang sama persis dengan konvensi lama (`StrongSkipping.disabled()`). Rollback: kembalikan
+// `enableStrongSkippingMode.set(false)` + hapus import `ComposeFeatureFlag` di atas (peringatan deprecated tak memblokir build).
 composeCompiler {
-    enableStrongSkippingMode.set(false)
+    featureFlags.set(setOf(ComposeFeatureFlag.StrongSkipping.disabled()))
 }
 
 dependencies {
