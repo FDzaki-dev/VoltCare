@@ -1,6 +1,11 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.56] - 2026-12-12
+### Note
+- Docs saja (tanpa perubahan kode/build/workflow). CI run 55 (Batch 1.0.55, commit d2d99e7) VERIFIED: `checkReleaseAarMetadata` LULUS (pagar baru jalan; okhttp 5.4.0 diterima), peringatan kompilator 0, detekt 0, detektDebug 0, ArchUnit 10/0, 57 tes, SpotBugs 3 (sama run 53), lint 13 isu (0 error; OldTargetApi + 11 GradleDependency + NewerVersionAvailable okhttp 5.5.1 yang sengaja ditahan).
+- Temuan: detektor lint yang dinonaktifkan otomatis di CI bertambah 1 -> 3 (`CoroutineCreationDuringComposition`, `FlowOperatorInvokedInComposition`, `StateFlowValueCalledInComposition`), diduga dari metadata Kotlin 2.2 di coroutines 1.11.0 (inferensi); perbaikan permanen = Compose BOM. Rilis `release.yml` commit d2d99e7 belum selesai saat laporan dirakit: NOT VERIFIED.
+
 ## [v1.0.58-batch1.0.55] - 2026-12-12
 ### Fixed
 - Rilis run #142 merah (`log_fail_1.0.58_142`): `:app:checkReleaseAarMetadata` menolak `okhttp-android:5.5.1` (butuh compileSdk 37; proyek compileSdk 36, batas AGP 8.13.2 = 36) sebelum kompilasi Kotlin dimulai. `app/build.gradle.kts`: okhttp 5.5.1 -> 5.4.0 (versi tertinggi dengan minCompileSdk 36; 5.5.x ditahan sampai compileSdk 37 + AGP 9.x). `UpdateManager.kt` tidak diubah (`Response.body` non-null sejak OkHttp 5.0); coroutines 1.11.0 tetap.
