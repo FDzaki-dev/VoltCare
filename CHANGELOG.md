@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.54] - 2026-12-12
+### Changed
+- Lint tahap 12: `kotlinx-coroutines-android` 1.8.1 -> 1.11.0 dan `okhttp` 4.12.0 -> 5.5.1 (versi stabil terbaru menurut lint; Kotlin 2.2.21 memenuhi syarat). `UpdateManager.kt`: dua titik menyesuaikan `Response.body` yang non-null di OkHttp 5 (`response.body.string()`, `val responseBody = response.body`); perilaku sama.
+### Fixed
+- Workflow laporan: parser "Peringatan kompilator Kotlin" ikut membaca `gradle-static-crash*.log` (run 53 NOT VERIFIED karena loop retry lint memindahkan log invocation yang menjalankan `compileDebugKotlin`).
+### Note
+- CI run 53 (Batch 1.0.53) VERIFIED: lint 14 isu (0 error) dengan 1 detektor Compose dinonaktifkan otomatis (`CoroutineCreationDuringComposition`), detekt 0, detektDebug 0, ArchUnit 10/0, 57 tes, SpotBugs 3, rilis sukses. Berkas: `app/build.gradle.kts` (Protected), `UpdateManager.kt`, `.github/workflows/android-artifact.yml`. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.53] - 2026-12-12
 ### Fixed
 - Workflow laporan (`android-artifact.yml`): CI run 52 membuktikan Kotlin 2.2.21 + KSP1 + Room terkompilasi, 57 tes lulus, peringatan kompilator 0, detekt 0, release sukses; hanya `lintDebug` crash (`Provided Metadata instance has version 2.2.0, while maximum supported version is 2.0.0`, detektor Compose runtime-lint 1.6.8). Kini bila lint crash dan log menyebut `disable "ID"`, CI menulis `app/lint.xml` sementara (hanya di runner) dan mengulang lint tanpa detektor itu (maks 8 kali); daftar ID tampil di RINGKASAN laporan.

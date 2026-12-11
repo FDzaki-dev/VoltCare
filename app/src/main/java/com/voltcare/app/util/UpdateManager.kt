@@ -111,7 +111,8 @@ object UpdateManager {
                 }
 
                 // Body JSON metadata rilis berukuran kecil (bukan biner APK) — aman dibaca penuh.
-                val body = response.body?.string().orEmpty()
+                // Batch 1.0.54: OkHttp 5 -> `Response.body` non-null (4.x: ResponseBody?).
+                val body = response.body.string()
                 val json = JSONObject(body)
 
                 val tagName = json.optString("tag_name", "")
@@ -197,8 +198,8 @@ object UpdateManager {
                     return@withContext DownloadResult.Failed("HTTP ${response.code}")
                 }
 
+                // Batch 1.0.54: OkHttp 5 -> `Response.body` non-null; cabang "Body kosong" tak terjangkau lagi (dihapus).
                 val responseBody = response.body
-                    ?: return@withContext DownloadResult.Failed("Body kosong")
 
                 val totalBytes = responseBody.contentLength().takeIf { it > 0 } ?: info.fileSizeBytes
                 var downloadedBytes = 0L

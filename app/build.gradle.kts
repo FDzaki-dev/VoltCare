@@ -125,7 +125,9 @@ dependencies {
     androidTestImplementation(composeBom)
 
     implementation("androidx.core:core-ktx:1.13.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Batch 1.0.54 (lint tahap 12): 1.8.1 -> 1.11.0 (stabil terbaru; lint menyebut 1.11.0). Syarat Kotlin minimum 2.2.20 terpenuhi sejak Batch 1.0.51 (2.2.21).
+    // Hanya versi pustaka; kode app tak diubah. Rollback: kembalikan 1.8.1.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     // Batch 1.0.35: memasang baseline profile (src/main/baseline-prof.txt) agar kode app ter-AOT pada install sideload/updater.
     // Batch 1.0.49 (lint tahap 9): 1.3.1 -> 1.4.1 (stabil terbaru; lint menyebut 1.4.1). Catatan rilis resmi: sejak 1.4.0 ProfileInstaller mendukung
@@ -166,7 +168,9 @@ dependencies {
     // In-app updater (UpdateManager): streaming download chunk-by-chunk via Okio sink,
     // timeout eksplisit, followRedirects — sesuai Release Downloader Spec (PROJECT_STATE).
     // Okio dibawa transitif oleh OkHttp, tidak perlu dideklarasikan terpisah.
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Batch 1.0.54 (lint tahap 12): okhttp 4.12.0 -> 5.5.1 (stabil terbaru; lint menyebut 5.5.1; dibangun Kotlin 2.2.21, Okio 3.18.1). OkHttp 5 dipaket terpisah JVM/Android
+    // (okhttp-android; otomatis lewat Gradle module metadata) dan `Response.body` kini NON-null: dua titik di UpdateManager.kt disesuaikan. Rollback: kembalikan 4.12.0 + `?.`/`?:` di UpdateManager.kt.
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
 
     // Charts (lightweight, no network dependency)
     implementation("androidx.compose.foundation:foundation")

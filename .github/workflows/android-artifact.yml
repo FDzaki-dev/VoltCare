@@ -475,8 +475,11 @@ jobs:
           fi
 
           # --- Peringatan kompilator Kotlin: baris `w: file://...`, tanpa kode tes, dedupe ---
-          if grep -q -E '^> Task :app:compileDebugKotlin$' gradle-static.log gradle-typed.log gradle-arch.log gradle-spotbugs.log gradle-test.log 2>/dev/null; then
-            grep -h '^w: file://' gradle-static.log gradle-typed.log gradle-arch.log gradle-spotbugs.log gradle-test.log 2>/dev/null | grep -v -E '/src/(test|androidTest)/' | sed -E 's#^w: file://.*/com/voltcare/app/#w: #' | cut -c1-140 | sort -u > kwarn.list
+          # [Batch 1.0.54] + gradle-static-crash*.log: bila lint crash, invocation pertama (yang menjalankan compileDebugKotlin) dipindah ke berkas itu oleh loop retry Batch 1.0.53 dan
+          # gradle-static.log hanya memuat retry (compile up-to-date) -> run 53 salah menulis NOT VERIFIED untuk peringatan kompilator.
+          KLOGS="gradle-static.log $(ls gradle-static-crash*.log 2>/dev/null | tr '\n' ' ') gradle-typed.log gradle-arch.log gradle-spotbugs.log gradle-test.log"
+          if grep -q -E '^> Task :app:compileDebugKotlin$' $KLOGS 2>/dev/null; then
+            grep -h '^w: file://' $KLOGS 2>/dev/null | grep -v -E '/src/(test|androidTest)/' | sed -E 's#^w: file://.*/com/voltcare/app/#w: #' | cut -c1-140 | sort -u > kwarn.list
             KW=$(wc -l < kwarn.list | tr -d ' ')
             KW=${KW:-0}
             if [ "$KW" = "0" ]; then
