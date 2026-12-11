@@ -41,6 +41,10 @@ object UsageStatsHelper {
 
     fun hasUsageAccessPermission(context: Context): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+        // Batch 1.0.43: `unsafeCheckOpNoThrow` deprecated di API 36 (penggantinya `checkOpNoThrow(String, Int, String)` baru
+        // di-undeprecate di API 36 dan masih deprecated di API 29-35). Satu panggilan ini benar di seluruh rentang minSdk 29..36
+        // (di API 36 hasilnya sama dengan `checkOp`), jadi dipertahankan dan peringatannya ditekan di satu variabel ini saja.
+        @Suppress("DEPRECATION")
         val mode = appOps.unsafeCheckOpNoThrow(
             AppOpsManager.OPSTR_GET_USAGE_STATS,
             Process.myUid(),

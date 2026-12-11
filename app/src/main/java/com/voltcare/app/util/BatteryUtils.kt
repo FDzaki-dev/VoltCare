@@ -153,7 +153,7 @@ object BatteryUtils {
 
             val stage = p.getInt(KEY_STAGE, 0)
             val lastPercent = p.getInt(KEY_LAST_PERCENT, -1)
-            p.edit().putInt(KEY_LAST_PERCENT, percent).apply()
+            p.edit { putInt(KEY_LAST_PERCENT, percent) }
 
             if (stage == 0) {
                 // Menunggu titik mulai: baterai harus nyaris habis & sedang charging.
@@ -180,7 +180,7 @@ object BatteryUtils {
 
             val mahAccum = p.getFloat(KEY_MAH_ACCUM, 0f) +
                 (currentMa.toFloat() * (sampleIntervalMs / 3_600_000f))
-            p.edit().putFloat(KEY_MAH_ACCUM, mahAccum).apply()
+            p.edit { putFloat(KEY_MAH_ACCUM, mahAccum) }
 
             if (percent >= 99) {
                 val newStreak = p.getInt(KEY_STREAK, 0) + 1

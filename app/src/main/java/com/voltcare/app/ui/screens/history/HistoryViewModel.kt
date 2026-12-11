@@ -124,12 +124,12 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     private fun computeDailyStats(logs: List<BatteryLogEntity>): List<DailyStat> {
         val spanMs = logs.maxOf { it.timestamp } - logs.minOf { it.timestamp }
         return if (spanMs < DAY_MS) {
-            val fmt = SimpleDateFormat("HH:mm", Locale("id", "ID"))
+            val fmt = SimpleDateFormat("HH:mm", ID_LOCALE)
             logs.groupBy { (it.timestamp / HOUR_MS) * HOUR_MS }
                 .toSortedMap()
                 .map { (bucketStart, entries) -> entries.toDailyStat(fmt.format(Date(bucketStart))) }
         } else {
-            val fmt = SimpleDateFormat("dd/MM", Locale("id", "ID"))
+            val fmt = SimpleDateFormat("dd/MM", ID_LOCALE)
             logs.groupBy { dayStartMillis(it.timestamp) }
                 .toSortedMap()
                 .map { (dayStart, entries) -> entries.toDailyStat(fmt.format(Date(dayStart))) }
@@ -189,5 +189,9 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         private const val RETENTION_MS = 30L * 24 * 60 * 60 * 1000
         private const val HOUR_MS = 60L * 60 * 1000
         private const val DAY_MS = 24L * HOUR_MS
+
+        // Batch 1.0.43: konstruktor `Locale(String, String)` deprecated (compileSdk 36); `forLanguageTag` (API 21) setara.
+        // Dipakai hanya untuk pola numerik "HH:mm"/"dd/MM", jadi keluaran label sumbu tidak berubah.
+        private val ID_LOCALE: Locale = Locale.forLanguageTag("id-ID")
     }
 }

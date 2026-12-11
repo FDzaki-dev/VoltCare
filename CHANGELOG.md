@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.43] - 2026-12-11
+### Changed
+- Lint `UseKtx` tahap 6 (sisa terakhir): `SharedPreferences.edit { }` di `BatteryUtils` untuk persen terakhir dan akumulasi mAh sesi kalibrasi (perilaku sama).
+- Peringatan kompilator `deprecated` 3 -> 0 (muncul sejak compileSdk 36): `HistoryViewModel` memakai `Locale.forLanguageTag("id-ID")` untuk label jam/tanggal grafik (pola numerik, keluaran sama); `UsageStatsHelper.hasUsageAccessPermission` menekan peringatan `unsafeCheckOpNoThrow` dengan alasan tertulis (panggilan tidak berubah, tetap benar untuk API 29-36).
+### Note
+- Tahap 6 dari perbaikan lint bertahap. CI run 42 (Batch 1.0.42) VERIFIED: semua alat exit 0, lint 22 -> 18, 57 tes lulus; hasil rilis belum terlihat saat laporan dirakit. Berkas: `BatteryUtils.kt`, `HistoryViewModel.kt`, `UsageStatsHelper.kt`. versionName tetap 1.0.58. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.42] - 2026-12-11
 ### Changed
 - Lint `UseKtx` tahap 5 (5 titik sisa, perilaku sama): `SharedPreferences.edit { }` di `BatteryUtils` (penanda streak kalibrasi); `String.toUri()` pengganti `Uri.parse` di `AlarmPlayer` (nada alarm custom, fallback ke nada default tetap), `RulesScreen` (judul nada dan nada terpilih di picker), `UpdateManager` (intent izin install).
