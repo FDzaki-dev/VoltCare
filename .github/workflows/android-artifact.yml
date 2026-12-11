@@ -14,7 +14,7 @@ name: Android CI Artifact for Claude
 #
 # Beda dari Sortify (alasan, semua dibaca dari source VoltCare Batch 1.0.0):
 #  - Gradle: TANPA wrapper. VoltCare tidak menyimpan `gradlew`/wrapper JAR (PROJECT_STATE: CI memakai `gradle` langsung), jadi
-#    langkah bootstrap + cache wrapper Sortify dibuang; `setup-gradle` memasang Gradle 8.7 (versi yang sama dengan `release.yml`).
+#    langkah bootstrap + cache wrapper Sortify dibuang; `setup-gradle` memasang Gradle 8.13 sejak Batch 1.0.39 (versi yang sama dengan `release.yml`; sebelumnya 8.7).
 #    `--no-configuration-cache` tetap dipakai ArchUnit/SpotBugs: gradle.properties VoltCare tidak menyalakan CC, jadi flag itu
 #    tak berefek (aman) dan menjaga workflow ini tetap benar bila CC dinyalakan kelak.
 #  - Android SDK: TANPA langkah `sdkmanager`. compileSdk VoltCare = 34 (Protected) dan `release.yml` hijau tanpa memasang platform,
@@ -87,10 +87,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Gradle 8.7 (cache dipegang actions/cache)
+      - name: Set up Gradle 8.13 (cache dipegang actions/cache)
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.7"
+          gradle-version: "8.13"
           cache-disabled: true
 
       - name: Hitung kunci cache Gradle (hash berkas build)

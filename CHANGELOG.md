@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.39] - 2026-12-11
+### Changed
+- Toolchain build: Android Gradle Plugin 8.5.2 -> 8.13.2 dan Gradle (CI) 8.7 -> 8.13. Tahap 2 dari perbaikan lint bertahap: prasyarat untuk compileSdk 36 dan pustaka AndroidX terbaru. Tidak ada perubahan kode app, compileSdk/targetSdk (tetap 34), Kotlin, KSP, atau dependensi.
+### Note
+- Berkas: `build.gradle.kts` (root, Protected), `.github/workflows/android-artifact.yml`, `.github/workflows/release.yml` (Protected, edit parsial). versionName tetap 1.0.58. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.38] - 2026-12-11
 ### Fixed
 - Lint `BatteryLife` (`MainActivity.requestIgnoreBatteryOptimization`): peringatan kebijakan Google Play di-suppress dengan alasan tertulis (VoltCare dirilis lewat GitHub, bukan Play). Perilaku prompt tidak berubah.

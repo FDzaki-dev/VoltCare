@@ -49,10 +49,11 @@ jobs:
       # Prefix kunci `gradle-v1-release-` berbeda dari workflow laporan -> tak berebut kunci. Build cache/configuration cache tetap SENGAJA mati:
       # `GITHUB_RUN_NUMBER` masuk `versionCode`, `BuildConfig.CI_RUN_NUMBER`, dan `System.getenv` saat konfigurasi -> input berbeda TIAP run.
       # Rollback: kembalikan setup-gradle@v3 tanpa `gradle-home-cache-cleanup` (cache lama itu tak berfungsi, tapi build tetap jalan) dan hapus 4 langkah cache.
-      - name: Setup Gradle 8.7 (cache dipegang actions/cache)
+      # Batch 1.0.39: Gradle 8.7 -> 8.13 (syarat minimum AGP 8.13.2 di root build.gradle.kts). Rollback: kembalikan "8.7" di sini dan di android-artifact.yml + AGP 8.5.2.
+      - name: Setup Gradle 8.13 (cache dipegang actions/cache)
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.7"
+          gradle-version: "8.13"
           cache-disabled: true
 
       - name: Hitung kunci cache Gradle (hash berkas build)
