@@ -12,7 +12,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Tes unit Batch 1.0.35 (murni JVM): logika pemilihan refresh rate + ambang jank, serta pagar sumber yang menjaga
+ * Tes unit Batch 1.0.35-1.0.36 (murni JVM): logika pemilihan refresh rate + ambang jank, serta pagar sumber yang menjaga
  * lapisan anti-jank tidak hilang diam-diam (baseline profile, ProfileInstaller, kerja non-UI di `onCreate()`, pemblokir Main).
  * Pagar sumber dilewati (assume) bila berkas tak ditemukan dari direktori kerja Gradle.
  */
@@ -80,6 +80,32 @@ class PerfGuardTest {
     }
 
     @Test
+    fun durasiHarapanPlatformDiterimaSebagaiDurasiAtauTimestamp() {
+        assertEquals(8_333_333L, FrameJankMath.expectedFrameNs(8_333_333L, 5_000_000_000L))
+        assertEquals(8_333_333L, FrameJankMath.expectedFrameNs(5_008_333_333L, 5_000_000_000L))
+        assertNull(FrameJankMath.expectedFrameNs(0L, 5_000_000_000L))
+        assertNull(FrameJankMath.expectedFrameNs(1_000L, 0L))
+        assertNull(FrameJankMath.expectedFrameNs(900_000_000L, 5_000_000_000L))
+    }
+
+    @Test
+    fun anggaranMemakaiDeadlineBilaAdaDanHzBilaTidak() {
+        assertEquals(16_666_666L, FrameJankMath.budgetFor(8_333_333L, 60f))
+        assertEquals(FrameJankMath.budgetNs(120f), FrameJankMath.budgetFor(null, 120f))
+    }
+
+    @Test
+    fun kadensDiklasifikasikanDariSelisihFrameBerurutan() {
+        assertEquals(0, FrameJankMath.cadenceBucket(8_333_333L))
+        assertEquals(0, FrameJankMath.cadenceBucket(6_900_000L))
+        assertEquals(1, FrameJankMath.cadenceBucket(11_111_111L))
+        assertEquals(2, FrameJankMath.cadenceBucket(16_666_667L))
+        assertEquals(-1, FrameJankMath.cadenceBucket(33_333_333L))
+        assertEquals(-1, FrameJankMath.cadenceBucket(0L))
+        assertEquals(-1, FrameJankMath.cadenceBucket(-5L))
+    }
+
+    @Test
     fun baselineProfileAdaDanFormatnyaValid() {
         val module = moduleDir()
         assumeNotNull(module)
@@ -122,6 +148,7 @@ class PerfGuardTest {
                 "request[A-Z]\\w*\\(|prompt[A-Z]\\w*\\(|RecentsHelper|migratePromptFlags|AotWarmup"
         )
         assertNull("kerja non-UI harus ditunda sampai setelah frame pertama", forbidden.find(code)?.value)
+        assertTrue("mode layar harus diminta sebelum setContent", code.contains("HighRefreshRate.request("))
         assertTrue(text.contains("HighRefreshRate.apply"))
         assertTrue(text.contains("FrameJankMonitor.attach"))
         assertTrue(text.contains("FrameJankMonitor.detach"))

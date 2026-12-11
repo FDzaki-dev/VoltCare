@@ -1,6 +1,17 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.36] - 2026-12-11
+### Fixed
+- Temuan CI run 35 dari kode Batch 1.0.35: detekt `InstanceOfCheckForException` (`AotWarmup`) dan 5x SpotBugs `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` (`HighRefreshRate`/`FrameJankMonitor`, pola `object` Kotlin; filter dibatasi ke 3 kelas di `config/spotbugs/exclude.xml`).
+- `FrameJankMonitor` melebih-lebihkan jank (3357 "frame" dalam 18 dtk, laporan identik berulang, anggaran dari refresh rate basi): kini membuang laporan duplikat dan memakai anggaran dari deadline platform (Android 12+).
+### Changed
+- Mode layar refresh rate tertinggi kini diminta di `onCreate` sebelum `setContent` (ikut permintaan awal window), bukan hanya di `onResume`.
+### Added
+- Laporan Debug "Frame UI" memuat kadens frame nyata (>=105 Hz / 77-105 Hz / 50-77 Hz) sebagai bukti refresh rate saat merender; 3 tes unit baru.
+### Note
+- Berkas: `util/PerfGuard.kt`, `MainActivity.kt` (Protected, edit parsial), `config/spotbugs/exclude.xml`, `PerfGuardTest.kt`. versionName tetap 1.0.58. NOT VERIFIED di CI dan device.
+
 ## [v1.0.58-batch1.0.35] - 2026-12-11
 ### Fixed
 - Jank saat membuka app (30-43 frame terlewat di tiap cold start setelah install, bukti Laporan Debug 11 Des): kerja non-UI (`startForegroundService`, prompt izin, `RecentsHelper`) tidak lagi berjalan sebelum frame pertama - ditunda sampai 2 frame pertama selesai (maks. 2 dtk) + 400 ms dengan urutan yang sama; bagian bawah Dashboard dikomposisi satu bagian per frame.

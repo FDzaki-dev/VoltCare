@@ -13,7 +13,6 @@ import android.view.FrameMetrics
 import android.view.View
 import android.view.Window
 import com.voltcare.app.BuildConfig
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,6 +62,38 @@ internal object FrameJankMath {
     fun budgetNs(hz: Float): Long = (VSYNCS_PER_BUDGET * NANOS_PER_SECOND / maxOf(MIN_HZ, hz)).toLong()
 
     fun isJank(totalNs: Long, hz: Float): Boolean = totalNs > budgetNs(hz)
+
+    private const val MIN_EXPECTED_NS = 4_000_000L
+    private const val MAX_EXPECTED_NS = 40_000_000L
+    private const val HIGH_MAX_NS = 9_500_000L
+    private const val MID_MAX_NS = 13_000_000L
+    private const val LOW_MAX_NS = 20_000_000L
+
+    /**
+     * Durasi frame yang DIHARAPKAN platform (`FrameMetrics.DEADLINE`, API 31+) pada refresh rate frame itu sendiri. Nilai bisa
+     * berupa durasi atau timestamp (dokumentasi ambigu), jadi keduanya diterima bila hasilnya wajar (4-40 ms); selain itu null.
+     */
+    fun expectedFrameNs(deadline: Long, intendedVsync: Long): Long? = when {
+        deadline in MIN_EXPECTED_NS..MAX_EXPECTED_NS -> deadline
+        deadline - intendedVsync in MIN_EXPECTED_NS..MAX_EXPECTED_NS -> deadline - intendedVsync
+        else -> null
+    }
+
+    /** Anggaran = 2 x durasi harapan platform bila ada; bila tidak, turunan dari [hz] terakhir yang diketahui. */
+    fun budgetFor(expectedNs: Long?, hz: Float): Long =
+        if (expectedNs != null) VSYNCS_PER_BUDGET * expectedNs else budgetNs(hz)
+
+    /**
+     * Kelas kadens dari selisih intended-vsync dua frame BERURUTAN (bukti refresh rate nyata saat merender, bukan permintaan):
+     * 0 = >=105 Hz, 1 = 77-105 Hz, 2 = 50-77 Hz, -1 = bukan kadens kontinu (jeda/frame terlewat).
+     */
+    fun cadenceBucket(deltaNs: Long): Int = when {
+        deltaNs <= 0L -> -1
+        deltaNs <= HIGH_MAX_NS -> 0
+        deltaNs <= MID_MAX_NS -> 1
+        deltaNs <= LOW_MAX_NS -> 2
+        else -> -1
+    }
 }
 
 private const val PERF_TAG = "VoltCarePerf"
@@ -98,34 +129,54 @@ object HighRefreshRate {
     @Volatile
     private var escalated: Boolean = false
 
-    /** Panggil dari `Activity.onResume()` (idempoten). Main thread. */
+    /**
+     * Panggil SEDINI mungkin (`onCreate`, sebelum `setContent`): mode ikut permintaan awal window sehingga tidak ada relayout
+     * tambahan di tengah frame pertama (bukti log 11 Des 17:48: voting 60 -> 120 Hz tepat saat frame pertama 190 ms). Idempoten.
+     */
+    fun request(activity: Activity) {
+        try {
+            resolveAndRequest(activity)
+        } catch (e: Throwable) {
+            note = "gagal: ${e.javaClass.simpleName}"
+            CrashLogger.logCaught(activity.applicationContext, "HighRefreshRate.request", e)
+        }
+    }
+
+    /** Panggil dari `Activity.onResume()` (idempoten): memastikan permintaan, lalu verifikasi terjadwal. Main thread. */
     fun apply(activity: Activity) {
         try {
-            val display = displayOf(activity)
-            if (display == null) {
-                note = "display tidak tersedia"
-                return
+            if (resolveAndRequest(activity)) {
+                if (escalated) requestFrameRateCategory(activity)
+                note = "menunggu verifikasi"
+                activity.window.decorView.postDelayed({ verify(activity) }, VERIFY_DELAY_MS)
             }
-            actualHz = display.refreshRate
-            val modes = display.supportedModes.map { it.toSpec() }
-            if (modes.size < MIN_MODES) {
-                note = "perangkat hanya punya ${modes.size} mode layar"
-                return
-            }
-            val best = RefreshRatePolicy.pickBest(display.mode.toSpec(), modes)
-            if (best == null) {
-                note = "tak ada mode dengan resolusi sama"
-                return
-            }
-            targetHz = best.refreshRate
-            requestMode(activity.window, best)
-            if (escalated) requestFrameRateCategory(activity)
-            note = "menunggu verifikasi"
-            activity.window.decorView.postDelayed({ verify(activity) }, VERIFY_DELAY_MS)
         } catch (e: Throwable) {
             note = "gagal: ${e.javaClass.simpleName}"
             CrashLogger.logCaught(activity.applicationContext, "HighRefreshRate.apply", e)
         }
+    }
+
+    /** True bila mode target ditemukan dan permintaan terpasang pada window. */
+    private fun resolveAndRequest(activity: Activity): Boolean {
+        val display = displayOf(activity)
+        if (display == null) {
+            note = "display tidak tersedia"
+            return false
+        }
+        actualHz = display.refreshRate
+        val modes = display.supportedModes.map { it.toSpec() }
+        if (modes.size < MIN_MODES) {
+            note = "perangkat hanya punya ${modes.size} mode layar"
+            return false
+        }
+        val best = RefreshRatePolicy.pickBest(display.mode.toSpec(), modes)
+        if (best == null) {
+            note = "tak ada mode dengan resolusi sama"
+            return false
+        }
+        targetHz = best.refreshRate
+        requestMode(activity.window, best)
+        return true
     }
 
     private fun requestMode(window: Window, best: ModeSpec) {
@@ -205,6 +256,7 @@ object FrameJankMonitor {
     private const val DEFAULT_HZ = 60f
     private const val NS_PER_MS = 1_000_000L
     private const val PERCENT = 100.0
+    private const val CADENCE_BUCKETS = 3
 
     private val phaseIds = intArrayOf(
         FrameMetrics.INPUT_HANDLING_DURATION,
@@ -227,7 +279,9 @@ object FrameJankMonitor {
     private var worstNs = 0L
     private var firstFrameNs = -1L
     private var loggedCount = 0
+    private var lastIntendedVsync = 0L
     private val phaseCounts = LongArray(phaseIds.size)
+    private val cadenceCounts = LongArray(CADENCE_BUCKETS)
 
     private val listener = Window.OnFrameMetricsAvailableListener { _, metrics, dropped ->
         try {
@@ -261,10 +315,27 @@ object FrameJankMonitor {
     }
 
     private fun record(metrics: FrameMetrics, dropped: Int) {
+        val intended = metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP)
+        // Batch 1.0.36: frame yang SAMA bisa dilaporkan berulang (log 11 Des 17:48: tiga laporan identik 190 ms pada frame pertama,
+        // 3357 "frame" dalam 18 dtk > 120 fps) -> buang laporan dengan intended-vsync sama; selisih ke frame sebelumnya = kadens.
+        val delta = synchronized(lock) {
+            val previous = lastIntendedVsync
+            if (intended != 0L && intended == previous) return
+            lastIntendedVsync = intended
+            if (previous == 0L || intended == 0L) 0L else intended - previous
+        }
         val total = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
         val isFirst = metrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L
         val hz = HighRefreshRate.actualHz.takeIf { it > 0f } ?: DEFAULT_HZ
-        val janky = FrameJankMath.isJank(total, hz)
+        // Anggaran per frame dari deadline platform (refresh rate frame itu sendiri; layar bisa berpindah 120 <-> 60 Hz kapan saja).
+        val expected = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            FrameJankMath.expectedFrameNs(metrics.getMetric(FrameMetrics.DEADLINE), intended)
+        } else {
+            null
+        }
+        val budget = FrameJankMath.budgetFor(expected, hz)
+        val janky = total > budget
+        val bucket = FrameJankMath.cadenceBucket(delta)
         var worstPhase = -1
         var worstPhaseNs = 0L
         if (janky) {
@@ -282,6 +353,7 @@ object FrameJankMonitor {
             if (isFirst && firstFrameNs < 0L) firstFrameNs = total
             if (total > worstNs) worstNs = total
             if (total >= FROZEN_NS) frozenFrames++
+            if (bucket >= 0) cadenceCounts[bucket]++
             if (janky) {
                 jankyFrames++
                 if (worstPhase >= 0) phaseCounts[worstPhase]++
@@ -292,7 +364,7 @@ object FrameJankMonitor {
         }
         if (shouldLog) {
             val phase = if (worstPhase >= 0) "${phaseNames[worstPhase]}(${worstPhaseNs / NS_PER_MS}ms)" else "n/a"
-            Log.w(PERF_TAG, "frame lambat ${total / NS_PER_MS}ms fase=$phase hz=${formatHz(hz)} pertama=$isFirst drop=$dropped")
+            Log.w(PERF_TAG, "frame lambat ${total / NS_PER_MS}ms fase=$phase anggaran=${budget / NS_PER_MS}ms pertama=$isFirst drop=$dropped")
         }
     }
 
@@ -310,7 +382,8 @@ object FrameJankMonitor {
                 dominant = "${phaseNames[best]}(${phaseCounts[best]}x)"
             }
             "frame=$frames janky=$jankyFrames ($percent%) beku=$frozenFrames drop=$droppedFrames " +
-                "terburuk=${worstNs / NS_PER_MS}ms frame-pertama=$first fase-dominan=$dominant"
+                "terburuk=${worstNs / NS_PER_MS}ms frame-pertama=$first fase-dominan=$dominant " +
+                "kadens(>=105Hz/77-105Hz/50-77Hz)=${cadenceCounts[0]}/${cadenceCounts[1]}/${cadenceCounts[2]}"
         }
     }
 }
@@ -346,7 +419,7 @@ object AotWarmup {
                     compileOnce(appContext, prefs, stamp)
                 }
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                // Scope privat tanpa pembatalan: tidak ada CancellationException yang bisa tertelan di sini.
                 CrashLogger.logCaught(appContext, "AotWarmup", e)
             }
         }

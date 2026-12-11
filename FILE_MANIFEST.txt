@@ -73,3 +73,4 @@ Batch 1.0.26 (baru): ui/components/DepthNavBar.kt, test/.../DepthNavMathTest.kt
 Batch 1.0.27 (diubah, tanpa berkas baru): ui/components/DepthNavBar.kt, navigation/NavGraph.kt
 Batch 1.0.28 (diubah, tanpa berkas baru): navigation/NavGraph.kt, util/{LogcatCollector,AlertEdgeStore}.kt, service/BatteryMonitorService.kt, config/spotbugs/exclude.xml
 Batch 1.0.35 (baru): app/src/main/baseline-prof.txt, util/PerfGuard.kt, test/.../PerfGuardTest.kt; (diubah): app/build.gradle.kts, MainActivity.kt, ui/screens/dashboard/DashboardScreen.kt, util/LogcatCollector.kt
+Batch 1.0.36 (diubah, tanpa berkas baru): util/PerfGuard.kt, MainActivity.kt, config/spotbugs/exclude.xml, test/.../PerfGuardTest.kt

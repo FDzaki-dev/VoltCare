@@ -48,6 +48,9 @@ class MainActivity : ComponentActivity() {
 
         super.onCreate(savedInstanceState)
 
+        // Batch 1.0.36: minta mode layar tertinggi SEBELUM window ditambahkan (ikut permintaan awal, bukan relayout di frame pertama).
+        HighRefreshRate.request(this)
+
         // Batch 1.0.35: frame pertama TIDAK boleh menunggu kerja non-UI (bukti snapshot debug 11 Des 2026: 30-43 frame
         // terlewat tepat saat komposisi pertama; startForegroundService + 5 prompt dulu dijalankan sebelum setContent).
         setContent {

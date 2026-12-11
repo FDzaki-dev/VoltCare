@@ -148,6 +148,16 @@
         <Class name="com.voltcare.app.util.AlarmPlayer"/>
     </Match>
 
+    <!-- Batch 1.0.36: HighRefreshRate/FrameJankMonitor/AotWarmup (util/PerfGuard.kt) = Kotlin `object`: properti jadi field static, metode jadi
+         metode instance pada SATU singleton (pola SAMA dengan AlarmPlayer di atas). ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD (5x, run 35:
+         `HighRefreshRate.note/actualHz/targetHz`, `FrameJankMonitor.thread`) adalah bentuk bytecode `@Volatile var`/`private var` pada object,
+         bukan penulisan ke state bersama dari banyak instance (instance tunggal; `FrameJankMonitor` memegang `lock`). Dibatasi ke 3 kelas itu;
+         kelas lain TETAP dilaporkan. Efek filter NOT VERIFIED sampai laporan run berikutnya. -->
+    <Match>
+        <Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/>
+        <Class name="~com\.voltcare\.app\.util\.(HighRefreshRate|FrameJankMonitor|AotWarmup)(\$.*)?"/>
+    </Match>
+
     <!-- NM_METHOD_NAMING_CONVENTION (3x): VoltCareNavGraph, UpdateCheckAction, VoltCareTheme = fungsi @Composable (PascalCase wajib menurut
          pedoman Compose). Penamaan fungsi Kotlin lain dijaga detekt. -->
     <Match>
