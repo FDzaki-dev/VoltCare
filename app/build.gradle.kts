@@ -137,20 +137,21 @@ dependencies {
     // Batch 1.0.54 (lint tahap 12): 1.8.1 -> 1.11.0 (stabil terbaru; lint menyebut 1.11.0). Syarat Kotlin minimum 2.2.20 terpenuhi sejak Batch 1.0.51 (2.2.21).
     // Hanya versi pustaka; kode app tak diubah. Rollback: kembalikan 1.8.1.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    // Batch 1.0.66 (lint tahap 13, FASE 3/n kelompok AndroidX = lifecycle 3 artefak sejajar): 2.8.4 -> 2.9.4 (2.9.x terakhir, 17 Sep 2025). Catatan rilis resmi: artefak Compose 2.9.0+ bergantung pada
-    // Compose 1.7.8 = SAMA dengan BOM 2025.02.00 (tidak menarik compose-runtime/ui di atas BOM); Kotlin 2.0 level bahasa + KGP 2.0.0+ (proyek 2.2.21, OK). SENGAJA bukan 2.10.0: 2.10.0-alpha03 memperbarui
-    // Compose ke 1.9.0 (di atas BOM 1.7.8 = campuran versi Compose) dan 2.11.x = Compose compileSdk 37 (AGP 8.13.2 maks 36). Perilaku baru 2.9: `Lifecycle.DESTROYED` terminal (pindah dari sana = IllegalStateException),
-    // SavedStateHandle tak lagi menyimpan provider Bundle kosong; kode app tak memakai keduanya (hanya `collectAsStateWithLifecycle` + ViewModel biasa). Lint `GradleDependency` 2.11.1 sengaja dibiarkan.
-    // Rollback: kembalikan ketiganya ke 2.8.4.
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
+    // Batch 1.0.68 (KOREKSI Batch 1.0.66): lifecycle 3 artefak sejajar 2.8.4 -> 2.9.2 (BUKAN 2.9.4). Bukti: CI run 67 (commit 8fae815) lulus tetapi peringatan kompilator naik 0 -> 2 deprecated:
+    // `LocalClipboardManager` (pengganti `LocalClipboard` baru ada di Compose UI >= 1.8.0) dan `currentCompositeKeyHash` (deprecated sejak compose-runtime 1.9.0-alpha01) => compose-runtime ter-resolve >= 1.9
+    // di atas BOM 2025.02.00 (1.7.8) = campuran versi Compose. Penarik paling masuk akal (INFERENSI, belum dibuktikan dengan dependencyInsight): lifecycle 2.9.3/2.9.4 (catatan rilis 2.9.2: target KMP
+    // artefak *-compose menunggu Compose 1.9 stabil; 2.9.3 menambahkannya). Lifecycle 2.9.2 (16 Jul 2025): lifecycle-viewmodel-compose -> compose-runtime 1.7.8 (mvnrepository) = sama dengan BOM.
+    // Kode app tak diubah (kedua deprecated hilang bila Compose kembali 1.7.8). Kotlin 2.0 level bahasa + KGP 2.0.0+ (proyek 2.2.21, OK). Perilaku baru 2.9: `Lifecycle.DESTROYED` terminal,
+    // SavedStateHandle tak menyimpan Bundle kosong; kode app tak memakainya. Lint `GradleDependency` 2.11.1 sengaja dibiarkan (2.10.0 = Compose 1.9.0, 2.11.x = compileSdk 37). Rollback: kembalikan ketiganya ke 2.8.4.
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.2")
     // Batch 1.0.35: memasang baseline profile (src/main/baseline-prof.txt) agar kode app ter-AOT pada install sideload/updater.
     // Batch 1.0.49 (lint tahap 9): 1.3.1 -> 1.4.1 (stabil terbaru; lint menyebut 1.4.1). Catatan rilis resmi: sejak 1.4.0 ProfileInstaller mendukung
     // penangkapan/pemasangan profil di API 35+ (perangkat uji = API 36); 1.4.1 memperbaiki sinyal multiproses. Bangunan Sep-Okt 2024 (sebelum Kotlin 2.1),
     // compileSdk proyek 36 >= syarat AAR. Hanya jalur pemasangan baseline profile; kode app tak berubah. Rollback: kembalikan 1.3.1.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.2")
     // Batch 1.0.17 (#42): collectAsStateWithLifecycle; versi sejajar lifecycle-runtime-ktx/viewmodel-compose.
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.2")
     // Batch 1.0.67 (lint tahap 13, FASE 4/n kelompok AndroidX = activity-compose + navigation-compose): activity-compose 1.9.1 -> 1.10.1 (26 Feb 2025). Catatan rilis resmi: "Activity Compose now depends on
     // Compose Runtime 1.7.0" (<= Compose 1.7.8 dari BOM 2025.02.00, tidak menarik runtime di atas BOM). SENGAJA bukan 1.11+/1.12+: 1.11.0 compiled API 36 dan 1.12.0 menambah dependensi NavigationEvent
     // (syarat Compose/compileSdk tak tercatat di catatan rilis); 1.13.0 menyentuh EdgeToEdge. Lint `GradleDependency` untuk versi terbaru sengaja dibiarkan. Rollback: kembalikan 1.9.1.

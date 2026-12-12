@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.68] - 2026-12-13
+### Fixed
+- Lifecycle 3 artefak sejajar (`lifecycle-runtime-ktx`, `lifecycle-viewmodel-compose`, `lifecycle-runtime-compose`) 2.9.4 -> 2.9.2: CI run 67 menunjukkan compose-runtime ter-resolve >= 1.9 di atas BOM 2025.02.00 (1.7.8) (peringatan kompilator naik 0 -> 2: `LocalClipboardManager`, `currentCompositeKeyHash`). Lifecycle 2.9.2 memakai compose-runtime 1.7.8 (sama dengan BOM). Hanya versi di `app/build.gradle.kts`; kode app tidak berubah. Penyebab = lifecycle 2.9.3/2.9.4 adalah inferensi.
+### Note
+- CI run 67 (commit 8fae815; memuat Batch 1.0.65-1.0.67) VERIFIED build: AAR gate lulus, 88 tes lulus, detekt 0, detektDebug 0, ArchUnit 10/0, SpotBugs 0, lint 13 isu (0 error), release.yml sukses (APK 153 dtk). APK rilis 1.0.67 memakai Compose campuran: perilaku di perangkat NOT VERIFIED. Hasil koreksi NOT VERIFIED sampai laporan CI run 68 (ekspektasi: peringatan kompilator 0).
+
 ## [v1.0.58-batch1.0.67] - 2026-12-13
 ### Changed
 - `activity-compose` 1.9.1 -> 1.10.1 dan `navigation-compose` 2.7.7 -> 2.8.9, FASE 4 kelompok AndroidX (lint tahap 13). Keduanya bergantung pada Compose <= 1.7.x (selaras BOM 2025.02.00). activity 1.11+ dan navigation 2.9+/2.10 sengaja belum (syarat Compose/compileSdk tak tercatat atau compileSdk 37). Hanya versi di `app/build.gradle.kts`; kode app tidak berubah. Rollback: kembalikan 1.9.1 / 2.7.7.
