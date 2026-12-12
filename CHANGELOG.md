@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.66] - 2026-12-13
+### Changed
+- Lifecycle 3 artefak sejajar (`lifecycle-runtime-ktx`, `lifecycle-viewmodel-compose`, `lifecycle-runtime-compose`) 2.8.4 -> 2.9.4, FASE 3 kelompok AndroidX (lint tahap 13). Artefak Compose 2.9.x bergantung pada Compose 1.7.8 (sama dengan BOM 2025.02.00). 2.10.0 (Compose 1.9.0) dan 2.11.x (compileSdk 37) sengaja belum. Hanya versi di `app/build.gradle.kts`; kode app tidak berubah. Rollback: kembalikan ketiganya ke 2.8.4.
+### Note
+- Batch ini ditumpuk di atas Batch 1.0.65 yang laporan CI-nya belum diterima; kompilasi, tes, lint, R8 dan perilaku di perangkat untuk 1.0.65 dan 1.0.66 NOT VERIFIED sampai laporan CI.
+
 ## [v1.0.58-batch1.0.65] - 2026-12-13
 ### Changed
 - Compose BOM 2024.06.00 -> 2025.02.00 (Compose ui/foundation/runtime 1.6.8 -> 1.7.8, material3 1.2.1 -> 1.3.1), FASE 2 kelompok AndroidX (lint tahap 13). BOM lebih tinggi sengaja belum disentuh: Compose >= 1.12 butuh compileSdk 37 (AGP 8.13.2 maks 36).
