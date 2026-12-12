@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.73] - 2026-12-13
+### Fixed
+- `android-artifact.yml` (workflow laporan): CI run 72 (Batch 1.0.72, KSP2) merah di `:app:kspDebugKotlin` karena Maven Central membalas HTTP 429 saat mengunduh `symbol-processing-aa-embeddable:2.2.21-2.0.5`; pra-resolusi `gradle help` tak mencakup unduhan itu (terjadi saat eksekusi task). Pra-resolusi kini menjalankan `:app:kspDebugKotlin`; log 429 -> jeda 60/120 dtk tanpa `--refresh-dependencies` (selaras `release.yml`), galat resolusi lain -> jeda 20/40 dtk + `--refresh-dependencies`; maks 3 percobaan. Cache tak disimpan hanya bila kegagalan menetap bercocok pola resolusi.
+### Note
+- Itu bukan galat KSP2/Room; `ksp.useKSP2=true` tetap NOT VERIFIED sampai CI run 73. Berkas: `.github/workflows/android-artifact.yml` (Protected, edit parsial). Kode app dan config build tak berubah. versionName tetap 1.0.58. NOT VERIFIED di CI.
+
 ## [v1.0.58-batch1.0.72] - 2026-12-13
 ### Changed
 - `gradle.properties`: `ksp.useKSP2=false` -> `ksp.useKSP2=true` (KSP2; syarat Room 2.8.5 sejak Batch 1.0.69). KSP1 tidak kompatibel dengan Kotlin 2.3+/AGP 9+. Kode app dan versi dependensi tak berubah; komentar Room di `app/build.gradle.kts` diperbarui.

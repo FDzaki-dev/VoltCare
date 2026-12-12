@@ -179,27 +179,43 @@ jobs:
           # jeda 20/40 dtk lalu ulang dengan `--refresh-dependencies` (abaikan cache 'tidak ada'); maks 3 percobaan; galat lain (mis. kompilasi skrip) tak diulang. Hasil -> resolve.txt (laporan);
           # gagal menetap -> berkas resolve-failed (cache TIDAK disimpan). Langkah ini tetap non-blocking.
           RESOLVE_PATTERN='was not found in any of the following sources|Could not resolve|Could not GET|Could not HEAD|Read timed out|Connection reset|Connection timed out|Remote host terminated|status code 5[0-9][0-9]'
+          # [Batch 1.0.73] Target pra-resolusi `help` -> `:app:kspDebugKotlin` + aturan 429 (selaras `release.yml` Batch 1.0.70). Bukti run 72 (Batch 1.0.72, KSP2 baru): kelima invocation
+          # gagal di `:app:kspDebugKotlin`: `Could not resolve com.google.devtools.ksp:symbol-processing-aa-embeddable:2.2.21-2.0.5` = `Received status code 429` (Maven Central, Too Many Requests);
+          # pra-resolusi `gradle help` LULUS (exit 0) karena KSP2 mengunduh artefaknya saat EKSEKUSI task (konfigurasi `detachedConfigurationN`), di luar jangkauan `help` -> tak ada coba-ulang.
+          # Kini pra-resolusi menjalankan `:app:kspDebugKotlin` (juga mencakup resolusi plugin/skrip seperti `help`) sehingga unduhan itu ikut dicoba-ulang. Log memuat 429/Too Many Requests ->
+          # jeda 60/120 dtk TANPA `--refresh-dependencies` (dugaan Batch 1.0.70: refresh membanjiri jendela rate-limit yang sama); galat resolusi/jaringan lain -> jeda 20/40 dtk + `--refresh-dependencies`.
+          # `resolve-failed` (cache tak disimpan) kini HANYA bila kegagalan menetap bercocok pola resolusi: galat kode (mis. pemroses KSP) tak lagi menahan simpan cache; kelima invocation
+          # tetap berjalan dan melaporkan galat aslinya. Rollback: `gradle help $rmode`, jeda tetap `attempt * 20`, `resolve-failed` bila `rrc != 0`.
           : > "$TDIR/resolve.txt"
           rm -f "$TDIR/resolve-failed"
           attempt=1
           rrc=1
+          rlog=""
+          rmode_next=""
           while [ "$attempt" -le 3 ]; do
             rmode=""
-            if [ "$attempt" -gt 1 ]; then rmode="--refresh-dependencies"; fi
+            if [ "$attempt" -gt 1 ]; then rmode="$rmode_next"; fi
+            rlog="gradle-resolve-$attempt.log"
             r0=$(date +%s)
-            gradle help $rmode > "gradle-resolve-$attempt.log" 2>&1
+            gradle :app:kspDebugKotlin --no-build-cache $rmode > "$rlog" 2>&1
             rrc=$?
             r1=$(date +%s)
             echo "percobaan $attempt|$rrc|${rmode:-tanpa refresh}|$((r1 - r0))" >> "$TDIR/resolve.txt"
             if [ "$rrc" -eq 0 ]; then break; fi
-            if ! grep -q -E "$RESOLVE_PATTERN" "gradle-resolve-$attempt.log"; then break; fi
+            if ! grep -q -E "$RESOLVE_PATTERN" "$rlog"; then break; fi
             if [ "$attempt" -lt 3 ]; then
-              echo "::warning::Pra-resolusi percobaan $attempt gagal (pola resolusi/jaringan); ulang dengan --refresh-dependencies setelah jeda $((attempt * 20)) dtk"
-              sleep $((attempt * 20))
+              if grep -q -E 'Received status code 429|Too Many Requests' "$rlog"; then
+                rwait=$((attempt * 60)); rmode_next=""
+                echo "::warning::Pra-resolusi percobaan $attempt: HTTP 429 (rate limit); ulang setelah jeda $rwait dtk TANPA --refresh-dependencies"
+              else
+                rwait=$((attempt * 20)); rmode_next="--refresh-dependencies"
+                echo "::warning::Pra-resolusi percobaan $attempt gagal (pola resolusi/jaringan); ulang dengan --refresh-dependencies setelah jeda $rwait dtk"
+              fi
+              sleep "$rwait"
             fi
             attempt=$((attempt + 1))
           done
-          if [ "$rrc" -ne 0 ]; then touch "$TDIR/resolve-failed"; fi
+          if [ "$rrc" -ne 0 ] && grep -q -E "$RESOLVE_PATTERN" "$rlog" 2>/dev/null; then touch "$TDIR/resolve-failed"; fi
           # [Batch 1.0.55] Pagar syarat compileSdk dependensi. Bukti: rilis run #142 gagal di `:app:checkReleaseAarMetadata` (`okhttp-android:5.5.1` minCompileSdk 37, proyek compileSdk 36) sedangkan
           # kelima invocation di bawah (detekt/lint/ArchUnit/SpotBugs/tes debug) TIDAK menjalankan task itu, jadi batch pustaka yang merusak rilis tampak hijau di laporan ini. Task ini hanya membaca
           # metadata AAR (tanpa kompilasi, beberapa detik) dan memakai varian release yang sama dengan `release.yml`. Hasil -> RINGKASAN + bagian AAR METADATA laporan. Tetap non-blocking.
@@ -592,7 +608,7 @@ jobs:
             echo "Cache Gradle: $CACHE_STATE"
             echo "  ukuran ~/.gradle/caches: ${CACHE_MB_RESTORE:-n/a} MB setelah restore -> ${CACHE_MB_END:-n/a} MB sebelum simpan · simpan: $SAVE_STATE"
             echo "Runner: $(cat "$TDIR/runner.txt" 2>/dev/null || echo 'n/a (NOT VERIFIED)')"
-            echo "Pra-resolusi Gradle (gradle help; galat resolusi diulang dengan --refresh-dependencies, maks 3): $(awk -F'|' '{ printf "%s%s: exit %s, %s, %ss", (NR > 1 ? " -> " : ""), $1, $2, $3, $4 }' "$TDIR/resolve.txt" 2>/dev/null | grep . || echo 'n/a (NOT VERIFIED: langkah tak jalan)')"
+            echo "Pra-resolusi Gradle (:app:kspDebugKotlin; galat resolusi diulang maks 3 kali: HTTP 429 = jeda 60/120 dtk tanpa --refresh-dependencies, lainnya = --refresh-dependencies): $(awk -F'|' '{ printf "%s%s: exit %s, %s, %ss", (NR > 1 ? " -> " : ""), $1, $2, $3, $4 }' "$TDIR/resolve.txt" 2>/dev/null | grep . || echo 'n/a (NOT VERIFIED: langkah tak jalan)')"
             echo "Invocation Gradle (jumlah $(fmt_s "$INV_SUM")); \"~Ns A -> B\" = selisih waktu header task A ke header berikutnya = PERKIRAAN lama A (paralel bisa menggeser):"
             gradle_line aarmeta gradle-aarmeta.log "checkReleaseAarMetadata"
             gradle_line static gradle-static.log "detekt + lintDebug"
