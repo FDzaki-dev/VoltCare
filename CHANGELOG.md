@@ -1,6 +1,11 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.61] - 2026-12-12
+### Note
+- Docs saja (tanpa perubahan kode/build/workflow). CI run 60 (Batch 1.0.60, commit bce755d) VERIFIED: kompilasi OK (peringatan kompilator 0), 88 tes lulus, detekt 0, detektDebug 0, ArchUnit 10/0, lint 13 isu (0 error), SpotBugs 6 (sama run 58-59), `release.yml` SUKSES (R8/shrink + OkHttp 5.4.0 + coroutines 1.11.0 + signing + publish).
+- Tampilan Cosmic Orange (langit baru + relief depan kartu bervariasi) di perangkat belum dinilai: NOT VERIFIED. Perubahan visual lanjutan menunggu penilaian user (aturan satu fase per giliran).
+
 ## [v1.0.58-batch1.0.60] - 2026-12-12
 ### Changed
 - Tema Cosmic Orange, redesain FASE 2/2: relief sumur 3D di depan kartu kini bervariasi. Tiap kartu mendapat 0-2 bentuk kosmos berbeda (dial orbit, busur, kawah, planet bercincin, rasi bintang, spiral galaksi) dengan pojok, ukuran, dan jarak tepi yang berbeda; tidak lagi satu stempel berulang dan sejajar. Tetap di-bake satu kali.
