@@ -280,4 +280,16 @@
         <Class name="~com\.voltcare\.app\.ui\.theme\.(Glass|Cosmic)ThemeKt\$(Glass|Cosmic)Backdrop\$.*"/>
         <Method name="invokeSuspend"/>
     </Match>
+    <!-- Batch 1.0.71: sisa SpotBugs run 70 (1 temuan, baru sejak Room 2.8.5 di Batch 1.0.69; run 68 = 0 dengan Room 2.6.1 yang membangkitkan Java):
+         `com/voltcare/app/data/db/dao/CycleDao_Impl.kt:104 SA_LOCAL_SELF_ASSIGNMENT :: Self assignment of local variable :: CycleDao_Impl.count$lambda$0(String, SQLiteConnection)#_result`.
+         Bukti (inferensi dari laporan + source, BUKAN inspeksi bytecode; tak ada kompiler/SpotBugs di sesi): (1) `CycleDao_Impl.kt` = kelas hasil KSP Room (Kotlin codegen bawaan sejak 2.7.0),
+         tidak ada di source repo; (2) source tulisan tangan hanya `fun count(): Flow<Int>` (`SELECT COUNT(*)`, CycleDao.kt) tanpa assignment; nama `_result`/`_tmp` = pola variabel lokal
+         generator Room di lambda kueri (`count$lambda$0`); (3) bentuk `x = x` pada variabel lokal = penggunaan ulang slot lokal oleh kompilator Kotlin (`_tmp` -> `_result`), pola sama
+         dengan blok SA_FIELD_SELF_ASSIGNMENT `L$0` di atas. Dibatasi ke satu kelas + satu lambda; DAO lain / metode lain / aturan lain di kelas generator TETAP dilaporkan,
+         JANGAN diperlebar tanpa bukti baru. Efek filter NOT VERIFIED sampai laporan run berikutnya (target SpotBugs 1 -> 0). -->
+    <Match>
+        <Bug pattern="SA_LOCAL_SELF_ASSIGNMENT"/>
+        <Class name="com.voltcare.app.data.db.dao.CycleDao_Impl"/>
+        <Method name="~count\$lambda\$\d+"/>
+    </Match>
 </FindBugsFilter>

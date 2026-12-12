@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.71] - 2026-12-13
+### Changed
+- `config/spotbugs/exclude.xml`: +1 blok `<Match>` sempit untuk `SA_LOCAL_SELF_ASSIGNMENT` di `CycleDao_Impl` (lambda `count$lambda$N`), kode hasil generator Room 2.8.5 (KSP, Kotlin codegen). Pola lain / kelas lain tetap dilaporkan.
+### Note
+- CI run 70 (commit f7c3d31; memuat Batch 1.0.69 + 1.0.70) VERIFIED build: Room 2.8.5 + KSP1 lulus (AAR gate, kompilasi, 88 tes), detekt 0, detektDebug 0, ArchUnit 10/0, peringatan kompilator 0, lint 13 -> 10 isu (0 error), release.yml sukses (APK 125 dtk). SpotBugs 1 temuan baru = kode generator (ditangani di atas). Efek filter dan data DB v4 di perangkat NOT VERIFIED; penanganan HTTP 429 (Batch 1.0.70) belum terpakai.
+
 ## [v1.0.58-batch1.0.70] - 2026-12-13
 ### Fixed
 - `release.yml`: coba-ulang resolusi dependensi sampai 3 percobaan; galat HTTP 429 (Maven Central rate limit) -> jeda 60/120 dtk TANPA `--refresh-dependencies`, galat resolusi lain -> perilaku lama (jeda 20 dtk + `--refresh-dependencies`). Log percobaan gagal = `gradle-build-attempt<N>.log` (artifact log gagal memuat attempt1 + attempt2). Pemicu: run #157 (Batch 1.0.69) gagal 2x di resolve `kspClasspath` Room compiler 2.8.5 (429, lalu plugin KSP 'not found'); bukan galat kode.
