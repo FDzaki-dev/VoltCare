@@ -253,4 +253,31 @@
         <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
         <Class name="~com\.voltcare\.app\.ui\.theme\.(GlassTheme|Theme)Kt(\$.*)?"/>
     </Match>
+    <!-- Batch 1.0.62: 6 temuan SpotBugs tersisa sejak run 58 (set SAMA di run 58, 59, 60; run 55 hanya 3 = tiga titik NavGraph/GlassTheme di bawah, tiga lainnya
+         ditambah berkas CosmicTheme.kt Batch 1.0.57-1.0.58). Semuanya dicocokkan ke sumber (inferensi dari source + laporan run 60, BUKAN inspeksi bytecode):
+         (a) NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE CosmicTheme.kt:86 `val sky = produceState<ImageBitmap?>(initialValue = null, enabled, sizePx) { ... }` (`it$iv`)
+         dan CosmicTheme.kt:135 `.onSizeChanged { sizePx = it }` (`#?`) = pola yang SAMA dengan GlassTheme.kt:137/:169 yang sudah difilter Batch 1.0.32;
+         NavGraph.kt:87 `val pagerState = rememberPagerState { VcTab.all.size }` (@Composable `remember` + lambda, dimemoisasi Compose compiler lewat
+         `Composer.rememberedValue()`); NavGraph.kt:217 = nomor baris di LUAR berkas (NavGraph.kt hanya 195 baris) = pemetaan baris fungsi inline Kotlin
+         (SMAP), bukan baris tulisan tangan. Tak ada `!!` atau `lateinit` di NavGraph.kt maupun CosmicTheme.kt (grep kosong); nullable yang ada hanya
+         `navBackStackEntry?.destination?.route` (aman). (b) NP_LOAD_OF_KNOWN_NULL_VALUE CosmicTheme.kt:101 dan GlassTheme.kt:156 (`#cached`, di
+         `invokeSuspend` lambda `produceState`): baris itu adalah pemanggilan suspend `withContext(Dispatchers.Default) { ... }`; variabel `cached` hanya dibaca di
+         dalam cabang `if (cached != null)` yang berakhir `return@produceState`, jadi di titik suspend nilainya pasti null dan tak pernah dibaca lagi = isian/pemulihan
+         slot lokal state machine coroutine (spill `cached` ke field kelanjutan), bukan dereferensi null. Dibatasi ke fasad `CosmicThemeKt`/`NavGraphKt` + lambdanya
+         (pola NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE) dan ke `invokeSuspend` lambda `GlassBackdrop`/`CosmicBackdrop` (pola NP_LOAD_OF_KNOWN_NULL_VALUE);
+         `GlassOrnaments.kt`, `CosmicOrange.kt`/`CosmicBaker.kt`/`CosmicVariety.kt`/`CosmicSkyScape.kt` dan kelas lain TETAP dilaporkan. Efek filter NOT VERIFIED
+         sampai laporan run berikutnya (target SpotBugs 6 -> 0). -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Class name="~com\.voltcare\.app\.ui\.theme\.CosmicThemeKt(\$.*)?"/>
+    </Match>
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Class name="~com\.voltcare\.app\.navigation\.NavGraphKt(\$.*)?"/>
+    </Match>
+    <Match>
+        <Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE"/>
+        <Class name="~com\.voltcare\.app\.ui\.theme\.(Glass|Cosmic)ThemeKt\$(Glass|Cosmic)Backdrop\$.*"/>
+        <Method name="invokeSuspend"/>
+    </Match>
 </FindBugsFilter>

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -28,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.voltcare.app.ui.components.VcCard
+import com.voltcare.app.ui.components.VcScreenHeader
 import com.voltcare.app.util.BatterySnapshot
 import com.voltcare.app.util.BatteryUtils
 import kotlinx.coroutines.delay
@@ -106,12 +107,12 @@ fun StressTestScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             TextButton(onClick = { if (isRunning) showExitConfirm = true else onBack() }) { Text("< Kembali") }
-            Text("Tes Baterai (Stress Test)", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Sesi tetap 10 menit. Mengukur laju drop persen baterai sebagai indikator " +
+            // Batch 1.0.62: judul + deskripsi lewat VcScreenHeader (seragam dengan layar lain; teks tidak berubah).
+            VcScreenHeader(
+                title = "Tes Baterai (Stress Test)",
+                subtitle = "Sesi tetap 10 menit. Mengukur laju drop persen baterai sebagai indikator " +
                     "kesehatan relatif (bukan pengukuran mAh presisi) - lepas charger & " +
-                    "biarkan layar menyala untuk hasil paling representatif.",
-                style = MaterialTheme.typography.bodyMedium
+                    "biarkan layar menyala untuk hasil paling representatif."
             )
 
             when (testState) {
@@ -159,7 +160,7 @@ fun StressTestScreen(onBack: () -> Unit) {
 
 @Composable
 private fun IdleCard(isCharging: Boolean, onStart: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    VcCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -188,7 +189,7 @@ private fun RunningCard(
     currentPercent: Int,
     onStop: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    VcCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -218,7 +219,7 @@ private fun ResultCard(
     val minutes = elapsedSec / 60.0
     val ratePerMin = if (minutes > 0) drop / minutes else 0.0
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    VcCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)

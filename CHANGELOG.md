@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.62] - 2026-12-12
+### Changed
+- Layar Tes Baterai (Stress Test): tiga kartu (siap/berjalan/hasil) kini memakai `VcCard` dan judul + deskripsi memakai `VcScreenHeader`, sehingga seragam dengan layar lain dan ikut tema Klasik/Glass Burgundy/Cosmic Orange (sebelumnya `Card` mentah berwarna `surfaceVariant`). Teks dan perilaku tes tidak berubah. `UpdateScreen.kt` tidak diubah (hanya dialog, tanpa kartu/header).
+- Config SpotBugs: filter 6 temuan tersisa (NavGraph.kt:87/:217, CosmicTheme.kt:86/:135/:101, GlassTheme.kt:156) yang dibuktikan dari source sebagai pola memoisasi Compose dan isian slot state machine coroutine; cakupan sempit (fasad `CosmicThemeKt`/`NavGraphKt`, `invokeSuspend` lambda backdrop).
+### Note
+- Dasar: CI run 60 (Batch 1.0.60) HIJAU, 88 tes, release.yml SUKSES. Kompilasi/lint/detekt/tes/SpotBugs Batch ini dan tampilan di perangkat NOT VERIFIED sampai laporan CI.
+- Aturan tetap dicatat di PROJECT_STATE: dilarang mengirim ZIP yang hanya berisi docs; tanpa pekerjaan kode, user ditawari opsi.
+
 ## [v1.0.58-batch1.0.61] - 2026-12-12
 ### Note
 - Docs saja (tanpa perubahan kode/build/workflow). CI run 60 (Batch 1.0.60, commit bce755d) VERIFIED: kompilasi OK (peringatan kompilator 0), 88 tes lulus, detekt 0, detektDebug 0, ArchUnit 10/0, lint 13 isu (0 error), SpotBugs 6 (sama run 58-59), `release.yml` SUKSES (R8/shrink + OkHttp 5.4.0 + coroutines 1.11.0 + signing + publish).
