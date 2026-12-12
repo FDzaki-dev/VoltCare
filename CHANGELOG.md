@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.58] - 2026-12-12
+### Added
+- Tema Cosmic Orange, FASE 2/2 (wiring): pilihan baru di Dashboard > Tampilan. Oranye kosmik + spektrum dingin (cyan/violet) di atas langit indigo berbintang; relief sumur 3D (dial orbit + busur) kini juga ada DI DEPAN kartu (di atas tint kartu, di bawah teks), bukan hanya di latar. Semua relief di-bake satu kali (tanpa blur/shader realtime). Navbar bersumur ikut berpalet Cosmic.
+### Note
+- Tema Klasik dan Glass Burgundy tidak berubah. Kompilasi/lint/detekt/tes (76 diharapkan) dan tampilan di perangkat NOT VERIFIED.
+
 ## [v1.0.58-batch1.0.57] - 2026-12-12
 ### Added
 - Tema Cosmic Orange, FASE 1/2 (instrumentasi; belum terlihat di UI): palet oranye kosmik + spektrum dingin, skema warna M3, anggaran keterbacaan yang diuji, geometri relief sumur 3D (dial orbit + busur) untuk DUA lapis (langit statis dan sprite DI DEPAN kartu), medan bintang deterministik, pelukis bitmap satu-kali dengan cache (`CosmicOrange.kt`, `CosmicBaker.kt`) + 16 tes unit (`CosmicThemeTest.kt`).

@@ -8,12 +8,14 @@ import com.voltcare.app.ui.theme.GlassReadability
 import com.voltcare.app.ui.theme.OrnamentGroup
 import com.voltcare.app.ui.theme.OrnamentShape
 import com.voltcare.app.ui.theme.PixelBounds
+import com.voltcare.app.ui.theme.VcThemeId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * Tes unit Batch 1.0.57 (murni JVM, tema Cosmic Orange fase 1/2): anggaran keterbacaan, geometri sprite depan kartu + langit,
@@ -217,5 +219,44 @@ class CosmicThemeTest {
     @Test
     fun kelompokKosongTanpaKotak() {
         assertNull(OrnamentGroup("kosong", emptyList()).bounds(4f, 100, 100))
+    }
+
+    // --- Batch 1.0.58 (fase 2/2): wiring ---
+
+    private fun themeSource(relative: String): String? {
+        val module = listOf(File("."), File("app")).firstOrNull { File(it, "src/main/java").isDirectory } ?: return null
+        val file = File(module, "src/main/java/com/voltcare/app/ui/$relative")
+        return if (file.isFile) file.readText() else null
+    }
+
+    @Test
+    fun temaCosmicOrangeTerdaftarDanBolakBalik() {
+        assertEquals(VcThemeId.COSMIC_ORANGE, VcThemeId.fromKey("cosmic_orange"))
+        assertEquals(VcThemeId.CLASSIC, VcThemeId.fromKey("cosmic_hilang"))
+        assertEquals(3, VcThemeId.COSMIC_ORANGE.swatchArgb.size)
+        assertTrue(VcThemeId.entries.size >= 3)
+    }
+
+    @Test
+    fun wiringCosmicTersambungDiSemuaTitik() {
+        val theme = themeSource("theme/Theme.kt") ?: return
+        assertTrue("Theme.kt harus memilih CosmicColorScheme", theme.contains("CosmicColorScheme"))
+        assertTrue("Theme.kt harus membungkus CosmicBackdrop", theme.contains("CosmicBackdrop(enabled = cosmic"))
+        assertTrue("ikon bar harus terang di Cosmic", theme.contains("!glass && !cosmic && !darkTheme"))
+        val card = themeSource("components/VcComponents.kt") ?: return
+        assertTrue("VcCard harus bercabang ke CosmicCard", card.contains("if (vcIsCosmic())") && card.contains("CosmicCard("))
+        val nav = themeSource("components/DepthNavBar.kt") ?: return
+        assertTrue("navbar harus punya palet Cosmic", nav.contains("CosmicNavColors") && nav.contains("vcIsCosmic() ->"))
+    }
+
+    @Test
+    fun spriteDepanDigambarSetelahPanelDanSebelumIsi() {
+        val src = themeSource("theme/CosmicTheme.kt") ?: return
+        // Urutan modifier: panel (tint) -> klip bentuk -> sprite -> isi. Sprite harus SETELAH clip (terpotong bentuk kartu) dan
+        // SETELAH panel (tidak tertutup tint); isi kartu = children Column, jadi teks tetap di atas sprite.
+        val chain = src.substringAfter("modifier.cosmicPanel(").substringBefore(".then(inner)")
+        assertTrue(chain.indexOf(".clip(shape)") in 0 until chain.indexOf(".cosmicSprites("))
+        assertTrue("tanpa blur/efek berat runtime", !src.contains("RenderEffect") && !src.contains("BlurMaskFilter"))
+        assertTrue("bake harus di Dispatchers.Default", src.contains("withContext(Dispatchers.Default)"))
     }
 }

@@ -108,6 +108,12 @@ enum class VcThemeId(val key: String, val label: String, val tagline: String, va
         "Glass Burgundy",
         "Kaca burgundy, aksen biru dingin, ornamen ukiran cekung",
         listOf(0xFF7D1536, 0xFFE8607F, 0xFF7FD6F0)
+    ),
+    COSMIC_ORANGE(
+        "cosmic_orange",
+        "Cosmic Orange",
+        "Oranye kosmik, aksen dingin, relief sumur 3D di depan kartu",
+        listOf(0xFFFF7A1F, 0xFF35D6EE, 0xFF6A4CF0)
     );
 
     companion object {
@@ -138,6 +144,10 @@ val LocalVcThemeController = staticCompositionLocalOf { VcThemeController(VcThem
 @Composable
 fun vcIsGlass(): Boolean = LocalVcThemeController.current.id == VcThemeId.GLASS_BURGUNDY
 
+/** True bila tema Cosmic Orange aktif (Batch 1.0.58; kartu memakai panel indigo + sprite relief sumur di depan). */
+@Composable
+fun vcIsCosmic(): Boolean = LocalVcThemeController.current.id == VcThemeId.COSMIC_ORANGE
+
 @Composable
 fun VoltCareTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -154,19 +164,22 @@ fun VoltCareTheme(
         }
     }
     val glass = controller.id == VcThemeId.GLASS_BURGUNDY
+    val cosmic = controller.id == VcThemeId.COSMIC_ORANGE
     val colors = when {
         glass -> GlassColorScheme
+        cosmic -> CosmicColorScheme
         darkTheme -> DarkColors
         else -> LightColors
     }
-    // Ikon status/navigasi bar: tema Glass selalu gelap (ikon terang); Klasik mengikuti mode sistem seperti enableEdgeToEdge().
-    SystemBarIcons(darkIcons = !glass && !darkTheme)
+    // Ikon status/navigasi bar: tema Glass dan Cosmic selalu gelap (ikon terang); Klasik mengikuti mode sistem seperti enableEdgeToEdge().
+    SystemBarIcons(darkIcons = !glass && !cosmic && !darkTheme)
     CompositionLocalProvider(LocalVcThemeController provides controller) {
         MaterialTheme(
             colorScheme = colors,
             typography = VcTypography,
             shapes = VcShapes,
-            content = { GlassBackdrop(enabled = glass, content = content) }
+            // Dua pembungkus selalu ada (hanya yang aktif menggambar): struktur komposisi sama di semua tema.
+            content = { GlassBackdrop(enabled = glass) { CosmicBackdrop(enabled = cosmic, content = content) } }
         )
     }
 }

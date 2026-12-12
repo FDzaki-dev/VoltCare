@@ -1,0 +1,197 @@
+package com.voltcare.app.ui.theme
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.voltcare.app.util.CrashLogger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+/**
+ * Batch 1.0.58 (tema Cosmic Orange, FASE 2/2 = wiring): menyambungkan instrumentasi Batch 1.0.57 ([CosmicBaker],
+ * [CosmicFrontGeometry]) ke UI. Prinsip GPU sama dengan Glass: semua relief di-bake SATU KALI ke bitmap; per frame hanya
+ * `drawImage` (1 untuk langit, 1-2 sprite kecil per kartu), tanpa blur/shader/shadow realtime.
+ *
+ * Perbedaan dari Glass: sprite relief sumur digambar DI DEPAN panel kartu (setelah tint + kilau, dipotong bentuk kartu,
+ * sebelum isi kartu) sehingga relief tidak lagi tertutup tint kartu, sementara teks tetap di atasnya.
+ */
+internal class CosmicSprites(val dial: ImageBitmap, val arcs: ImageBitmap, val density: Float)
+
+/** Sprite depan kartu yang sudah di-bake; null selama belum siap atau tema Cosmic tidak aktif (kartu tampil tanpa sprite). */
+internal val LocalCosmicSprites = compositionLocalOf<CosmicSprites?> { null }
+
+private val CosmicTint = Color(CosmicReadability.CARD_TINT_ARGB)
+private val CosmicFillTop = Color(CosmicReadability.CARD_SHEEN_ARGB)
+private val CosmicFillBottom = Color(0x08FFFFFF)
+private val CosmicRimWarm = Color(0x80FF9A4D)
+private val CosmicRimCool = Color(0x474FD8F0)
+
+/** Warna sementara selama langit dirender (tak ada kedip hitam). */
+private val FallbackColors = listOf(Color(0xFF0B1233), Color(0xFF1A0F3A), Color(0xFF061C2C))
+private const val REVEAL_MS = 260
+
+/**
+ * Pembungkus langit Cosmic. Struktur (Box + [content]) SAMA untuk semua tema; hanya gambar latar + sprite yang bergantung
+ * [enabled], sehingga berpindah tema tidak membuang state (scroll, back stack) di bawahnya. Bake di `Dispatchers.Default`
+ * (bukan Main); hasil di-cache [CosmicBakeCache] sehingga rotasi/pindah tema berikutnya tak melukis ulang.
+ */
+@Composable
+internal fun CosmicBackdrop(enabled: Boolean, content: @Composable () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val density = LocalDensity.current.density
+    var sizePx by remember { mutableStateOf(IntSize.Zero) }
+    val reveal = remember { Animatable(0f) }
+    // Lint `ProduceStateDoesNotAssignValue` salah baca pada K2 (lihat catatan di GlassBackdrop, Batch 1.0.48); perilaku tak berubah.
+    @Suppress("ProduceStateDoesNotAssignValue")
+    val sky = produceState<ImageBitmap?>(initialValue = null, enabled, sizePx) {
+        val w = sizePx.width
+        val h = sizePx.height
+        if (!enabled || w <= 0 || h <= 0) {
+            reveal.snapTo(0f)
+            value = null
+            return@produceState
+        }
+        val cached = CosmicBakeCache.sky(w, h)
+        if (cached != null) {
+            reveal.snapTo(1f)
+            value = cached.asImageBitmap()
+            return@produceState
+        }
+        val fresh = try {
+            withContext(Dispatchers.Default) { CosmicBaker.backdropCached(w, h).asImageBitmap() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            CrashLogger.logCaught(context, "CosmicBackdrop.sky", e)
+            null
+        }
+        if (fresh != null) {
+            reveal.snapTo(0f)
+            value = fresh
+            reveal.animateTo(1f, tween(REVEAL_MS))
+        }
+    }
+    @Suppress("ProduceStateDoesNotAssignValue")
+    val sprites = produceState<CosmicSprites?>(initialValue = null, enabled, density) {
+        if (!enabled) {
+            value = null
+            return@produceState
+        }
+        value = try {
+            withContext(Dispatchers.Default) {
+                val set = CosmicBaker.spritesCached(density)
+                CosmicSprites(set.dial.asImageBitmap(), set.arcs.asImageBitmap(), density)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            CrashLogger.logCaught(context, "CosmicBackdrop.sprites", e)
+            null
+        }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { sizePx = it }
+            .drawBehind { if (enabled) drawCosmicSky(sky.value, reveal.value) }
+    ) {
+        CompositionLocalProvider(LocalCosmicSprites provides sprites.value) { content() }
+    }
+}
+
+private fun DrawScope.drawCosmicSky(image: ImageBitmap?, reveal: Float) {
+    if (image == null || reveal < 1f) {
+        drawRect(brush = Brush.linearGradient(FallbackColors, start = Offset.Zero, end = Offset(size.width, size.height)))
+    }
+    if (image != null) drawImage(image, alpha = reveal)
+}
+
+/**
+ * Panel kartu Cosmic: tint indigo pekat (anggaran kontras di [CosmicReadability]) + kilau putih tipis + (opsional) wash aksen +
+ * rim gradien (oranye hangat kiri-atas -> cyan dingin kanan-bawah). Brush/outline dibangun sekali per ukuran (`drawWithCache`).
+ * Sprite relief digambar terpisah oleh [cosmicSprites] (di dalam klip bentuk kartu).
+ */
+internal fun Modifier.cosmicPanel(shape: Shape, accent: Color?): Modifier = drawWithCache {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val end = Offset(size.width, size.height)
+    val fill = Brush.linearGradient(listOf(CosmicFillTop, CosmicFillBottom), start = Offset.Zero, end = end)
+    val rim = Brush.linearGradient(listOf(CosmicRimWarm, CosmicRimCool), start = Offset.Zero, end = end)
+    val rimStroke = Stroke(width = 1.dp.toPx())
+    onDrawBehind {
+        drawOutline(outline, color = CosmicTint)
+        drawOutline(outline, brush = fill)
+        if (accent != null) drawOutline(outline, color = accent.copy(alpha = CosmicReadability.ACCENT_WASH))
+        drawOutline(outline, brush = rim, style = rimStroke)
+    }
+}
+
+/**
+ * Sprite relief sumur DI DEPAN panel: dial orbit di pojok atas-akhir, busur di pojok bawah-awal (hanya bila kartu cukup besar,
+ * lihat [CosmicFrontGeometry.showsDial]/[CosmicFrontGeometry.showsArcs]). Dipasang SETELAH `clip(shape)` sehingga terpotong bentuk
+ * kartu, dan digambar di belakang isi kartu (teks tetap di atas). Posisi dibulatkan ke piksel agar tekstur tidak diresampling.
+ */
+internal fun Modifier.cosmicSprites(sprites: CosmicSprites?): Modifier {
+    if (sprites == null) return this
+    return drawBehind {
+        val d = sprites.density
+        if (CosmicFrontGeometry.showsDial(size.width, size.height, d)) {
+            val (x, y) = CosmicFrontGeometry.dialOrigin(size.width, d)
+            drawImage(sprites.dial, topLeft = Offset(x.roundToInt().toFloat(), y.roundToInt().toFloat()))
+        }
+        if (CosmicFrontGeometry.showsArcs(size.width, size.height, d)) {
+            val (x, y) = CosmicFrontGeometry.arcsOrigin(size.height, d)
+            drawImage(sprites.arcs, topLeft = Offset(x.roundToInt().toFloat(), y.roundToInt().toFloat()))
+        }
+    }
+}
+
+/** Kartu Cosmic (dipakai `VcCard` saat tema Cosmic Orange aktif). Klik, bila ada, mengikuti sudut kartu. */
+@Composable
+internal fun CosmicCard(
+    modifier: Modifier,
+    accent: Color?,
+    onClick: (() -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = MaterialTheme.shapes.large
+    val sprites = LocalCosmicSprites.current
+    val inner = if (onClick != null) Modifier.fillMaxWidth().clickable(onClick = onClick) else Modifier.fillMaxWidth()
+    Column(
+        modifier = modifier.cosmicPanel(shape, accent).clip(shape).cosmicSprites(sprites).then(inner),
+        content = content
+    )
+}

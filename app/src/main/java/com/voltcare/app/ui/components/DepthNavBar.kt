@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.voltcare.app.ui.theme.vcIsCosmic
 import com.voltcare.app.ui.theme.vcIsGlass
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -132,6 +133,21 @@ private val GlassNavColors = DepthNavColors(
     active = Color(0xFF7FD6F0)
 )
 
+// Batch 1.0.58: Cosmic Orange = badan indigo translusen, rim oranye hangat, sumur indigo gelap dengan bibir cyan, tab aktif oranye.
+private val CosmicNavColors = DepthNavColors(
+    bodyStart = Color(0xEB1A1440),
+    bodyEnd = Color(0xEB0F1C3A),
+    rimDark = Color(0xFF0B0A22),
+    rimLight = Color(0xFFFF9A4D),
+    wellTop = Color(0xFF080620),
+    wellBottom = Color(0xFF0C0A28),
+    wellShadow = Color(0xFF030215),
+    wellRing = Color(0xFF05041A),
+    wellLip = Color(0xFF4FB8D8),
+    idle = Color(0xFFD4CFE6),
+    active = Color(0xFFFF8A3D)
+)
+
 private val BAR_PAD_H = 12.dp
 private val BAR_PAD_V = 8.dp
 private val ITEM_PAD_V = 6.dp
@@ -167,7 +183,11 @@ fun DepthNavBar(
 ) {
     val count = items.size
     if (count == 0) return
-    val colors = if (vcIsGlass()) GlassNavColors else SlateNavColors
+    val colors = when {
+        vcIsGlass() -> GlassNavColors
+        vcIsCosmic() -> CosmicNavColors
+        else -> SlateNavColors
+    }
 
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentSelected by rememberUpdatedState(selectedIndex)

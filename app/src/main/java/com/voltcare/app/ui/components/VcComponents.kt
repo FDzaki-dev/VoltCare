@@ -40,11 +40,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.voltcare.app.ui.theme.CosmicCard
 import com.voltcare.app.ui.theme.GlassCard
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
 import com.voltcare.app.ui.theme.VcOnAccent
 import com.voltcare.app.ui.theme.VcRed
+import com.voltcare.app.ui.theme.vcIsCosmic
 import com.voltcare.app.ui.theme.vcIsGlass
 
 /**
@@ -78,6 +80,11 @@ fun VcCard(
     // Batch 1.0.29: tema Glass Burgundy memakai panel kaca translusen (ornamen latar tetap tampak menembus kartu).
     if (vcIsGlass()) {
         GlassCard(modifier = modifier, accent = accent, onClick = onClick, content = content)
+        return
+    }
+    // Batch 1.0.58: tema Cosmic Orange = panel indigo + sprite relief sumur DI DEPAN kartu.
+    if (vcIsCosmic()) {
+        CosmicCard(modifier = modifier, accent = accent, onClick = onClick, content = content)
         return
     }
     val surface = MaterialTheme.colorScheme.surface

@@ -77,6 +77,7 @@ import com.voltcare.app.ui.theme.VcGreen
 import com.voltcare.app.ui.theme.LocalVcThemeController
 import com.voltcare.app.ui.theme.VcRed
 import com.voltcare.app.ui.theme.VcThemeId
+import com.voltcare.app.ui.theme.vcIsCosmic
 import com.voltcare.app.ui.theme.vcIsGlass
 import com.voltcare.app.util.HapticHelper
 import com.voltcare.app.util.RecentsHelper
@@ -266,9 +267,9 @@ private fun HeroCard(state: DashboardUiState) {
     val hasData = state.percent >= 0
     val ringColor = levelColor(state.percent, state.isCharging)
     val surface = MaterialTheme.colorScheme.surface
-    val glass = vcIsGlass()
+    val glass = vcIsGlass() || vcIsCosmic()
     val brush = remember(ringColor, surface, glass) {
-        // Tema Glass: wash translusen (bukan kartu buram) agar ornamen latar tetap terlihat di balik hero.
+        // Tema Glass/Cosmic: wash translusen (bukan kartu buram) agar ornamen latar tetap terlihat di balik hero.
         if (glass) {
             Brush.linearGradient(listOf(ringColor.copy(alpha = 0.20f), Color.Transparent))
         } else {
