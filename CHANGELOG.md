@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.75] - 2026-12-13
+### Fixed
+- `.github/workflows/android-artifact.yml` (workflow laporan): anggaran coba-ulang pra-resolusi `:app:kspDebugKotlin` untuk HTTP 429 dinaikkan 3 -> 5 percobaan (jeda 60/120/180/240 dtk tanpa `--refresh-dependencies`, tambahan <= 7 menit hanya saat 429 menetap); galat resolusi non-429 tetap maks 3 percobaan (jeda 20/40 dtk + `--refresh-dependencies`). Teks baris laporan pra-resolusi disesuaikan.
+### Note
+- CI run 74 (commit 72880d9, Batch 1.0.74) merah SELURUHNYA karena Maven Central membalas HTTP 429 untuk `symbol-processing-aa-embeddable:2.2.21-2.0.5` di ketiga percobaan (~3,5 menit); itu bukan galat kode/work 2.12.0. Bukti parsial: `checkReleaseAarMetadata` LULUS dan release.yml SUKSES (APK 130 dtk, kompilasi release/R8). ArchUnit, SpotBugs, detektDebug, lintDebug, tes unit, peringatan kompilator = NOT VERIFIED. Cache tak disimpan (pra-resolusi gagal menetap).
+- Kode app, berkas build, dan versi dependensi tak berubah (versionName tetap 1.0.58). Validasi lokal: YAML valid, `bash -n` lulus, uji gradle tiruan untuk 3 skenario. NOT VERIFIED di CI sampai run 75.
+
 ## [v1.0.58-batch1.0.74] - 2026-12-13
 ### Changed
 - `app/build.gradle.kts`: `androidx.work:work-runtime-ktx` 2.10.5 -> 2.12.0 (lint tahap 13 FASE 9). Catatan rilis: minSdk 24 (proyek 29), perbaikan kendala jaringan Android 15+. Satu-satunya pemakai: `HibernateWorker`; kode app tak berubah.

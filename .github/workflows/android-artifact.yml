@@ -186,13 +186,17 @@ jobs:
           # jeda 60/120 dtk TANPA `--refresh-dependencies` (dugaan Batch 1.0.70: refresh membanjiri jendela rate-limit yang sama); galat resolusi/jaringan lain -> jeda 20/40 dtk + `--refresh-dependencies`.
           # `resolve-failed` (cache tak disimpan) kini HANYA bila kegagalan menetap bercocok pola resolusi: galat kode (mis. pemroses KSP) tak lagi menahan simpan cache; kelima invocation
           # tetap berjalan dan melaporkan galat aslinya. Rollback: `gradle help $rmode`, jeda tetap `attempt * 20`, `resolve-failed` bila `rrc != 0`.
+          # [Batch 1.0.75] Anggaran coba-ulang 429: 3 -> 5 percobaan (jeda 60/120/180/240 dtk, total <= 10 menit; galat resolusi non-429 tetap maks 3 percobaan, jeda 20/40 dtk + `--refresh-dependencies`).
+          # Bukti run 74 (Batch 1.0.74): ketiga percobaan (jeda 60 + 120 dtk, ~3,5 menit) tetap `Received status code 429` pada `symbol-processing-aa-embeddable:2.2.21-2.0.5`, kelima invocation
+          # lalu gagal di `:app:kspDebugKotlin` -> ArchUnit/SpotBugs/detektDebug/lint/tes = NOT VERIFIED, cache tak disimpan. Run 72 gagal dengan pola sama; run 73 lulus percobaan 1 (22 dtk).
+          # Job `timeout-minutes: 60`, langkah analisis 50: anggaran tambahan <= 7 menit (180 + 240 dtk) hanya terpakai saat 429 menetap. Rollback: `-le 5`/`-lt 5` -> `-le 3`/`-lt 3`.
           : > "$TDIR/resolve.txt"
           rm -f "$TDIR/resolve-failed"
           attempt=1
           rrc=1
           rlog=""
           rmode_next=""
-          while [ "$attempt" -le 3 ]; do
+          while [ "$attempt" -le 5 ]; do
             rmode=""
             if [ "$attempt" -gt 1 ]; then rmode="$rmode_next"; fi
             rlog="gradle-resolve-$attempt.log"
@@ -203,13 +207,15 @@ jobs:
             echo "percobaan $attempt|$rrc|${rmode:-tanpa refresh}|$((r1 - r0))" >> "$TDIR/resolve.txt"
             if [ "$rrc" -eq 0 ]; then break; fi
             if ! grep -q -E "$RESOLVE_PATTERN" "$rlog"; then break; fi
-            if [ "$attempt" -lt 3 ]; then
+            if [ "$attempt" -lt 5 ]; then
               if grep -q -E 'Received status code 429|Too Many Requests' "$rlog"; then
                 rwait=$((attempt * 60)); rmode_next=""
                 echo "::warning::Pra-resolusi percobaan $attempt: HTTP 429 (rate limit); ulang setelah jeda $rwait dtk TANPA --refresh-dependencies"
-              else
+              elif [ "$attempt" -lt 3 ]; then
                 rwait=$((attempt * 20)); rmode_next="--refresh-dependencies"
                 echo "::warning::Pra-resolusi percobaan $attempt gagal (pola resolusi/jaringan); ulang dengan --refresh-dependencies setelah jeda $rwait dtk"
+              else
+                break
               fi
               sleep "$rwait"
             fi
@@ -608,7 +614,7 @@ jobs:
             echo "Cache Gradle: $CACHE_STATE"
             echo "  ukuran ~/.gradle/caches: ${CACHE_MB_RESTORE:-n/a} MB setelah restore -> ${CACHE_MB_END:-n/a} MB sebelum simpan · simpan: $SAVE_STATE"
             echo "Runner: $(cat "$TDIR/runner.txt" 2>/dev/null || echo 'n/a (NOT VERIFIED)')"
-            echo "Pra-resolusi Gradle (:app:kspDebugKotlin; galat resolusi diulang maks 3 kali: HTTP 429 = jeda 60/120 dtk tanpa --refresh-dependencies, lainnya = --refresh-dependencies): $(awk -F'|' '{ printf "%s%s: exit %s, %s, %ss", (NR > 1 ? " -> " : ""), $1, $2, $3, $4 }' "$TDIR/resolve.txt" 2>/dev/null | grep . || echo 'n/a (NOT VERIFIED: langkah tak jalan)')"
+            echo "Pra-resolusi Gradle (:app:kspDebugKotlin; galat resolusi diulang: HTTP 429 = maks 5 kali, jeda 60/120/180/240 dtk tanpa --refresh-dependencies; lainnya = maks 3 kali dengan --refresh-dependencies): $(awk -F'|' '{ printf "%s%s: exit %s, %s, %ss", (NR > 1 ? " -> " : ""), $1, $2, $3, $4 }' "$TDIR/resolve.txt" 2>/dev/null | grep . || echo 'n/a (NOT VERIFIED: langkah tak jalan)')"
             echo "Invocation Gradle (jumlah $(fmt_s "$INV_SUM")); \"~Ns A -> B\" = selisih waktu header task A ke header berikutnya = PERKIRAAN lama A (paralel bisa menggeser):"
             gradle_line aarmeta gradle-aarmeta.log "checkReleaseAarMetadata"
             gradle_line static gradle-static.log "detekt + lintDebug"
