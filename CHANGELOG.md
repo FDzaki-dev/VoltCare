@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.70] - 2026-12-13
+### Fixed
+- `release.yml`: coba-ulang resolusi dependensi sampai 3 percobaan; galat HTTP 429 (Maven Central rate limit) -> jeda 60/120 dtk TANPA `--refresh-dependencies`, galat resolusi lain -> perilaku lama (jeda 20 dtk + `--refresh-dependencies`). Log percobaan gagal = `gradle-build-attempt<N>.log` (artifact log gagal memuat attempt1 + attempt2). Pemicu: run #157 (Batch 1.0.69) gagal 2x di resolve `kspClasspath` Room compiler 2.8.5 (429, lalu plugin KSP 'not found'); bukan galat kode.
+### Note
+- Hanya `.github/workflows/release.yml` (+ docs); kode app dan build Gradle tak berubah. Efektivitas NOT VERIFIED sampai release.yml berikutnya; alasan tak-pakai-refresh = dugaan. Hasil Batch 1.0.69 (Room 2.8.5) NOT VERIFIED sampai laporan CI run 69/70 diterima.
+
 ## [v1.0.58-batch1.0.69] - 2026-12-13
 ### Changed
 - Room 2.6.1 -> 2.8.5 (`room-runtime` + `ksp room-compiler`, sejajar); `room-ktx` dihapus (artefak kosong sejak Room 2.7.0, isinya sudah di `room-runtime`). Hanya `app/build.gradle.kts`; kode app dan skema DB v4 tidak berubah. Pemeriksaan: DAO tak memakai pola yang dilarang codegen Kotlin Room 2.7+; KSP1 dipertahankan (`ksp.useKSP2=false`).
