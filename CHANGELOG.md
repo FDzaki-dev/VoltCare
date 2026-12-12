@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.72] - 2026-12-13
+### Changed
+- `gradle.properties`: `ksp.useKSP2=false` -> `ksp.useKSP2=true` (KSP2; syarat Room 2.8.5 sejak Batch 1.0.69). KSP1 tidak kompatibel dengan Kotlin 2.3+/AGP 9+. Kode app dan versi dependensi tak berubah; komentar Room di `app/build.gradle.kts` diperbarui.
+### Note
+- CI run 71 (commit c3b6516, Batch 1.0.71) VERIFIED: SpotBugs 0 (filter terbukti), AAR gate lulus, 88 tes lulus, detekt 0, detektDebug 0, ArchUnit 10/0, peringatan kompilator 0, lint 10 isu (0 error), release.yml sukses (APK 112 dtk). KSP2 NOT VERIFIED sampai CI run 72. Koreksi antrean: okhttp 5.5.x TETAP ditolak (minCompileSdk 37, Batch 1.0.55).
+
 ## [v1.0.58-batch1.0.71] - 2026-12-13
 ### Changed
 - `config/spotbugs/exclude.xml`: +1 blok `<Match>` sempit untuk `SA_LOCAL_SELF_ASSIGNMENT` di `CycleDao_Impl` (lambda `count$lambda$N`), kode hasil generator Room 2.8.5 (KSP, Kotlin codegen). Pola lain / kelas lain tetap dilaporkan.
