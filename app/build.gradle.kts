@@ -191,12 +191,12 @@ ksp {
 dependencies {
 
     // WorkManager (scheduled log retention / periodic checks - used by service layer)
-    // Batch 1.0.64 (lint tahap 13): 2.9.1 -> 2.10.5 (seri 2.10 terakhir; 2.10.0 compiled SDK 35, tanpa kenaikan minSdk). Catatan rilis: 2.10.0 menambah `Configuration.workerCoroutineContext`;
-    // 2.10.1-2.10.5 = perbaikan kendala jaringan + "foreground service berhenti saat ada perintah tertunda" (2.10.5). SENGAJA bukan 2.11.x/2.12.0: 2.11.0 menaikkan minSdk ke 23,
-    // 2.12.0 ke 24 (proyek 29, aman) TETAPI syarat compileSdk 2.11.2+/2.12.0 tidak tercatat di catatan rilis dan rilis pasca-Maret 2026 cenderung compileSdk 36.1/37 (core 1.18/1.19) =
-    // risiko ditolak `checkReleaseAarMetadata`; naik hanya setelah dibuktikan. Satu-satunya pemakai: HibernateWorker (CoroutineWorker + PeriodicWorkRequestBuilder; API stabil). Lint 2.12.0 dibiarkan.
-    // `work-runtime-ktx` kosong sejak 2.9.0 (CoroutineWorker ada di work-runtime). Rollback: kembalikan 2.9.1.
-    implementation("androidx.work:work-runtime-ktx:2.10.5")
+    // Batch 1.0.74 (lint tahap 13 FASE 9): 2.10.5 -> 2.12.0 (stabil terbaru, rilis 23 Sep 2026; lint menyebut 2.12.0). Catatan rilis resmi: minSdk 23 -> 24 (proyek 29, aman); 2.11.1/2.11.2 =
+    // perbaikan kendala jaringan di Android 15+ (relevan perangkat uji API 36); 2.12.0 = API metrik eksperimental (`work-analytics`, tak dipakai), `Dispatchers.Default` menggantikan thread pool
+    // khusus pada konfigurasi bawaan, perbaikan pembatalan RemoteListenableWorker. Syarat compileSdk 2.11.2+/2.12.0 TIDAK tercatat di catatan rilis (alasan Batch 1.0.64 menahan di 2.10.5): gerbang
+    // `checkReleaseAarMetadata` di CI laporan + rilis yang memutuskan; menolak (minCompileSdk > 36) -> kembalikan 2.10.5. Satu-satunya pemakai: HibernateWorker (CoroutineWorker +
+    // PeriodicWorkRequestBuilder; API stabil). `work-runtime-ktx` kosong sejak 2.9.0 (CoroutineWorker ada di work-runtime). Rollback: kembalikan 2.10.5.
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
 
     // In-app updater (UpdateManager): streaming download chunk-by-chunk via Okio sink,
     // timeout eksplisit, followRedirects — sesuai Release Downloader Spec (PROJECT_STATE).
