@@ -19,15 +19,13 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * Batch 1.0.57 (tema Cosmic Orange, fase 1/2): pelukis `android.graphics` yang menggambar langit + bintang + relief sumur
- * SATU KALI ke bitmap seukuran layar, dan dua SPRITE relief kecil untuk di depan kartu. Dipanggil dari thread latar
- * (`Dispatchers.Default`), tidak pernah dari Main. Setelah di-bake, runtime hanya `drawImage` (tanpa blur/shader/shadow realtime).
- * Fase 1 belum dipanggil dari UI; wiring = fase 2.
+/*
+ * Batch 1.0.57-1.0.60 (tema Cosmic Orange): pelukis `android.graphics` yang menggambar langit (gradien + nebula + bintang + planet/
+ * bulan berbayang + relief sumur) SATU KALI ke bitmap seukuran layar, dan enam SPRITE relief kecil (satu per CosmicVariant) untuk
+ * di depan kartu. Dipanggil dari thread latar (`Dispatchers.Default`), tidak pernah dari Main. Setelah di-bake, runtime hanya
+ * `drawImage` (tanpa blur/shader/shadow realtime). Dipanggil dari `CosmicBackdrop` (`CosmicTheme.kt`).
  */
-internal class CosmicSpriteSet(val densityKey: Int, val dial: Bitmap, val arcs: Bitmap)
-
-/** Kumpulan enam varian sprite relief depan kartu (fase 2 menggantikan [CosmicSpriteSet]); satu bitmap per [CosmicVariant]. */
+/** Kumpulan enam varian sprite relief depan kartu; satu bitmap per [CosmicVariant]. */
 internal class CosmicSpritePool(val densityKey: Int, val sprites: Map<CosmicVariant, Bitmap>)
 
 /**
@@ -37,12 +35,9 @@ internal class CosmicSpritePool(val densityKey: Int, val sprites: Map<CosmicVari
 internal object CosmicBakeCache {
     private class SkyEntry(val width: Int, val height: Int, val image: SoftReference<Bitmap>)
 
-    private class SpriteEntry(val densityKey: Int, val set: SoftReference<CosmicSpriteSet>)
-
     private class PoolEntry(val densityKey: Int, val pool: SoftReference<CosmicSpritePool>)
 
     private val sky = AtomicReference<SkyEntry?>(null)
-    private val sprites = AtomicReference<SpriteEntry?>(null)
     private val pool = AtomicReference<PoolEntry?>(null)
 
     fun sky(width: Int, height: Int): Bitmap? {
@@ -52,15 +47,6 @@ internal object CosmicBakeCache {
 
     fun putSky(width: Int, height: Int, image: Bitmap) {
         sky.set(SkyEntry(width, height, SoftReference(image)))
-    }
-
-    fun sprites(densityKey: Int): CosmicSpriteSet? {
-        val entry = sprites.get() ?: return null
-        return if (entry.densityKey == densityKey) entry.set.get() else null
-    }
-
-    fun putSprites(set: CosmicSpriteSet) {
-        sprites.set(SpriteEntry(set.densityKey, SoftReference(set)))
     }
 
     fun pool(densityKey: Int): CosmicSpritePool? {
@@ -108,15 +94,6 @@ internal object CosmicBaker {
         return fresh
     }
 
-    /** Pasangan sprite depan kartu dari cache, atau dilukis lalu disimpan. Panggil dari thread latar. */
-    fun spritesCached(density: Float): CosmicSpriteSet {
-        val key = densityKey(density)
-        CosmicBakeCache.sprites(key)?.let { return it }
-        val fresh = renderSprites(density, key)
-        CosmicBakeCache.putSprites(fresh)
-        return fresh
-    }
-
     /** Kumpulan enam varian sprite depan dari cache, atau dilukis lalu disimpan. Panggil dari thread latar. */
     fun poolCached(density: Float): CosmicSpritePool {
         val key = densityKey(density)
@@ -155,13 +132,6 @@ internal object CosmicBaker {
             engrave(canvas, group, box, groupDepth, CosmicSpec.SKY_STYLE)
         }
         return bitmap
-    }
-
-    fun renderSprites(density: Float, key: Int = densityKey(density)): CosmicSpriteSet {
-        val depth = CosmicFrontGeometry.frontDepth(density)
-        val dial = bakeSprite(CosmicFrontGeometry.dialGroup(density), CosmicFrontGeometry.dialSpritePx(density), depth)
-        val arcs = bakeSprite(CosmicFrontGeometry.arcsGroup(density), CosmicFrontGeometry.arcsSpritePx(density), depth)
-        return CosmicSpriteSet(key, dial, arcs)
     }
 
     private fun bakeSprite(group: OrnamentGroup, sizePx: Int, depth: Float): Bitmap {

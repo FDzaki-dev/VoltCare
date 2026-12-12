@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.60] - 2026-12-12
+### Changed
+- Tema Cosmic Orange, redesain FASE 2/2: relief sumur 3D di depan kartu kini bervariasi. Tiap kartu mendapat 0-2 bentuk kosmos berbeda (dial orbit, busur, kawah, planet bercincin, rasi bintang, spiral galaksi) dengan pojok, ukuran, dan jarak tepi yang berbeda; tidak lagi satu stempel berulang dan sejajar. Tetap di-bake satu kali.
+### Note
+- Kompilasi/lint/detekt/tes Batch ini NOT VERIFIED sampai laporan CI; tampilan di perangkat belum dinilai.
+
 ## [v1.0.58-batch1.0.59] - 2026-12-12
 ### Changed
 - Tema Cosmic Orange, redesain FASE 1/2: langit baru yang terlihat langsung. Nebula oranye + awan cyan/violet, planet oranye bercincin orbit dengan kawah (sumur 3D) di permukaannya, bulan dingin, bintang berkilau; tint kartu indigo-violet. Sprite relief depan kartu masih versi lama sampai fase 2.

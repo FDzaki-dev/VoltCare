@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.voltcare.app.util.CrashLogger
@@ -48,8 +50,12 @@ import kotlin.math.roundToInt
  *
  * Perbedaan dari Glass: sprite relief sumur digambar DI DEPAN panel kartu (setelah tint + kilau, dipotong bentuk kartu,
  * sebelum isi kartu) sehingga relief tidak lagi tertutup tint kartu, sementara teks tetap di atasnya.
+ *
+ * Batch 1.0.60 (redesain, FASE 2/2): sprite tidak lagi satu stempel yang sama. Tiap kartu memilih 0-2 dari enam bentuk
+ * ([CosmicVariant]) lewat [CosmicVariety.pick] dengan benih posisi komposisi kartu, jadi bentuk, pojok, skala, dan jarak tepi
+ * berbeda antarkartu dan stabil (tidak berubah saat scroll/recompose).
  */
-internal class CosmicSprites(val dial: ImageBitmap, val arcs: ImageBitmap, val density: Float)
+internal class CosmicSprites(val images: Map<CosmicVariant, ImageBitmap>, val density: Float)
 
 /** Sprite depan kartu yang sudah di-bake; null selama belum siap atau tema Cosmic tidak aktif (kartu tampil tanpa sprite). */
 internal val LocalCosmicSprites = compositionLocalOf<CosmicSprites?> { null }
@@ -113,8 +119,8 @@ internal fun CosmicBackdrop(enabled: Boolean, content: @Composable () -> Unit) {
         }
         value = try {
             withContext(Dispatchers.Default) {
-                val set = CosmicBaker.spritesCached(density)
-                CosmicSprites(set.dial.asImageBitmap(), set.arcs.asImageBitmap(), density)
+                val pool = CosmicBaker.poolCached(density)
+                CosmicSprites(pool.sprites.mapValues { it.value.asImageBitmap() }, density)
             }
         } catch (e: CancellationException) {
             throw e
@@ -160,21 +166,24 @@ internal fun Modifier.cosmicPanel(shape: Shape, accent: Color?): Modifier = draw
 }
 
 /**
- * Sprite relief sumur DI DEPAN panel: dial orbit di pojok atas-akhir, busur di pojok bawah-awal (hanya bila kartu cukup besar,
- * lihat [CosmicFrontGeometry.showsDial]/[CosmicFrontGeometry.showsArcs]). Dipasang SETELAH `clip(shape)` sehingga terpotong bentuk
- * kartu, dan digambar di belakang isi kartu (teks tetap di atas). Posisi dibulatkan ke piksel agar tekstur tidak diresampling.
+ * Sprite relief sumur DI DEPAN panel: 0-2 bentuk kosmos per kartu yang dipilih [CosmicVariety.pick] dari [seed] (bentuk, pojok,
+ * skala, jarak tepi berbeda antarkartu). Pilihan dihitung sekali per ukuran (`drawWithCache`). Dipasang SETELAH `clip(shape)`
+ * sehingga terpotong bentuk kartu, dan digambar di belakang isi kartu (teks tetap di atas). Posisi dibulatkan ke piksel.
  */
-internal fun Modifier.cosmicSprites(sprites: CosmicSprites?): Modifier {
+internal fun Modifier.cosmicSprites(sprites: CosmicSprites?, seed: Int): Modifier {
     if (sprites == null) return this
-    return drawBehind {
-        val d = sprites.density
-        if (CosmicFrontGeometry.showsDial(size.width, size.height, d)) {
-            val (x, y) = CosmicFrontGeometry.dialOrigin(size.width, d)
-            drawImage(sprites.dial, topLeft = Offset(x.roundToInt().toFloat(), y.roundToInt().toFloat()))
-        }
-        if (CosmicFrontGeometry.showsArcs(size.width, size.height, d)) {
-            val (x, y) = CosmicFrontGeometry.arcsOrigin(size.height, d)
-            drawImage(sprites.arcs, topLeft = Offset(x.roundToInt().toFloat(), y.roundToInt().toFloat()))
+    return drawWithCache {
+        val picks = CosmicVariety.pick(seed, size.width, size.height, sprites.density)
+        onDrawBehind {
+            for (placement in picks) {
+                val image = sprites.images[placement.variant] ?: continue
+                val side = (image.width * placement.scale).roundToInt().coerceAtLeast(1)
+                drawImage(
+                    image,
+                    dstOffset = IntOffset(placement.x.roundToInt(), placement.y.roundToInt()),
+                    dstSize = IntSize(side, side)
+                )
+            }
         }
     }
 }
@@ -189,9 +198,10 @@ internal fun CosmicCard(
 ) {
     val shape = MaterialTheme.shapes.large
     val sprites = LocalCosmicSprites.current
+    val seed = currentCompositeKeyHash
     val inner = if (onClick != null) Modifier.fillMaxWidth().clickable(onClick = onClick) else Modifier.fillMaxWidth()
     Column(
-        modifier = modifier.cosmicPanel(shape, accent).clip(shape).cosmicSprites(sprites).then(inner),
+        modifier = modifier.cosmicPanel(shape, accent).clip(shape).cosmicSprites(sprites, seed).then(inner),
         content = content
     )
 }

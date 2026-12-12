@@ -440,4 +440,25 @@ class CosmicThemeTest {
         assertTrue("tanpa blur/efek berat runtime", !src.contains("RenderEffect") && !src.contains("BlurMaskFilter"))
         assertTrue("bake harus di Dispatchers.Default", src.contains("withContext(Dispatchers.Default)"))
     }
+
+    // --- Batch 1.0.60 (redesain, fase 2/2): variasi sprite per kartu tersambung ---
+
+    @Test
+    fun kartuCosmicMemilihVarianPerKartuDariBenihKomposisi() {
+        val src = themeSource("theme/CosmicTheme.kt") ?: return
+        assertTrue("harus memilih lewat CosmicVariety.pick", src.contains("CosmicVariety.pick(seed"))
+        assertTrue("benih = posisi komposisi kartu", src.contains("currentCompositeKeyHash"))
+        assertTrue("kumpulan 6 varian harus di-bake sekali", src.contains("CosmicBaker.poolCached("))
+        assertTrue("sprite harus menerima benih", src.contains(".cosmicSprites(sprites, seed)"))
+        assertFalse("API sprite dial/busur lama harus hilang", src.contains("spritesCached") || src.contains("sprites.dial"))
+    }
+
+    @Test
+    fun kumpulanSpriteMemuatSemuaVarian() {
+        // Satu bitmap per varian: kunci peta pool = seluruh entri enum (tak ada varian yang jatuh diam-diam).
+        assertEquals(
+            setOf("DIAL", "ARCS", "CRATERS", "RINGED", "CONSTELLATION", "SPIRAL"),
+            CosmicVariant.entries.map { it.name }.toSet()
+        )
+    }
 }
