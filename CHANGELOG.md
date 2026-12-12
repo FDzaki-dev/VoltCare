@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.63] - 2026-12-12
+### Changed
+- Workflow rilis (`release.yml`): build APK release kini melewati gerbang lint fatal `lintVitalRelease` (`-x :app:lintVitalRelease`) untuk memangkas waktu build. Isi APK, R8, dan signing tidak berubah. Konsekuensi: lint fatal varian release tidak lagi memblokir rilis; pemeriksaan setara tetap berjalan di `lintDebug` (laporan CI, non-blocking). Rollback: hapus `-x :app:lintVitalRelease`.
+### Note
+- CI run 62 (Batch 1.0.62, commit ff2d336) VERIFIED: peringatan kompilator 0, 88 tes lulus, detekt 0, detektDebug 0, ArchUnit 10/0, SpotBugs 0 (dari 6; filter Batch 1.0.62 efektif), lint 13 isu (0 error), `release.yml` SUKSES (163 dtk).
+- Efek Batch ini (hemat waktu, `lintVitalAnalyzeRelease` ikut terlewati atau tidak, rilis tetap sukses) NOT VERIFIED sampai hasil `release.yml` berikutnya.
+
 ## [v1.0.58-batch1.0.62] - 2026-12-12
 ### Changed
 - Layar Tes Baterai (Stress Test): tiga kartu (siap/berjalan/hasil) kini memakai `VcCard` dan judul + deskripsi memakai `VcScreenHeader`, sehingga seragam dengan layar lain dan ikut tema Klasik/Glass Burgundy/Cosmic Orange (sebelumnya `Card` mentah berwarna `surfaceVariant`). Teks dan perilaku tes tidak berubah. `UpdateScreen.kt` tidak diubah (hanya dialog, tanpa kartu/header).

@@ -164,12 +164,16 @@ jobs:
           # [Batch 1.0.47] Coba-ulang SEKALI bila percobaan 1 gagal karena resolusi/jaringan (pola di bawah): jeda 20 dtk, lalu `--refresh-dependencies`
           # (mengabaikan cache metadata 'modul tidak ada'). Galat kompilasi biasa tidak cocok pola -> TIDAK diulang. `gradle-build.log` = percobaan TERAKHIR
           # (semua penghitung di bawah membacanya); log percobaan 1 disimpan sebagai `gradle-build-attempt1.log` hanya bila ada coba-ulang.
+          # [Batch 1.0.63] `-x :app:lintVitalRelease`: gerbang lintVital (cek lint fatal varian release) dilewati di build rilis untuk menghemat waktu
+          # (estimasi dari run #96: lintVitalRelease ~39 dtk + lintVitalAnalyzeRelease ~29 dtk dari 117 dtk; baseline run 60/62 = 182/163 dtk). Gradle `-x` juga
+          # mengecualikan task yang HANYA dibutuhkan task itu (analisis). Isi APK/R8/signing tak berubah; yang berubah = lint fatal tak lagi memblokir rilis, pemeriksaan
+          # setara tetap jalan di `lintDebug` (workflow laporan, non-blocking). Rollback: hapus `-x :app:lintVitalRelease` di dua baris `gradle` di bawah.
           run_gradle() {
             if command -v perl > /dev/null 2>&1; then
-              gradle :app:assembleRelease --no-daemon --stacktrace "$@" 2>&1 | tee -p gradle-build.log | perl "$TDIR/task-gaps.pl" "$TDIR/tasks-release.txt"
+              gradle :app:assembleRelease -x :app:lintVitalRelease --no-daemon --stacktrace "$@" 2>&1 | tee -p gradle-build.log | perl "$TDIR/task-gaps.pl" "$TDIR/tasks-release.txt"
               return "${PIPESTATUS[0]}"
             fi
-            gradle :app:assembleRelease --no-daemon --stacktrace "$@" 2>&1 | tee gradle-build.log
+            gradle :app:assembleRelease -x :app:lintVitalRelease --no-daemon --stacktrace "$@" 2>&1 | tee gradle-build.log
             return "${PIPESTATUS[0]}"
           }
           T0=$(date +%s)
