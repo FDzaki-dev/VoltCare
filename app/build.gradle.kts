@@ -151,7 +151,10 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     // Batch 1.0.17 (#42): collectAsStateWithLifecycle; versi sejajar lifecycle-runtime-ktx/viewmodel-compose.
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
-    implementation("androidx.activity:activity-compose:1.9.1")
+    // Batch 1.0.67 (lint tahap 13, FASE 4/n kelompok AndroidX = activity-compose + navigation-compose): activity-compose 1.9.1 -> 1.10.1 (26 Feb 2025). Catatan rilis resmi: "Activity Compose now depends on
+    // Compose Runtime 1.7.0" (<= Compose 1.7.8 dari BOM 2025.02.00, tidak menarik runtime di atas BOM). SENGAJA bukan 1.11+/1.12+: 1.11.0 compiled API 36 dan 1.12.0 menambah dependensi NavigationEvent
+    // (syarat Compose/compileSdk tak tercatat di catatan rilis); 1.13.0 menyentuh EdgeToEdge. Lint `GradleDependency` untuk versi terbaru sengaja dibiarkan. Rollback: kembalikan 1.9.1.
+    implementation("androidx.activity:activity-compose:1.10.1")
 
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -159,7 +162,10 @@ dependencies {
     // Batch 1.0.65: sejajar dengan BOM 2025.02.00 (versi eksplisit yang lebih rendah dari BOM diabaikan Gradle; ditulis agar tak menyesatkan).
     implementation("androidx.compose.material3:material3:1.3.1")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.navigation:navigation-compose:2.7.7")
+    // Batch 1.0.67: navigation-compose 2.7.7 -> 2.8.9 (2.8.x terakhir, 12 Mar 2025). Catatan rilis resmi: seri 2.8 "now depends on Compose 1.7.0/1.7.2" (<= Compose 1.7.8 BOM, selaras). SENGAJA bukan 2.9.x/2.10.x:
+    // syarat Compose 2.9.x tak tercatat, 2.10.0-alpha03 = Compose compileSdk 37 (AGP 9.2+) dan minSdk 24. Perubahan 2.8 yang relevan: `NavHost` contentAlignment default TopStart (layar penuh = tak terlihat),
+    // dukungan predictive back dalam-aplikasi lewat SeekableTransitionState, rute bertipe (kotlinx-serialization) opsional dan TIDAK dipakai (rute string tetap didukung). Rollback: kembalikan 2.7.7.
+    implementation("androidx.navigation:navigation-compose:2.8.9")
 
     // Room
     implementation("androidx.room:room-runtime:2.6.1")

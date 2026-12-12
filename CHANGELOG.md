@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.67] - 2026-12-13
+### Changed
+- `activity-compose` 1.9.1 -> 1.10.1 dan `navigation-compose` 2.7.7 -> 2.8.9, FASE 4 kelompok AndroidX (lint tahap 13). Keduanya bergantung pada Compose <= 1.7.x (selaras BOM 2025.02.00). activity 1.11+ dan navigation 2.9+/2.10 sengaja belum (syarat Compose/compileSdk tak tercatat atau compileSdk 37). Hanya versi di `app/build.gradle.kts`; kode app tidak berubah. Rollback: kembalikan 1.9.1 / 2.7.7.
+### Note
+- Batch 1.0.65-1.0.67 ditumpuk tanpa laporan CI diterima; kompilasi, tes, lint, R8 dan perilaku di perangkat NOT VERIFIED sampai laporan CI run 65, 66, 67.
+
 ## [v1.0.58-batch1.0.66] - 2026-12-13
 ### Changed
 - Lifecycle 3 artefak sejajar (`lifecycle-runtime-ktx`, `lifecycle-viewmodel-compose`, `lifecycle-runtime-compose`) 2.8.4 -> 2.9.4, FASE 3 kelompok AndroidX (lint tahap 13). Artefak Compose 2.9.x bergantung pada Compose 1.7.8 (sama dengan BOM 2025.02.00). 2.10.0 (Compose 1.9.0) dan 2.11.x (compileSdk 37) sengaja belum. Hanya versi di `app/build.gradle.kts`; kode app tidak berubah. Rollback: kembalikan ketiganya ke 2.8.4.
