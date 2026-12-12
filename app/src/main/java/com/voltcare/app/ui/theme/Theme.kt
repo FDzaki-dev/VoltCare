@@ -58,7 +58,13 @@ private val DarkColors = darkColorScheme(
     onSurface = VcTextPrimary,
     surfaceVariant = VcSurfaceVariantDark,
     onSurfaceVariant = VcTextSecondary,
-    outline = VcOutlineDark
+    outline = VcOutlineDark,
+    // Batch 1.0.65 (M3 1.3): menu/AlertDialog/track Switch mati kini memakai peran SurfaceContainer*; tanpa isian default M3 (ungu) bocor di tema Klasik.
+    surfaceContainerLowest = VcBgDark,
+    surfaceContainerLow = VcSurfaceDark,
+    surfaceContainer = VcSurfaceDark,
+    surfaceContainerHigh = VcSurfaceVariantDark,
+    surfaceContainerHighest = VcSurfaceVariantDark
 )
 
 private val LightColors = lightColorScheme(
@@ -78,7 +84,13 @@ private val LightColors = lightColorScheme(
     onSurface = VcOnSurfaceLight,
     surfaceVariant = VcSurfaceVariantLight,
     onSurfaceVariant = VcOnSurfaceVariantLight,
-    outline = VcOutlineLight
+    outline = VcOutlineLight,
+    // Batch 1.0.65 (M3 1.3): lihat DarkColors.
+    surfaceContainerLowest = VcSurfaceLight,
+    surfaceContainerLow = VcSurfaceLight,
+    surfaceContainer = VcSurfaceLight,
+    surfaceContainerHigh = VcSurfaceLight,
+    surfaceContainerHighest = VcSurfaceVariantLight
 )
 
 /**

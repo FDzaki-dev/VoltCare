@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.65] - 2026-12-13
+### Changed
+- Compose BOM 2024.06.00 -> 2025.02.00 (Compose ui/foundation/runtime 1.6.8 -> 1.7.8, material3 1.2.1 -> 1.3.1), FASE 2 kelompok AndroidX (lint tahap 13). BOM lebih tinggi sengaja belum disentuh: Compose >= 1.12 butuh compileSdk 37 (AGP 8.13.2 maks 36).
+- `RulesScreen.kt`: `menuAnchor()` -> `menuAnchor(MenuAnchorType.PrimaryNotEditable)` pada dropdown Kondisi/Aksi (API lama deprecated di M3 1.3).
+- `Theme.kt`: peran `surfaceContainerLowest..Highest` skema Klasik gelap/terang diisi dari token iOS yang ada agar komponen M3 1.3 (menu, AlertDialog, track Switch mati) tidak memakai default ungu.
+### Note
+- CI run 64 (Batch 1.0.64, commit c9762ca) VERIFIED: AAR gate lulus, peringatan kompilator 0, 88 tes lulus, detekt 0, detektDebug 0, ArchUnit 10/0, SpotBugs 0, lint 13 isu (0 error); release.yml sukses (build APK 116 dtk, run 62 = 163 dtk).
+- Kompilasi, tes, lint, rilis R8 dan tampilan di perangkat untuk Batch 1.0.65 NOT VERIFIED sampai laporan CI run 65.
+
 ## [v1.0.58-batch1.0.64] - 2026-12-12
 ### Changed
 - Pustaka AndroidX non-Compose (lint tahap 13, FASE 1): `core-ktx` 1.13.1 -> 1.17.0 dan `work-runtime-ktx` 2.9.1 -> 2.10.5 (perbaikan kendala jaringan dan foreground service WorkManager; dipakai `HibernateWorker`). Hanya versi di `app/build.gradle.kts`; kode app tidak berubah. Versi lebih baru sengaja ditahan: core 1.18.0 = compileSdk 36.1 dan 1.19.0 = minCompileSdk 37 (AGP 8.13.2 maks 36); work 2.11.x/2.12.0 tidak mencatat syarat compileSdk di catatan rilis (diduga 36.1/37, belum dibuktikan); lint `GradleDependency` untuk keduanya tetap muncul. Rollback: kembalikan 1.13.1 / 2.9.1.

@@ -120,7 +120,12 @@ composeCompiler {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.06.00")
+    // Batch 1.0.65 (lint tahap 13, FASE 2/n kelompok AndroidX = Compose BOM SAJA): 2024.06.00 -> 2025.02.00 (Compose ui/foundation/runtime 1.6.8 -> 1.7.8, material3 1.2.1 -> 1.3.1).
+    // Dipilih sengaja: garis 1.7.x terakhir = syarat Compose lifecycle >= 2.9 / activity >= 1.10 (fase berikutnya), tanpa M3 1.4 (komponen Expressive/indikator progres baru).
+    // Compose >= 1.12 memakai compileSdk 37 (catatan rilis 1.12.0-alpha02; AGP 8.13.2 maks 36) = ditolak `checkReleaseAarMetadata`; garis 1.8-1.11 sengaja belum disentuh (syarat compileSdk tak tercatat).
+    // Dampak kode: `menuAnchor()` -> `menuAnchor(MenuAnchorType.PrimaryNotEditable)` (RulesScreen); peran `surfaceContainer*` skema Klasik diisi (Theme.kt) agar default M3 1.3 tak bocor ungu.
+    // Rollback: BOM 2024.06.00 + material3 1.2.1 + kembalikan RulesScreen.kt/Theme.kt.
+    val composeBom = platform("androidx.compose:compose-bom:2025.02.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
@@ -146,7 +151,8 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3:1.2.1")
+    // Batch 1.0.65: sejajar dengan BOM 2025.02.00 (versi eksplisit yang lebih rendah dari BOM diabaikan Gradle; ditulis agar tak menyesatkan).
+    implementation("androidx.compose.material3:material3:1.3.1")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.7.7")
 
