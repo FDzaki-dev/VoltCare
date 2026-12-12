@@ -84,21 +84,9 @@ internal class WellStyle(
     val lightAlpha: Float
 )
 
-/** Langit: gradien dasar + cahaya radial (oranye hangat vs cyan/violet dingin). Dipakai pelukis dan anggaran keterbacaan. */
+/** Langit: gradien dasar indigo-malam. Nebula, planet, bulan, dan bintang ada di `CosmicSkyScape.kt`. */
 internal object CosmicSky {
-    val BASE_STOPS = intArrayOf(0xFF0B1233.toInt(), 0xFF1A0F3A.toInt(), 0xFF061C2C.toInt())
-
-    /** Cahaya radial: pusat relatif lebar/tinggi, radius relatif lebar, warna RGB, alfa puncak. */
-    class Glow(val cx: Float, val cy: Float, val radius: Float, val rgb: Int, val alpha: Float)
-
-    // Oranye = cahaya terkuat (pojok kanan-atas) + bara kecil kiri-bawah; sisanya dingin dan lebih redup (anggaran kontras).
-    val GLOWS = listOf(
-        Glow(0.92f, 0.04f, 1.05f, 0xE8540A, 0.24f),
-        Glow(0.02f, 0.58f, 0.75f, 0x1AA7C9, 0.14f),
-        Glow(0.95f, 0.90f, 0.85f, 0x6A4CF0, 0.20f),
-        Glow(0.45f, 0.30f, 0.55f, 0x1FA6D6, 0.06f),
-        Glow(0.08f, 0.97f, 0.70f, 0xE8540A, 0.13f)
-    )
+    val BASE_STOPS = intArrayOf(0xFF0A0E2E.toInt(), 0xFF1B0D36.toInt(), 0xFF04141F.toInt())
 }
 
 /** Konstanta tata letak + gaya. Satuan "dp" = piksel per densitas layar, jadi hasil bake identik lintas perangkat. */
@@ -123,8 +111,11 @@ internal object CosmicSpec {
     const val ARCS_MIN_WIDTH_DP = 200f
     const val ARCS_MIN_HEIGHT_DP = 96f
 
-    /** Anggaran memori sprite depan (kedua sprite, ARGB_8888) pada densitas terbesar yang diuji. */
+    /** Anggaran memori sprite depan (kedua sprite lama, ARGB_8888) pada densitas terbesar yang diuji. */
     const val SPRITE_BYTES_BUDGET = 2 * 1024 * 1024
+
+    /** Anggaran memori seluruh kumpulan varian sprite depan (enam bentuk) pada densitas terbesar yang diuji. */
+    const val POOL_BYTES_BUDGET = 6 * 1024 * 1024
 
     private const val BYTES_PER_PIXEL = 4
 
@@ -132,9 +123,9 @@ internal object CosmicSpec {
     val FRONT_STYLE = WellStyle(
         floorRgb = 0x6B2508, floorAlpha = 0.50f,
         occlusionRgb = 0x070414, occlusionAlpha = 0.20f,
-        lipRgb = 0xFFB27A, lipAlpha = 0.16f,
+        lipRgb = 0xFFB27A, lipAlpha = 0.14f,
         shadowRgb = 0x04020C, shadowAlpha = 0.75f,
-        lightRgb = 0xA9E4FF, lightAlpha = 0.22f
+        lightRgb = 0xA9E4FF, lightAlpha = 0.20f
     )
 
     // Relief langit: lebih redup dari sprite depan (kartu menutupinya dengan tint; teks tanpa kartu langsung terkena).
@@ -148,6 +139,10 @@ internal object CosmicSpec {
 
     fun spritePx(dp: Float, density: Float): Int = ceil(dp * density).toInt()
 
+    /** Total byte seluruh varian sprite depan (enam bentuk) pada [density]. */
+    fun poolBytes(density: Float): Long =
+        CosmicVariant.entries.sumOf { v -> CosmicVariantGeometry.spritePx(v, density).toLong().let { it * it } } * BYTES_PER_PIXEL
+
     /** Total byte kedua sprite depan pada [density]. */
     fun spriteBytes(density: Float): Long {
         val dial = spritePx(DIAL_SPRITE_DP, density).toLong()
@@ -158,11 +153,12 @@ internal object CosmicSpec {
 
 /**
  * Anggaran keterbacaan Cosmic Orange (murni JVM, diuji di `CosmicThemeTest`). Kasus terburuk dihitung konservatif:
- *  - [worstBareSurface]: latar TANPA kartu = puncak cahaya terkuat di atas warna dasar paling terang, ditambah relief langit
- *    terterang; titik yang kontrasnya terhadap teks redup terendah yang dipilih.
+ *  - [worstBareSurface]: latar TANPA kartu = puncak tiap lapis nebula di atas warna dasar paling terang, badan planet/bulan
+ *    terang maksimum (+ rim dingin), masing-masing juga ditambah relief langit terterang; dipilih yang kontrasnya terhadap
+ *    teks redup terendah.
  *  - [worstCardSurface]: [worstBareSurface] ditutup tint kartu + kilau.
  *  - [worstFrontSurface]: [worstCardSurface] + wash aksen oranye (kartu sorotan) + titik terterang sprite depan.
- * Bintang (bintik <= 1,6 dp) tidak dihitung: ukurannya lebih kecil dari satu goresan huruf dan tak membentuk latar teks.
+ * Bintang (bintik <= 1,6 dp) dan halo/kilau bintang terang tidak dihitung: lebih kecil dari satu goresan huruf.
  * Batas WCAG AA teks biasa = 4,5:1.
  */
 internal object CosmicReadability {
@@ -170,15 +166,15 @@ internal object CosmicReadability {
     const val TEXT_MUTED_RGB = 0xDCD8EC
     const val AA_MIN_CONTRAST = 4.5
 
-    /** Tint gelap kartu (ARGB). 0xB8 = ~72%. */
-    val CARD_TINT_ARGB: Int = 0xB80C0A22.toInt()
+    /** Tint gelap kartu (ARGB): indigo-violet pekat 70%. */
+    val CARD_TINT_ARGB: Int = 0xB2100A2C.toInt()
 
     /** Kilau putih tipis di bagian atas kartu (ARGB). */
     val CARD_SHEEN_ARGB: Int = 0x12FFFFFF
 
     /** Wash aksen kartu sorotan (oranye) dan alfanya. */
     const val ACCENT_RGB = 0xFF7A1F
-    const val ACCENT_WASH = 0.16f
+    const val ACCENT_WASH = 0.12f
 
     private const val RGB_MASK = 0x00FFFFFF
     private const val BYTE = 0xFF
@@ -194,12 +190,18 @@ internal object CosmicReadability {
     fun worstBareSurface(): Int {
         val base = worstOf(CosmicSky.BASE_STOPS.map { it and RGB_MASK })
         val sky = CosmicSpec.SKY_STYLE
-        val candidates = ArrayList<Int>()
-        for (glow in CosmicSky.GLOWS) {
-            val peak = GlassReadability.blend(argb(glow.rgb, glow.alpha), base)
-            candidates += peak
-            candidates += GlassReadability.blend(argb(sky.lightRgb, sky.lightAlpha), peak)
-            candidates += GlassReadability.blend(argb(sky.lipRgb, sky.lipAlpha), peak)
+        val planet = CosmicSphere.PLANET
+        val surfaces = ArrayList<Int>()
+        for (layer in CosmicNebula.LAYERS) {
+            surfaces += GlassReadability.blend(argb(layer.rgb, minOf(layer.maxAlpha, CosmicNebula.ALPHA_CAP)), base)
+        }
+        surfaces += planet.litRgb
+        surfaces += GlassReadability.blend(argb(planet.rimRgb, planet.rimAlpha), planet.litRgb)
+        surfaces += CosmicSphere.MOON.litRgb
+        val candidates = ArrayList<Int>(surfaces)
+        for (surface in surfaces) {
+            candidates += GlassReadability.blend(argb(sky.lightRgb, sky.lightAlpha), surface)
+            candidates += GlassReadability.blend(argb(sky.lipRgb, sky.lipAlpha), surface)
         }
         return worstOf(candidates)
     }
@@ -314,45 +316,55 @@ internal object CosmicFrontGeometry {
     }
 }
 
-/** Bintang statis hasil bake: posisi/ukuran/alfa deterministik (benih tetap), tidak pernah di dalam zona relief. */
+/** Bintang statis hasil bake: posisi/ukuran/alfa deterministik (benih tetap), tidak pernah di dalam zona terlarang. */
 internal class Star(val x: Float, val y: Float, val radius: Float, val alpha: Float, val rgb: Int)
 
-/** Tata letak langit untuk kanvas [w] x [h]: dua kelompok relief besar di sudut + medan bintang. */
+/** Tata letak langit untuk kanvas [w] x [h]: relief alur orbit + kawah planet + kawah bulan, serta medan bintang. */
 internal object CosmicSkyGeometry {
-    private const val SKY_SCALE = 1.8f
-    private const val DIAL_X = 0.88f
-    private const val DIAL_Y = 0.075f
-    private const val ARCS_X = 0.02f
-    private const val ARCS_Y = 0.97f
-
     private const val STAR_SEED = 5717
-    private const val STAR_AREA_PX2 = 14_000f
-    private const val STAR_MAX = 260
-    private const val STAR_ATTEMPTS_FACTOR = 4
+    private const val BRIGHT_SEED = 99
+    private const val STAR_AREA_PX2 = 12_000f
+    private const val STAR_MAX = 320
+    private const val STAR_ATTEMPTS_FACTOR = 5
     private const val STAR_R_MIN_DP = 0.25f
     private const val STAR_R_SPAN_DP = 0.30f
+    private const val RIBBON_ACCEPT_BASE = 0.55f
+    private const val RIBBON_ACCEPT_GAIN = 0.45f
+    const val BRIGHT_COUNT = 14
+    const val BRIGHT_Y_LIMIT = 0.95f
     const val STAR_ALPHA_MAX = 0.20f
     const val STAR_RADIUS_MAX_DP = 1.6f
     private val STAR_ALPHAS = floatArrayOf(0.10f, 0.14f, STAR_ALPHA_MAX)
     private val STAR_TINTS = intArrayOf(0xFFFFFF, 0xBFE6FF, 0xFFD9B8)
 
-    fun unit(w: Float): Float = w / CosmicSpec.REFERENCE_WIDTH_DP * SKY_SCALE
-
     fun reliefDepth(w: Float): Float = w * CosmicSpec.SKY_DEPTH_RATIO
 
     fun build(w: Float, h: Float): List<OrnamentGroup> {
-        val u = unit(w)
+        val pcx = CosmicBodies.planetCx(w)
+        val pcy = CosmicBodies.planetCy(w)
+        val pr = CosmicBodies.planetR(w)
+        val orbits = CosmicBodies.ORBIT_RATIOS.map { OrnamentShape.Ring(pcx, pcy, pr * it, CosmicBodies.ORBIT_WIDTH * w) }
+        val planetCraters = CosmicBodies.PLANET_CRATERS.map { OrnamentShape.Dot(pcx + it.first * pr, pcy + it.second * pr, it.third * pr) }
+        val mcx = CosmicBodies.moonCx(w)
+        val mcy = CosmicBodies.moonCy(h)
+        val mr = CosmicBodies.moonR(w)
+        val moonCraters = CosmicBodies.MOON_CRATERS.map { OrnamentShape.Dot(mcx + it.first * mr, mcy + it.second * mr, it.third * mr) }
         return listOf(
-            CosmicWellGeometry.dial("sky-dial", DIAL_X * w, DIAL_Y * h, u),
-            CosmicWellGeometry.arcs("sky-arcs", ARCS_X * w, ARCS_Y * h, u)
+            OrnamentGroup("sky-orbits", orbits),
+            OrnamentGroup("sky-planet-craters", planetCraters),
+            OrnamentGroup("sky-moon-craters", moonCraters)
         )
     }
 
-    /** Bintang untuk kanvas [w] x [h]; titik di dalam salah satu [keepOut] dibuang (relief tidak bertumpuk bintang). */
+    /**
+     * Bintang debu untuk kanvas [w] x [h]: lebih rapat di sepanjang pita nebula; titik di dalam [keepOut] atau di jangkauan
+     * planet/bulan dibuang.
+     */
     fun stars(w: Float, h: Float, keepOut: List<PixelBounds>): List<Star> {
         if (w <= 0f || h <= 0f) return emptyList()
         val target = (w * h / STAR_AREA_PX2).roundToInt().coerceIn(0, STAR_MAX)
         val dpPx = w / CosmicSpec.REFERENCE_WIDTH_DP
+        val aspect = h / w
         val rnd = Random(STAR_SEED)
         val out = ArrayList<Star>(target)
         var attempts = 0
@@ -363,8 +375,28 @@ internal object CosmicSkyGeometry {
             val radius = dpPx * (STAR_R_MIN_DP + STAR_R_SPAN_DP * rnd.nextFloat())
             val alpha = STAR_ALPHAS[rnd.nextInt(STAR_ALPHAS.size)]
             val rgb = STAR_TINTS[rnd.nextInt(STAR_TINTS.size)]
-            val blocked = keepOut.any { x >= it.left && x < it.right && y >= it.top && y < it.bottom }
-            if (!blocked) out += Star(x, y, radius, alpha, rgb)
+            val accept = RIBBON_ACCEPT_BASE + RIBBON_ACCEPT_GAIN * CosmicNebula.ribbonWeight(x / w, y / w, aspect)
+            val blocked = keepOut.any { x >= it.left && x < it.right && y >= it.top && y < it.bottom } ||
+                CosmicBodies.inBodyReach(x, y, w, h)
+            if (rnd.nextFloat() <= accept && !blocked) out += Star(x, y, radius, alpha, rgb)
+        }
+        return out
+    }
+
+    /** Bintang terang berkilau ([BRIGHT_COUNT]; warna [STAR_TINTS]); tidak di jangkauan planet/bulan. */
+    fun brightStars(w: Float, h: Float): List<Star> {
+        if (w <= 0f || h <= 0f) return emptyList()
+        val rnd = Random(BRIGHT_SEED)
+        val out = ArrayList<Star>(BRIGHT_COUNT)
+        var k = 0
+        var attempts = 0
+        while (out.size < BRIGHT_COUNT && attempts < BRIGHT_COUNT * STAR_ATTEMPTS_FACTOR) {
+            attempts++
+            val x = rnd.nextFloat() * w
+            val y = rnd.nextFloat() * h * BRIGHT_Y_LIMIT
+            if (CosmicBodies.inBodyReach(x, y, w, h)) continue
+            out += Star(x, y, w / CosmicSpec.REFERENCE_WIDTH_DP, STAR_ALPHA_MAX, STAR_TINTS[k % STAR_TINTS.size])
+            k++
         }
         return out
     }

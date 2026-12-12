@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.59] - 2026-12-12
+### Changed
+- Tema Cosmic Orange, redesain FASE 1/2: langit baru yang terlihat langsung. Nebula oranye + awan cyan/violet, planet oranye bercincin orbit dengan kawah (sumur 3D) di permukaannya, bulan dingin, bintang berkilau; tint kartu indigo-violet. Sprite relief depan kartu masih versi lama sampai fase 2.
+### Added
+- Instrumentasi fase 2 (belum dipasang UI): 6 varian relief sumur bertema kosmos (dial, busur, kawah, planet bercincin, rasi bintang, spiral galaksi) + pemilih variasi per kartu (bentuk, pojok, skala, jumlah berbeda-beda, deterministik); 29 tes unit.
+### Note
+- Aturan kerja bertahap dicatat di PROJECT_STATE: satu fase per giliran, lanjut hanya setelah CI hijau. Kompilasi/lint/detekt/tes Batch ini NOT VERIFIED sampai laporan CI.
+
 ## [v1.0.58-batch1.0.58] - 2026-12-12
 ### Added
 - Tema Cosmic Orange, FASE 2/2 (wiring): pilihan baru di Dashboard > Tampilan. Oranye kosmik + spektrum dingin (cyan/violet) di atas langit indigo berbintang; relief sumur 3D (dial orbit + busur) kini juga ada DI DEPAN kartu (di atas tint kartu, di bawah teks), bukan hanya di latar. Semua relief di-bake satu kali (tanpa blur/shader realtime). Navbar bersumur ikut berpalet Cosmic.

@@ -1,9 +1,17 @@
 package com.voltcare.app
 
+import com.voltcare.app.ui.theme.CosmicBodies
 import com.voltcare.app.ui.theme.CosmicFrontGeometry
+import com.voltcare.app.ui.theme.CosmicNebula
 import com.voltcare.app.ui.theme.CosmicReadability
 import com.voltcare.app.ui.theme.CosmicSkyGeometry
+import com.voltcare.app.ui.theme.CosmicSky
+import com.voltcare.app.ui.theme.CosmicSphere
 import com.voltcare.app.ui.theme.CosmicSpec
+import com.voltcare.app.ui.theme.CosmicVariant
+import com.voltcare.app.ui.theme.CosmicVariantGeometry
+import com.voltcare.app.ui.theme.CosmicVariety
+import com.voltcare.app.ui.theme.Corner
 import com.voltcare.app.ui.theme.GlassReadability
 import com.voltcare.app.ui.theme.OrnamentGroup
 import com.voltcare.app.ui.theme.OrnamentShape
@@ -152,13 +160,35 @@ class CosmicThemeTest {
     }
 
     @Test
-    fun langitPunyaDuaKelompokDiDalamKanvas() {
+    fun kedalamanReliefLangitProporsionalLebar() {
+        assertEquals(CosmicSkyGeometry.reliefDepth(1080f) * 2f, CosmicSkyGeometry.reliefDepth(2160f), 0.0001f)
+        assertTrue(CosmicSkyGeometry.reliefDepth(1080f) in 4f..9f)
+    }
+
+    @Test
+    fun kanvasKosongTanpaBintang() {
+        assertTrue(CosmicSkyGeometry.stars(0f, 100f, emptyList()).isEmpty())
+        assertTrue(CosmicSkyGeometry.stars(100f, 0f, emptyList()).isEmpty())
+    }
+
+    @Test
+    fun kelompokKosongTanpaKotak() {
+        assertNull(OrnamentGroup("kosong", emptyList()).bounds(4f, 100, 100))
+    }
+
+    // --- Batch 1.0.59 (redesain Cosmic Orange, fase 1): langit, bola, nebula, bintang, varian sprite ---
+
+    private val brightestBase: Int =
+        CosmicSky.BASE_STOPS.map { it and 0xFFFFFF }.minBy { GlassReadability.contrast(CosmicReadability.TEXT_MUTED_RGB, it) }
+
+    @Test
+    fun langitPunyaTigaKelompokReliefDiDalamKanvas() {
         val groups = CosmicSkyGeometry.build(w, h)
-        assertEquals(2, groups.size)
+        assertEquals(listOf("sky-orbits", "sky-planet-craters", "sky-moon-craters"), groups.map { it.name })
         val depth = CosmicSkyGeometry.reliefDepth(w)
         groups.forEach { group ->
             assertTrue(group.shapes.isNotEmpty())
-            assertTrue("relief langit terlalu padat: ${group.shapes.size}", group.shapes.size <= 48)
+            assertTrue("relief langit terlalu padat: ${group.shapes.size}", group.shapes.size <= 12)
             group.shapes.forEach { assertTrue("bentuk tidak valid di ${group.name}: $it", finiteShape(it)) }
             val box = group.bounds(depth * 4f, w.toInt(), h.toInt())
             assertNotNull("kelompok ${group.name} di luar kanvas", box)
@@ -169,25 +199,75 @@ class CosmicThemeTest {
     }
 
     @Test
-    fun kedalamanReliefLangitProporsionalLebar() {
-        assertEquals(CosmicSkyGeometry.reliefDepth(1080f) * 2f, CosmicSkyGeometry.reliefDepth(2160f), 0.0001f)
-        assertTrue(CosmicSkyGeometry.reliefDepth(1080f) in 4f..9f)
+    fun planetMenempelDiPojokKananAtasDanBulanDiKiriBawah() {
+        assertTrue(CosmicBodies.planetCx(w) >= 0.85f * w && CosmicBodies.planetCy(w) <= 0.15f * w)
+        assertTrue(CosmicBodies.planetR(w) <= 0.36f * w)
+        assertTrue(CosmicBodies.moonCx(w) <= 0.2f * w && CosmicBodies.moonCy(h) >= 0.7f * h)
+        // Kawah (sumur) harus seluruhnya di dalam cakram bolanya.
+        (CosmicBodies.PLANET_CRATERS + CosmicBodies.MOON_CRATERS).forEach {
+            assertTrue("kawah keluar bola: $it", kotlin.math.hypot(it.first, it.second) + it.third <= 0.95f)
+        }
     }
 
     @Test
-    fun reliefLangitTidakMenyapuLayar() {
-        // Dial langit terbesar <= 25% lebar layar: teks tidak boleh bertumpuk relief besar.
-        val dial = CosmicSkyGeometry.build(w, h).first { it.name == "sky-dial" }
-        val maxRadius = dial.shapes.filterIsInstance<OrnamentShape.Ring>().maxOf { it.radius }
-        assertTrue("dial langit terlalu besar: $maxRadius", maxRadius <= 0.25f * w)
+    fun nebulaDeterministikBerbatasAlfaDanTidakKosong() {
+        val first = CosmicNebula.renderLowRes(1080, 2400)
+        val second = CosmicNebula.renderLowRes(1080, 2400)
+        assertEquals(180, first.width)
+        assertEquals(400, first.height)
+        assertTrue(first.pixels.contentEquals(second.pixels))
+        val cap = Math.round(CosmicNebula.ALPHA_CAP * 255f)
+        var maxAlpha = 0
+        var visible = 0
+        first.pixels.forEach {
+            val a = it ushr 24
+            assertTrue("alfa nebula $a melebihi batas $cap", a <= cap)
+            maxAlpha = maxOf(maxAlpha, a)
+            if (a >= 30) visible++
+        }
+        assertTrue("nebula terlalu pucat (alfa maks $maxAlpha)", maxAlpha >= 60)
+        assertTrue("nebula terlalu sedikit: ${visible * 100 / first.pixels.size}%", visible * 100 / first.pixels.size >= 15)
     }
 
     @Test
-    fun bintangDeterministikDanTerbatas() {
+    fun badanPlanetDanBulanLolosAnggaranKontras() {
+        for (style in listOf(CosmicSphere.PLANET, CosmicSphere.MOON)) {
+            var inside = 0
+            var ny = -1f
+            while (ny <= 1f) {
+                var nx = -1f
+                while (nx <= 1f) {
+                    val px = CosmicSphere.pixel(style, nx, ny, 300f)
+                    val onTop = GlassReadability.blend(px, brightestBase)
+                    if (px ushr 24 != 0) {
+                        inside++
+                        val c = GlassReadability.contrast(CosmicReadability.TEXT_MUTED_RGB, onTop)
+                        assertTrue("kontras bola $c di ($nx,$ny)", c >= CosmicReadability.AA_MIN_CONTRAST)
+                    }
+                    nx += 0.05f
+                }
+                ny += 0.05f
+            }
+            assertTrue("bola kosong", inside > 100)
+        }
+    }
+
+    @Test
+    fun planetBerbayangTerangDiKiriAtasGelapDiKananBawah() {
+        // Cahaya dari kiri-atas (searah relief sumur): titik kiri-atas permukaan lebih terang daripada kanan-bawah.
+        fun lum(argb: Int): Int = ((argb shr 16) and 0xFF) + ((argb shr 8) and 0xFF) + (argb and 0xFF)
+        val lit = CosmicSphere.pixel(CosmicSphere.PLANET, -0.5f, -0.5f, 300f)
+        val dark = CosmicSphere.pixel(CosmicSphere.PLANET, 0.5f, 0.5f, 300f)
+        assertTrue("kiri-atas ${lum(lit)} harus > kanan-bawah ${lum(dark)}", lum(lit) > lum(dark))
+        assertEquals(0, CosmicSphere.pixel(CosmicSphere.PLANET, 3f, 3f, 300f))
+    }
+
+    @Test
+    fun bintangDebuDeterministikTerbatasDanJauhDariBola() {
         val first = CosmicSkyGeometry.stars(w, h, emptyList())
         val second = CosmicSkyGeometry.stars(w, h, emptyList())
         assertTrue("tak ada bintang", first.isNotEmpty())
-        assertTrue("terlalu banyak bintang: ${first.size}", first.size <= 260)
+        assertTrue("terlalu banyak bintang: ${first.size}", first.size <= 320)
         assertEquals(first.size, second.size)
         first.indices.forEach {
             assertEquals(first[it].x, second[it].x, 0f)
@@ -199,6 +279,7 @@ class CosmicThemeTest {
             assertTrue(star.x in 0f..w && star.y in 0f..h)
             assertTrue("bintang terlalu terang: ${star.alpha}", star.alpha <= CosmicSkyGeometry.STAR_ALPHA_MAX)
             assertTrue("bintang terlalu besar: ${star.radius}", star.radius > 0f && star.radius <= CosmicSkyGeometry.STAR_RADIUS_MAX_DP * dpPx)
+            assertFalse("bintang menembus bola", CosmicBodies.inBodyReach(star.x, star.y, w, h))
         }
     }
 
@@ -211,14 +292,114 @@ class CosmicThemeTest {
     }
 
     @Test
-    fun kanvasKosongTanpaBintang() {
-        assertTrue(CosmicSkyGeometry.stars(0f, 100f, emptyList()).isEmpty())
-        assertTrue(CosmicSkyGeometry.stars(100f, 0f, emptyList()).isEmpty())
+    fun bintangTerangBerkilauDeterministik() {
+        val a = CosmicSkyGeometry.brightStars(w, h)
+        val b = CosmicSkyGeometry.brightStars(w, h)
+        assertTrue("bintang terang ${a.size}", a.size in 10..CosmicSkyGeometry.BRIGHT_COUNT)
+        assertEquals(a.size, b.size)
+        a.indices.forEach { assertEquals(a[it].x, b[it].x, 0f) }
+        a.forEach { assertFalse(CosmicBodies.inBodyReach(it.x, it.y, w, h)) }
+        assertTrue(CosmicSkyGeometry.brightStars(0f, 100f).isEmpty())
     }
 
     @Test
-    fun kelompokKosongTanpaKotak() {
-        assertNull(OrnamentGroup("kosong", emptyList()).bounds(4f, 100, 100))
+    fun semuaVarianSpriteMuatDiKotakDenganMarginBlur() {
+        for (density in densities) {
+            val margin = CosmicFrontGeometry.frontDepth(density) * 4f
+            for (variant in CosmicVariant.entries) {
+                val group = CosmicVariantGeometry.group(variant, density)
+                val size = CosmicVariantGeometry.spritePx(variant, density)
+                assertTrue("varian $variant kosong", group.shapes.isNotEmpty())
+                group.shapes.forEach { assertTrue("bentuk tidak valid di $variant: $it", finiteShape(it)) }
+                val b = group.bounds(margin, size, size)
+                assertNotNull("varian $variant di luar sprite (densitas $density)", b)
+                assertTrue(
+                    "varian $variant terpotong sisi sprite (densitas $density): $b dari $size",
+                    b!!.left > 0 && b.top > 0 && b.right < size && b.bottom < size
+                )
+            }
+        }
+    }
+
+    @Test
+    fun anggaranMemoriKumpulanSprite() {
+        for (density in densities) {
+            val bytes = CosmicSpec.poolBytes(density)
+            assertTrue("kumpulan sprite $density = $bytes byte", bytes <= CosmicSpec.POOL_BYTES_BUDGET)
+        }
+        assertEquals(6, CosmicVariant.entries.size)
+    }
+
+    @Test
+    fun pemilihVariasiDeterministikDanKartuKecilTanpaSprite() {
+        val d = 3f
+        val a = CosmicVariety.pick(42, 328f * d, 150f * d, d)
+        val b = CosmicVariety.pick(42, 328f * d, 150f * d, d)
+        assertEquals(a.size, b.size)
+        a.indices.forEach {
+            assertEquals(a[it].variant, b[it].variant)
+            assertEquals(a[it].corner, b[it].corner)
+            assertEquals(a[it].x, b[it].x, 0f)
+        }
+        assertTrue(CosmicVariety.pick(7, 158f * d, 120f * d, d).isEmpty())
+        assertTrue(CosmicVariety.pick(7, 328f * d, 40f * d, d).isEmpty())
+        assertEquals(400, (0 until 400).map { CosmicVariety.mix(it) }.toSet().size)
+    }
+
+    @Test
+    fun pemilihVariasiMenyebarBentukPojokDanJumlah() {
+        val d = 3f
+        val picks = (0 until 400).map { CosmicVariety.pick(it, 328f * d, 150f * d, d) }
+        val none = picks.count { it.isEmpty() } * 100 / picks.size
+        val two = picks.count { it.size == 2 } * 100 / picks.size
+        assertTrue("persen kartu tanpa sprite = $none", none in 8..30)
+        assertTrue("persen kartu dua sprite = $two", two in 8..30)
+        val variants = picks.filter { it.isNotEmpty() }.map { it[0].variant }.toSet()
+        assertTrue("varian muncul: $variants", variants.size >= 5)
+        val corners = picks.filter { it.isNotEmpty() }.map { it[0].corner }.toSet()
+        assertEquals(4, corners.size)
+        // Kartu berurutan jangan kembar (bentuk DAN pojok sama): batas 15%.
+        var same = 0
+        var pairs = 0
+        for (i in 0 until 399) {
+            val x = picks[i]
+            val y = picks[i + 1]
+            if (x.isEmpty() || y.isEmpty()) continue
+            pairs++
+            if (x[0].variant == y[0].variant && x[0].corner == y[0].corner) same++
+        }
+        assertTrue("kartu berurutan kembar $same dari $pairs", same * 100 / pairs <= 15)
+    }
+
+    @Test
+    fun spriteKeduaBerbedaBentukDanDiPojokDiagonalLawan() {
+        val d = 3f
+        val opposite = mapOf(
+            Corner.TOP_END to Corner.BOTTOM_START, Corner.BOTTOM_END to Corner.TOP_START,
+            Corner.BOTTOM_START to Corner.TOP_END, Corner.TOP_START to Corner.BOTTOM_END
+        )
+        val doubles = (0 until 400).map { CosmicVariety.pick(it, 328f * d, 150f * d, d) }.filter { it.size == 2 }
+        assertTrue(doubles.isNotEmpty())
+        doubles.forEach {
+            assertTrue(it[0].variant != it[1].variant)
+            assertEquals(opposite[it[0].corner], it[1].corner)
+        }
+    }
+
+    @Test
+    fun penempatanSpriteBerskalaWajarDanPusatDiDalamKartu() {
+        val d = 3f
+        val cardW = 328f * d
+        val cardH = 150f * d
+        for (seed in 0 until 400) {
+            for (p in CosmicVariety.pick(seed, cardW, cardH, d)) {
+                assertTrue(p.scale >= CosmicVariety.SCALE_MIN && p.scale <= CosmicVariety.SCALE_MIN + CosmicVariety.SCALE_SPAN)
+                val size = CosmicVariantGeometry.spritePx(p.variant, d) * p.scale
+                val cx = p.x + size / 2f
+                val cy = p.y + size / 2f
+                assertTrue("pusat di luar kartu: $cx,$cy", cx in 0f..cardW && cy in 0f..cardH)
+            }
+        }
     }
 
     // --- Batch 1.0.58 (fase 2/2): wiring ---

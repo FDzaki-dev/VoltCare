@@ -11,6 +11,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.createBitmap
 import java.lang.ref.SoftReference
@@ -26,6 +27,9 @@ import kotlin.math.roundToInt
  */
 internal class CosmicSpriteSet(val densityKey: Int, val dial: Bitmap, val arcs: Bitmap)
 
+/** Kumpulan enam varian sprite relief depan kartu (fase 2 menggantikan [CosmicSpriteSet]); satu bitmap per [CosmicVariant]. */
+internal class CosmicSpritePool(val densityKey: Int, val sprites: Map<CosmicVariant, Bitmap>)
+
 /**
  * Cache satu slot per jenis (ukuran/densitas terakhir). `SoftReference`: sistem boleh melepasnya saat memori sempit, lalu
  * di-bake ulang. Bitmap di cache TIDAK PERNAH di-`recycle()` (dipakai bersama banyak kartu).
@@ -35,8 +39,11 @@ internal object CosmicBakeCache {
 
     private class SpriteEntry(val densityKey: Int, val set: SoftReference<CosmicSpriteSet>)
 
+    private class PoolEntry(val densityKey: Int, val pool: SoftReference<CosmicSpritePool>)
+
     private val sky = AtomicReference<SkyEntry?>(null)
     private val sprites = AtomicReference<SpriteEntry?>(null)
+    private val pool = AtomicReference<PoolEntry?>(null)
 
     fun sky(width: Int, height: Int): Bitmap? {
         val entry = sky.get() ?: return null
@@ -55,6 +62,15 @@ internal object CosmicBakeCache {
     fun putSprites(set: CosmicSpriteSet) {
         sprites.set(SpriteEntry(set.densityKey, SoftReference(set)))
     }
+
+    fun pool(densityKey: Int): CosmicSpritePool? {
+        val entry = pool.get() ?: return null
+        return if (entry.densityKey == densityKey) entry.pool.get() else null
+    }
+
+    fun putPool(value: CosmicSpritePool) {
+        pool.set(PoolEntry(value.densityKey, SoftReference(value)))
+    }
 }
 
 internal object CosmicBaker {
@@ -65,10 +81,17 @@ internal object CosmicBaker {
     private const val SIGMA_INNER_LIGHT = 0.45f
     private const val MARGIN_FACTOR = 4f
     private const val GLOW_MID_STOP = 0.5f
-    private const val GLOW_MID_ALPHA = 0.25f
     private const val DENSITY_KEY_SCALE = 100f
     private const val BYTE = 255f
-    private const val STAR_KEEP_OUT_PX = 6f
+    private const val CRATER_DEPTH_RATIO = 0.8f
+    private const val BRIGHT_HALO_DP = 6f
+    private const val BRIGHT_HALO_ALPHA = 0.22f
+    private const val BRIGHT_GLINT_DP = 8f
+    private const val BRIGHT_GLINT_ALPHA = 90
+    private const val BRIGHT_CORE_ALPHA = 190
+    private const val BRIGHT_CORE_DP = 1.1f
+    private const val GLINT_STROKE_DP = 0.6f
+    private const val PIXEL_CENTER = 0.5f
     private const val SKIA_SIGMA_BIAS = 0.5f
     private const val SKIA_SIGMA_SLOPE = 0.57735f
 
@@ -94,19 +117,42 @@ internal object CosmicBaker {
         return fresh
     }
 
+    /** Kumpulan enam varian sprite depan dari cache, atau dilukis lalu disimpan. Panggil dari thread latar. */
+    fun poolCached(density: Float): CosmicSpritePool {
+        val key = densityKey(density)
+        CosmicBakeCache.pool(key)?.let { return it }
+        val fresh = renderPool(density, key)
+        CosmicBakeCache.putPool(fresh)
+        return fresh
+    }
+
+    fun renderPool(density: Float, key: Int = densityKey(density)): CosmicSpritePool {
+        val depth = CosmicFrontGeometry.frontDepth(density)
+        val sprites = LinkedHashMap<CosmicVariant, Bitmap>()
+        for (variant in CosmicVariant.entries) {
+            sprites[variant] = bakeSprite(
+                CosmicVariantGeometry.group(variant, density), CosmicVariantGeometry.spritePx(variant, density), depth
+            )
+        }
+        return CosmicSpritePool(key, sprites)
+    }
+
     fun renderBackdrop(width: Int, height: Int): Bitmap {
         val bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val w = width.toFloat()
         val h = height.toFloat()
         paintBase(canvas, w, h)
+        paintNebula(canvas, width, height)
+        paintStars(canvas, CosmicSkyGeometry.stars(w, h, emptyList()), CosmicSkyGeometry.brightStars(w, h), w)
+        val planetR = CosmicBodies.planetR(w)
+        paintSphere(canvas, CosmicSphere.PLANET, CosmicBodies.planetCx(w), CosmicBodies.planetCy(w), planetR, width, height)
+        paintSphere(canvas, CosmicSphere.MOON, CosmicBodies.moonCx(w), CosmicBodies.moonCy(h), CosmicBodies.moonR(w), width, height)
         val depth = CosmicSkyGeometry.reliefDepth(w)
-        val groups = CosmicSkyGeometry.build(w, h)
-        val boxes = groups.map { it.bounds(depth * MARGIN_FACTOR, width, height) }
-        paintStars(canvas, CosmicSkyGeometry.stars(w, h, boxes.filterNotNull().map { pad(it, STAR_KEEP_OUT_PX) }))
-        groups.forEachIndexed { index, group ->
-            val box = boxes[index] ?: return@forEachIndexed
-            engrave(canvas, group, box, depth, CosmicSpec.SKY_STYLE)
+        for (group in CosmicSkyGeometry.build(w, h)) {
+            val box = group.bounds(depth * MARGIN_FACTOR, width, height) ?: continue
+            val groupDepth = if (group.name == "sky-orbits") depth else depth * CRATER_DEPTH_RATIO
+            engrave(canvas, group, box, groupDepth, CosmicSpec.SKY_STYLE)
         }
         return bitmap
     }
@@ -116,11 +162,6 @@ internal object CosmicBaker {
         val dial = bakeSprite(CosmicFrontGeometry.dialGroup(density), CosmicFrontGeometry.dialSpritePx(density), depth)
         val arcs = bakeSprite(CosmicFrontGeometry.arcsGroup(density), CosmicFrontGeometry.arcsSpritePx(density), depth)
         return CosmicSpriteSet(key, dial, arcs)
-    }
-
-    private fun pad(box: PixelBounds, by: Float): PixelBounds {
-        val p = by.roundToInt()
-        return PixelBounds(box.left - p, box.top - p, box.right + p, box.bottom + p)
     }
 
     private fun bakeSprite(group: OrnamentGroup, sizePx: Int, depth: Float): Bitmap {
@@ -139,28 +180,68 @@ internal object CosmicBaker {
             0f, 0f, gx / norm, gy / norm, CosmicSky.BASE_STOPS, floatArrayOf(0f, GLOW_MID_STOP, 1f), Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w, h, paint)
-        for (glow in CosmicSky.GLOWS) {
-            val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-            glowPaint.shader = RadialGradient(
-                glow.cx * w, glow.cy * h, glow.radius * w,
-                intArrayOf(
-                    withAlpha(glow.rgb, glow.alpha),
-                    withAlpha(glow.rgb, glow.alpha * GLOW_MID_ALPHA),
-                    withAlpha(glow.rgb, 0f)
-                ),
-                floatArrayOf(0f, GLOW_MID_STOP, 1f), Shader.TileMode.CLAMP
-            )
-            canvas.drawRect(0f, 0f, w, h, glowPaint)
-        }
     }
 
-    private fun paintStars(canvas: Canvas, stars: List<Star>) {
+    /** Nebula: dihitung murni di resolusi rendah ([CosmicNebula.CELL_PX]) lalu diperbesar bilinear sekali (halus, murah). */
+    private fun paintNebula(canvas: Canvas, width: Int, height: Int) {
+        val grid = CosmicNebula.renderLowRes(width, height)
+        val low = Bitmap.createBitmap(grid.pixels, grid.width, grid.height, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        val dst = RectF(0f, 0f, (grid.width * CosmicNebula.CELL_PX).toFloat(), (grid.height * CosmicNebula.CELL_PX).toFloat())
+        canvas.drawBitmap(low, null, dst, paint)
+        low.recycle()
+    }
+
+    private fun paintStars(canvas: Canvas, dust: List<Star>, bright: List<Star>, w: Float) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        for (star in stars) {
+        for (star in dust) {
             paint.color = star.rgb or OPAQUE
             paint.alpha = (star.alpha * BYTE).roundToInt().coerceIn(0, 255)
             canvas.drawCircle(star.x, star.y, star.radius, paint)
         }
+        val dp = w / CosmicSpec.REFERENCE_WIDTH_DP
+        val glint = Paint(Paint.ANTI_ALIAS_FLAG)
+        glint.strokeCap = Paint.Cap.ROUND
+        glint.strokeWidth = max(1f, GLINT_STROKE_DP * dp)
+        val len = BRIGHT_GLINT_DP * dp
+        for (star in bright) {
+            val halo = Paint(Paint.ANTI_ALIAS_FLAG)
+            val haloR = BRIGHT_HALO_DP * dp
+            halo.shader = RadialGradient(
+                star.x, star.y, haloR,
+                intArrayOf(withAlpha(star.rgb, BRIGHT_HALO_ALPHA), withAlpha(star.rgb, 0f)), null, Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(star.x, star.y, haloR, halo)
+            glint.color = star.rgb or OPAQUE
+            glint.alpha = BRIGHT_GLINT_ALPHA
+            canvas.drawLine(star.x - len, star.y, star.x + len, star.y, glint)
+            canvas.drawLine(star.x, star.y - len, star.x, star.y + len, glint)
+            paint.color = star.rgb or OPAQUE
+            paint.alpha = BRIGHT_CORE_ALPHA
+            canvas.drawCircle(star.x, star.y, BRIGHT_CORE_DP * dp, paint)
+        }
+    }
+
+    /** Bola berbayang 3D (planet/bulan): piksel dihitung murni oleh [CosmicSphere.pixel] di kotak yang dipotong kanvas. */
+    private fun paintSphere(canvas: Canvas, style: SphereStyle, cx: Float, cy: Float, radius: Float, width: Int, height: Int) {
+        val reach = radius * (1f + CosmicSphere.HALO_WIDTH) + 2f
+        val left = max(0, (cx - reach).toInt())
+        val top = max(0, (cy - reach).toInt())
+        val right = minOf(width, (cx + reach).toInt() + 1)
+        val bottom = minOf(height, (cy + reach).toInt() + 1)
+        val bw = right - left
+        val bh = bottom - top
+        if (bw <= 0 || bh <= 0) return
+        val pixels = IntArray(bw * bh)
+        for (y in 0 until bh) {
+            val ny = (top + y + PIXEL_CENTER - cy) / radius
+            for (x in 0 until bw) {
+                pixels[y * bw + x] = CosmicSphere.pixel(style, (left + x + PIXEL_CENTER - cx) / radius, ny, radius)
+            }
+        }
+        val bitmap = Bitmap.createBitmap(pixels, bw, bh, Bitmap.Config.ARGB_8888)
+        canvas.drawBitmap(bitmap, left.toFloat(), top.toFloat(), null)
+        bitmap.recycle()
     }
 
     /**
