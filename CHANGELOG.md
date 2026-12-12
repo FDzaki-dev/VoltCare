@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.64] - 2026-12-12
+### Changed
+- Pustaka AndroidX non-Compose (lint tahap 13, FASE 1): `core-ktx` 1.13.1 -> 1.17.0 dan `work-runtime-ktx` 2.9.1 -> 2.10.5 (perbaikan kendala jaringan dan foreground service WorkManager; dipakai `HibernateWorker`). Hanya versi di `app/build.gradle.kts`; kode app tidak berubah. Versi lebih baru sengaja ditahan: core 1.18.0 = compileSdk 36.1 dan 1.19.0 = minCompileSdk 37 (AGP 8.13.2 maks 36); work 2.11.x/2.12.0 tidak mencatat syarat compileSdk di catatan rilis (diduga 36.1/37, belum dibuktikan); lint `GradleDependency` untuk keduanya tetap muncul. Rollback: kembalikan 1.13.1 / 2.9.1.
+### Note
+- CI run 63 (Batch 1.0.63, commit d20746d) VERIFIED: AAR gate lulus, peringatan kompilator 0, 88 tes lulus, detekt 0, detektDebug 0, ArchUnit 10/0, SpotBugs 0, lint 13 isu (0 error). `release.yml` Batch 1.0.63: langkah build APK 139 dtk (run 62 = 163 dtk), hasil akhir job dan `lintVitalAnalyzeRelease` NOT VERIFIED (tidak ada di laporan).
+- Kompilasi, lint, tes, rilis R8 dan perilaku WorkManager di perangkat untuk Batch ini NOT VERIFIED sampai laporan CI run 64.
+
 ## [v1.0.58-batch1.0.63] - 2026-12-12
 ### Changed
 - Workflow rilis (`release.yml`): build APK release kini melewati gerbang lint fatal `lintVitalRelease` (`-x :app:lintVitalRelease`) untuk memangkas waktu build. Isi APK, R8, dan signing tidak berubah. Konsekuensi: lint fatal varian release tidak lagi memblokir rilis; pemeriksaan setara tetap berjalan di `lintDebug` (laporan CI, non-blocking). Rollback: hapus `-x :app:lintVitalRelease`.

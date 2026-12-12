@@ -124,7 +124,11 @@ dependencies {
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
-    implementation("androidx.core:core-ktx:1.13.1")
+    // Batch 1.0.64 (lint tahap 13, FASE 1/n kelompok AndroidX non-Compose): 1.13.1 -> 1.17.0. Catatan rilis resmi: 1.17.0 menargetkan bahasa Kotlin 2.0 dan butuh KGP 2.0.0+
+    // (proyek 2.2.21, OK). SENGAJA bukan 1.18.x/1.19.x: 1.18.0 compileSdk 36.1, 1.19.0 `minCompileSdk=37` (bukti isu DitchOoM/socket#116) = ditolak `checkReleaseAarMetadata`
+    // (AGP 8.13.2 maks compileSdk 36; pola sama dengan okhttp 5.5.x). Lint `GradleDependency` yang menyebut 1.19.1 sengaja dibiarkan. Call site app (ContextCompat, IntentCompat, NotificationCompat,
+    // FileProvider, WindowCompat, ktx edit/toUri/createBitmap) null-safe terhadap anotasi JSpecify; kode app tak diubah. Rollback: kembalikan 1.13.1.
+    implementation("androidx.core:core-ktx:1.17.0")
     // Batch 1.0.54 (lint tahap 12): 1.8.1 -> 1.11.0 (stabil terbaru; lint menyebut 1.11.0). Syarat Kotlin minimum 2.2.20 terpenuhi sejak Batch 1.0.51 (2.2.21).
     // Hanya versi pustaka; kode app tak diubah. Rollback: kembalikan 1.8.1.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
@@ -163,7 +167,12 @@ ksp {
 dependencies {
 
     // WorkManager (scheduled log retention / periodic checks - used by service layer)
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // Batch 1.0.64 (lint tahap 13): 2.9.1 -> 2.10.5 (seri 2.10 terakhir; 2.10.0 compiled SDK 35, tanpa kenaikan minSdk). Catatan rilis: 2.10.0 menambah `Configuration.workerCoroutineContext`;
+    // 2.10.1-2.10.5 = perbaikan kendala jaringan + "foreground service berhenti saat ada perintah tertunda" (2.10.5). SENGAJA bukan 2.11.x/2.12.0: 2.11.0 menaikkan minSdk ke 23,
+    // 2.12.0 ke 24 (proyek 29, aman) TETAPI syarat compileSdk 2.11.2+/2.12.0 tidak tercatat di catatan rilis dan rilis pasca-Maret 2026 cenderung compileSdk 36.1/37 (core 1.18/1.19) =
+    // risiko ditolak `checkReleaseAarMetadata`; naik hanya setelah dibuktikan. Satu-satunya pemakai: HibernateWorker (CoroutineWorker + PeriodicWorkRequestBuilder; API stabil). Lint 2.12.0 dibiarkan.
+    // `work-runtime-ktx` kosong sejak 2.9.0 (CoroutineWorker ada di work-runtime). Rollback: kembalikan 2.9.1.
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
 
     // In-app updater (UpdateManager): streaming download chunk-by-chunk via Okio sink,
     // timeout eksplisit, followRedirects — sesuai Release Downloader Spec (PROJECT_STATE).
