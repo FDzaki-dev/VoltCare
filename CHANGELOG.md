@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.69] - 2026-12-13
+### Changed
+- Room 2.6.1 -> 2.8.5 (`room-runtime` + `ksp room-compiler`, sejajar); `room-ktx` dihapus (artefak kosong sejak Room 2.7.0, isinya sudah di `room-runtime`). Hanya `app/build.gradle.kts`; kode app dan skema DB v4 tidak berubah. Pemeriksaan: DAO tak memakai pola yang dilarang codegen Kotlin Room 2.7+; KSP1 dipertahankan (`ksp.useKSP2=false`).
+### Note
+- CI run 68 (commit f4bf256, Batch 1.0.68) VERIFIED build: peringatan kompilator 0 (koreksi lifecycle terbukti), AAR gate lulus, 88 tes lulus, detekt 0, detektDebug 0, ArchUnit 10/0, SpotBugs 0, lint 13 isu (0 error), release.yml sukses (APK 151 dtk). Room 2.8.5 NOT VERIFIED sampai CI run 69; migrasi data DB v4 di perangkat NOT VERIFIED (pasang di atas APK lama).
+
 ## [v1.0.58-batch1.0.68] - 2026-12-13
 ### Fixed
 - Lifecycle 3 artefak sejajar (`lifecycle-runtime-ktx`, `lifecycle-viewmodel-compose`, `lifecycle-runtime-compose`) 2.9.4 -> 2.9.2: CI run 67 menunjukkan compose-runtime ter-resolve >= 1.9 di atas BOM 2025.02.00 (1.7.8) (peringatan kompilator naik 0 -> 2: `LocalClipboardManager`, `currentCompositeKeyHash`). Lifecycle 2.9.2 memakai compose-runtime 1.7.8 (sama dengan BOM). Hanya versi di `app/build.gradle.kts`; kode app tidak berubah. Penyebab = lifecycle 2.9.3/2.9.4 adalah inferensi.

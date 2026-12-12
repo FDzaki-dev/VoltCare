@@ -169,9 +169,15 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.9")
 
     // Room
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
+    // Batch 1.0.69 (lint tahap 13, FASE 6/n): Room 2.6.1 -> 2.8.5 (versi yang disebut lint; runtime + compiler SEJAJAR). Catatan rilis resmi: 2.7.0 (9 Apr 2025) "Room now targets Kotlin language 2.0"
+    // (proyek Kotlin 2.2.21, OK), dukungan KSP2 "added and recommended" (KSP1 tetap didukung; proyek TETAP KSP1 via `ksp.useKSP2=false`, peralihan KSP2 = batch tersendiri), "Kotlin Code Generation on
+    // KSP has been turned ON by default" (aturan lebih ketat: properti abstrak DAO dan koleksi nullable dilarang; DAO proyek diperiksa = TIDAK terkena: 3 DAO hanya fungsi `Flow<List<..>>`, `Flow<..?>`,
+    // `Flow<Int>` COUNT, `suspend` List/Unit), `room-ktx` "merged to room-runtime ... the artifact is now blank" (baris room-ktx DIHAPUS; withTransaction dkk. sudah di room-runtime, proyek tak memakainya).
+    // 2.8.0 (10 Sep 2025): minSdk pustaka 21 -> 23 (proyek 29, OK). 2.8.5: suspending query setelah DB ditutup melempar IllegalStateException (proyek tak pernah menutup DB singleton). compileSdk yang
+    // dibutuhkan Room 2.8.x/androidx.sqlite TIDAK tercatat di catatan rilis => diputus `checkReleaseAarMetadata` di CI (jangan ditebak). `Migration`/`SupportSQLiteDatabase`/`InvalidationTracker.Observer(String)`
+    // dipakai proyek: API lama tetap ada. Skema DB v4 TIDAK diubah (3 Migration eksplisit tetap). Rollback: kembalikan ketiganya ke 2.6.1 + tambah lagi `room-ktx:2.6.1`.
+    implementation("androidx.room:room-runtime:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
 }
 
 // room.schemaLocation (Pending Queue #7): AppDatabase punya exportSchema=true sejak Batch 1
