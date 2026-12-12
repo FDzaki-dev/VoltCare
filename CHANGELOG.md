@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.57] - 2026-12-12
+### Added
+- Tema Cosmic Orange, FASE 1/2 (instrumentasi; belum terlihat di UI): palet oranye kosmik + spektrum dingin, skema warna M3, anggaran keterbacaan yang diuji, geometri relief sumur 3D (dial orbit + busur) untuk DUA lapis (langit statis dan sprite DI DEPAN kartu), medan bintang deterministik, pelukis bitmap satu-kali dengan cache (`CosmicOrange.kt`, `CosmicBaker.kt`) + 16 tes unit (`CosmicThemeTest.kt`).
+### Note
+- Perilaku app tidak berubah: belum ada kode UI yang merujuk berkas baru; wiring ke pemilih tema/`VcCard`/navbar = Batch 1.0.58 (fase 2). Kompilasi/lint/detekt/tes NOT VERIFIED sampai laporan CI.
+
 ## [v1.0.58-batch1.0.56] - 2026-12-12
 ### Note
 - Docs saja (tanpa perubahan kode/build/workflow). CI run 55 (Batch 1.0.55, commit d2d99e7) VERIFIED: `checkReleaseAarMetadata` LULUS (pagar baru jalan; okhttp 5.4.0 diterima), peringatan kompilator 0, detekt 0, detektDebug 0, ArchUnit 10/0, 57 tes, SpotBugs 3 (sama run 53), lint 13 isu (0 error; OldTargetApi + 11 GradleDependency + NewerVersionAvailable okhttp 5.5.1 yang sengaja ditahan).
