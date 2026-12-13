@@ -170,7 +170,7 @@ internal class KleinWellPaint(val fills: List<KleinFill>, val floor: KleinFill, 
 
 internal fun KleinWell.toPaint(): KleinWellPaint {
     val fills = walls.map { wall ->
-        KleinFill(kleinPolygonPath(wall.quad), kleinColor(KleinWellStyle.wallRgb(wall.ring, steps, wall.side)))
+        KleinFill(kleinPolygonPath(wall.quad), KleinTone.color(KleinWellStyle.wallRgb(wall.ring, steps, wall.side)))
     }
     val f = floor
     val floorPoints = listOf(KleinPt(f.left, f.top), KleinPt(f.right, f.top), KleinPt(f.right, f.bottom), KleinPt(f.left, f.bottom))
@@ -186,7 +186,7 @@ internal fun KleinWell.toPaint(): KleinWellPaint {
         lines.moveTo(ray.a.x, ray.a.y)
         lines.lineTo(ray.b.x, ray.b.y)
     }
-    return KleinWellPaint(fills, KleinFill(kleinPolygonPath(floorPoints), kleinColor(KleinWellStyle.FLOOR_RGB)), lines)
+    return KleinWellPaint(fills, KleinFill(kleinPolygonPath(floorPoints), KleinTone.color(KleinWellStyle.FLOOR_RGB)), lines)
 }
 
 /** Isian datar dinding + lantai, lalu satu goresan garis kawat ([lineColor], [lineWidthPx] ~ [KleinSpec.HAIRLINE_DP]). */

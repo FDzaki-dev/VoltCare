@@ -70,26 +70,32 @@ internal object KleinTone {
     const val ERROR = 0xFF453A
     const val ERROR_CONTAINER = 0x5C1219
     const val ON_ERROR_CONTAINER = 0xFFDAD6
+
+    /**
+     * RGB opak -> [Color]. SENGAJA di objek ini (isinya hanya `const`, tanpa dependensi statis), BUKAN fungsi tingkat-atas:
+     * fungsi tingkat-atas hidup di `KleinThemeKt`, yang inisialisasi statisnya (`KleinColorScheme`) membaca [KleinPalette],
+     * sedangkan [KleinPalette] memanggilnya saat inisialisasi = siklus (SpotBugs `IC_INIT_CIRCULARITY`, CI run 76). Bila
+     * [KleinPalette] tersentuh PERTAMA, skema terisi nilai nol (transparan) tanpa galat karena `Color` = `Long` bawaan.
+     */
+    fun color(rgb: Int): Color = Color(rgb or 0xFF000000.toInt())
 }
 
-/** RGB opak -> [Color]. Fungsi (bukan properti) supaya aman dipanggil dari inisialisasi statis berkas ini. */
-internal fun kleinColor(rgb: Int): Color = Color(rgb or 0xFF000000.toInt())
-
+/** Palet bernama. Hanya bergantung ke [KleinTone] (tanpa fungsi tingkat-atas `KleinThemeKt`: lihat [KleinTone.color]). */
 internal object KleinPalette {
-    val Void = kleinColor(KleinTone.VOID)
-    val Abyss = kleinColor(KleinTone.ABYSS)
-    val Deep = kleinColor(KleinTone.DEEP)
-    val Ultramarine = kleinColor(KleinTone.ULTRAMARINE)
-    val Klein = kleinColor(KleinTone.KLEIN)
-    val Cobalt = kleinColor(KleinTone.COBALT)
-    val Azure = kleinColor(KleinTone.AZURE)
-    val Periwinkle = kleinColor(KleinTone.PERIWINKLE)
-    val Frost = kleinColor(KleinTone.FROST)
-    val Chalk = kleinColor(KleinTone.CHALK)
-    val Glacier = kleinColor(KleinTone.GLACIER)
-    val Violet = kleinColor(KleinTone.VIOLET)
-    val TextPrimary = kleinColor(KleinTone.TEXT_PRIMARY)
-    val TextMuted = kleinColor(KleinTone.TEXT_MUTED)
+    val Void = KleinTone.color(KleinTone.VOID)
+    val Abyss = KleinTone.color(KleinTone.ABYSS)
+    val Deep = KleinTone.color(KleinTone.DEEP)
+    val Ultramarine = KleinTone.color(KleinTone.ULTRAMARINE)
+    val Klein = KleinTone.color(KleinTone.KLEIN)
+    val Cobalt = KleinTone.color(KleinTone.COBALT)
+    val Azure = KleinTone.color(KleinTone.AZURE)
+    val Periwinkle = KleinTone.color(KleinTone.PERIWINKLE)
+    val Frost = KleinTone.color(KleinTone.FROST)
+    val Chalk = KleinTone.color(KleinTone.CHALK)
+    val Glacier = KleinTone.color(KleinTone.GLACIER)
+    val Violet = KleinTone.color(KleinTone.VIOLET)
+    val TextPrimary = KleinTone.color(KleinTone.TEXT_PRIMARY)
+    val TextMuted = KleinTone.color(KleinTone.TEXT_MUTED)
 }
 
 /**
@@ -105,33 +111,33 @@ internal val KleinColorScheme = darkColorScheme(
     inversePrimary = KleinPalette.Klein,
     secondary = KleinPalette.Glacier,
     onSecondary = KleinPalette.Void,
-    secondaryContainer = kleinColor(KleinTone.SECONDARY_CONTAINER),
-    onSecondaryContainer = kleinColor(KleinTone.ON_SECONDARY_CONTAINER),
+    secondaryContainer = KleinTone.color(KleinTone.SECONDARY_CONTAINER),
+    onSecondaryContainer = KleinTone.color(KleinTone.ON_SECONDARY_CONTAINER),
     tertiary = KleinPalette.Violet,
     onTertiary = KleinPalette.Void,
-    tertiaryContainer = kleinColor(KleinTone.TERTIARY_CONTAINER),
-    onTertiaryContainer = kleinColor(KleinTone.ON_TERTIARY_CONTAINER),
+    tertiaryContainer = KleinTone.color(KleinTone.TERTIARY_CONTAINER),
+    onTertiaryContainer = KleinTone.color(KleinTone.ON_TERTIARY_CONTAINER),
     background = Color.Transparent,
     onBackground = KleinPalette.TextPrimary,
-    surface = kleinColor(KleinTone.SURFACE),
+    surface = KleinTone.color(KleinTone.SURFACE),
     onSurface = KleinPalette.TextPrimary,
-    surfaceVariant = kleinColor(KleinTone.SURFACE_HIGH),
+    surfaceVariant = KleinTone.color(KleinTone.SURFACE_HIGH),
     onSurfaceVariant = KleinPalette.TextMuted,
     surfaceTint = Color.Transparent,
     inverseSurface = KleinPalette.Chalk,
     inverseOnSurface = KleinPalette.Void,
     error = VcRedDark,
     onError = VcOnAccent,
-    errorContainer = kleinColor(KleinTone.ERROR_CONTAINER),
-    onErrorContainer = kleinColor(KleinTone.ON_ERROR_CONTAINER),
-    outline = kleinColor(KleinTone.OUTLINE),
-    outlineVariant = kleinColor(KleinTone.OUTLINE_VARIANT),
+    errorContainer = KleinTone.color(KleinTone.ERROR_CONTAINER),
+    onErrorContainer = KleinTone.color(KleinTone.ON_ERROR_CONTAINER),
+    outline = KleinTone.color(KleinTone.OUTLINE),
+    outlineVariant = KleinTone.color(KleinTone.OUTLINE_VARIANT),
     scrim = Color.Black,
     surfaceContainerLowest = KleinPalette.Void,
     surfaceContainerLow = KleinPalette.Abyss,
-    surfaceContainer = kleinColor(KleinTone.SURFACE_CONTAINER),
-    surfaceContainerHigh = kleinColor(KleinTone.SURFACE_HIGH),
-    surfaceContainerHighest = kleinColor(KleinTone.SURFACE_HIGHEST)
+    surfaceContainer = KleinTone.color(KleinTone.SURFACE_CONTAINER),
+    surfaceContainerHigh = KleinTone.color(KleinTone.SURFACE_HIGH),
+    surfaceContainerHighest = KleinTone.color(KleinTone.SURFACE_HIGHEST)
 )
 
 /**

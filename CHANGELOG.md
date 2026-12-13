@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.77] - 2026-12-13
+### Fixed
+- Tema Klein (fase 1/2, belum tersambung ke UI): siklus inisialisasi statis `KleinThemeKt` <-> `KleinPalette` (SpotBugs `IC_INIT_CIRCULARITY`, `KleinTheme.kt:78`, CI run 76). Fungsi tingkat-atas `kleinColor` dihapus; pembangun warna kini `KleinTone.color(rgb)` di objek `const` murni, sehingga urutan `KleinThemeKt` -> `KleinPalette` -> `KleinTone` tak lagi berputar. Sebelumnya, bila `KleinPalette` tersentuh lebih dulu, `KleinColorScheme` bisa terisi nol (transparan) tanpa galat.
+### Added
+- `KleinThemeTest.kt`: +2 tes (palet 14 warna terisi penuh/opak sama dengan nada; pagar sumber: `KleinPalette` tanpa fungsi tingkat-atas `KleinThemeKt`) = 31 tes.
+### Note
+- CI run 76 (commit c2f1633, Batch 1.0.76): AAR LULUS, detekt 0, detektDebug 0, ArchUnit 10/0, 117 tes hijau, peringatan kompilator 0, lint 9 (0 error); SpotBugs 1 temuan (diperbaiki di sini); `release.yml` belum selesai saat laporan dirakit (NOT VERIFIED).
+- Kompilasi + 31 tes + SpotBugs 0 NOT VERIFIED sampai CI run 77 (sesi tanpa kompiler/SDK). Fase 2/2 (wiring) menunggu CI hijau + instruksi user. Perilaku app tidak berubah.
+
 ## [v1.0.58-batch1.0.76] - 2026-12-13
 ### Added
 - Tema Neo-Brutalist Klein FASE 1/2 (instrumentasi, BELUM tersambung ke UI; perilaku app tidak berubah): `ui/theme/KleinTheme.kt` (palet ultramarine Klein + spektrum senada, skema warna M3 gelap, tipografi brutalis, spesifikasi ukuran, anggaran keterbacaan kasus terburuk, bentuk anti-mainstream `KleinShape` + `KleinM3Shapes`, metadata untuk `VcThemeId` fase 2) dan `ui/theme/KleinWell.kt` (geometri relief sumur 3D perspektif satu titik lenyap, rampa nada dinding berpencahayaan kiri-atas, percikan empat-sudut, sinar matahari, pelukis vektor `DrawScope` tanpa blur/shader/bitmap).

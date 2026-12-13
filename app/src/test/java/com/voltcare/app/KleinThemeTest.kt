@@ -1,9 +1,11 @@
 package com.voltcare.app
 
+import androidx.compose.ui.graphics.Color
 import com.voltcare.app.ui.theme.GlassReadability
 import com.voltcare.app.ui.theme.KleinMarks
 import com.voltcare.app.ui.theme.KleinMeta
 import com.voltcare.app.ui.theme.KleinOutlineGeometry
+import com.voltcare.app.ui.theme.KleinPalette
 import com.voltcare.app.ui.theme.KleinPt
 import com.voltcare.app.ui.theme.KleinReadability
 import com.voltcare.app.ui.theme.KleinRect
@@ -24,7 +26,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * Tes unit Batch 1.0.76 (murni JVM, tema Neo-Brutalist Klein fase 1/2): spektrum senada, anggaran keterbacaan kasus terburuk,
+ * Tes unit Batch 1.0.76-1.0.77 (murni JVM, tema Neo-Brutalist Klein fase 1/2): spektrum senada, anggaran keterbacaan kasus terburuk,
  * rampa nada + pencahayaan sumur, geometri sumur (bersarang, menubin, sinar menuju titik lenyap), bentuk anti-mainstream,
  * ornamen, aturan penempatan, dan metadata tema. Pelukis `DrawScope` butuh Compose runtime sehingga tidak diuji di sini.
  */
@@ -406,6 +408,50 @@ class KleinThemeTest {
         assertTrue(KleinSpec.HAIRLINE_DP < KleinSpec.BORDER_DP)
         assertTrue(KleinSpec.SHADOW_OFFSET_DP >= KleinSpec.BORDER_DP)
         assertTrue(KleinSpec.CARD_WELL_STEPS < KleinSpec.WELL_STEPS)
+    }
+
+    // ---- Siklus inisialisasi statis (SpotBugs IC_INIT_CIRCULARITY, CI run 76) ----
+
+    @Test
+    fun paletteTerisiPenuhOpakSamaDenganNada() {
+        fun opaque(rgb: Int) = Color(rgb or 0xFF000000.toInt())
+        val expected = listOf(
+            KleinPalette.Void to KleinTone.VOID,
+            KleinPalette.Abyss to KleinTone.ABYSS,
+            KleinPalette.Deep to KleinTone.DEEP,
+            KleinPalette.Ultramarine to KleinTone.ULTRAMARINE,
+            KleinPalette.Klein to KleinTone.KLEIN,
+            KleinPalette.Cobalt to KleinTone.COBALT,
+            KleinPalette.Azure to KleinTone.AZURE,
+            KleinPalette.Periwinkle to KleinTone.PERIWINKLE,
+            KleinPalette.Frost to KleinTone.FROST,
+            KleinPalette.Chalk to KleinTone.CHALK,
+            KleinPalette.Glacier to KleinTone.GLACIER,
+            KleinPalette.Violet to KleinTone.VIOLET,
+            KleinPalette.TextPrimary to KleinTone.TEXT_PRIMARY,
+            KleinPalette.TextMuted to KleinTone.TEXT_MUTED
+        )
+        assertEquals(14, expected.size)
+        for ((color, rgb) in expected) {
+            assertEquals("palet harus terisi penuh dan opak (bukan nol akibat urutan inisialisasi statis)", opaque(rgb), color)
+            assertEquals(opaque(rgb), KleinTone.color(rgb))
+        }
+    }
+
+    @Test
+    fun sumberPaletteTanpaFungsiTingkatAtasKleinThemeKt() {
+        val src = source("KleinTheme.kt") ?: return
+        val start = src.indexOf("internal object KleinPalette")
+        assertTrue("objek KleinPalette harus ada", start >= 0)
+        val end = src.indexOf("\n}\n", start)
+        assertTrue("akhir objek KleinPalette harus ditemukan", end > start)
+        val block = src.substring(start, end)
+        assertTrue("KleinPalette membangun warna lewat KleinTone.color", block.contains("KleinTone.color("))
+        assertFalse(
+            "KleinPalette tidak boleh memanggil fungsi tingkat-atas KleinThemeKt (skema memakai palet = siklus inisialisasi)",
+            block.contains("kleinColor(")
+        )
+        assertFalse("tak ada pembangun warna tingkat-atas di KleinThemeKt", src.contains("fun kleinColor"))
     }
 
     // ---- Pagar sumber ----
