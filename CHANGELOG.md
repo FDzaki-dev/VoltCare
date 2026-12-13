@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.76] - 2026-12-13
+### Added
+- Tema Neo-Brutalist Klein FASE 1/2 (instrumentasi, BELUM tersambung ke UI; perilaku app tidak berubah): `ui/theme/KleinTheme.kt` (palet ultramarine Klein + spektrum senada, skema warna M3 gelap, tipografi brutalis, spesifikasi ukuran, anggaran keterbacaan kasus terburuk, bentuk anti-mainstream `KleinShape` + `KleinM3Shapes`, metadata untuk `VcThemeId` fase 2) dan `ui/theme/KleinWell.kt` (geometri relief sumur 3D perspektif satu titik lenyap, rampa nada dinding berpencahayaan kiri-atas, percikan empat-sudut, sinar matahari, pelukis vektor `DrawScope` tanpa blur/shader/bitmap).
+- `KleinThemeTest.kt`: 29 tes JVM murni (spektrum satu keluarga biru, kontras kasus terburuk, rampa nada + pencahayaan, sumur bersarang/menubin/sinar menuju titik lenyap, bentuk + RTL, ornamen, aturan penempatan, metadata, pagar sumber tanpa efek berat).
+### Note
+- CI run 75 (commit 6812849, Batch 1.0.75) VERIFIED hijau: AAR LULUS, detekt 0, detektDebug 0, ArchUnit 10/0, SpotBugs 0, 88 tes, peringatan kompilator 0, lint 9 (0 error), `release.yml` SUKSES = FASE 9 + FASE 10 VERIFIED. Lint tahap 13 dikesampingkan atas permintaan user.
+- Kompilasi + tes baru NOT VERIFIED sampai CI run 76 (sesi tanpa kompiler/SDK). Fase 2/2 (wiring ke `Theme.kt`/`VcThemeId`/`VcCard`/navbar) menunggu instruksi user setelah CI hijau.
+
 ## [v1.0.58-batch1.0.75] - 2026-12-13
 ### Fixed
 - `.github/workflows/android-artifact.yml` (workflow laporan): anggaran coba-ulang pra-resolusi `:app:kspDebugKotlin` untuk HTTP 429 dinaikkan 3 -> 5 percobaan (jeda 60/120/180/240 dtk tanpa `--refresh-dependencies`, tambahan <= 7 menit hanya saat 429 menetap); galat resolusi non-429 tetap maks 3 percobaan (jeda 20/40 dtk + `--refresh-dependencies`). Teks baris laporan pra-resolusi disesuaikan.
