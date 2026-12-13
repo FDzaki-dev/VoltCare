@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.79] - 2026-12-13
+### Changed
+- Tema Neo-Brutalist Klein disetel ulang ke panduan v5 (Calm Dark): kanvas basalt `#12161F`, lempeng grafit, Klein kalem `#1B3B96`, teks Alabaster/Muted (tanpa putih menyilaukan), aksen Frost. Relief anti-kamufase: ekstrusi bertingkat dengan garis pemisah luar, bevel atas-kiri, kaset cekung lebih gelap dari kanvas + rim light. Sumur latar kini hanya di zona atas sehingga kanvas tampak.
+### Fixed
+- `CosmicThemeTest.wiringCosmicTersambungDiSemuaTitik` (teks pemilihan ikon bar di Theme.kt kembali memuat `!glass && !cosmic && !darkTheme`).
+- SpotBugs `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di `KleinBackdrop` (`drawWithCache` dipindah ke `Modifier.kleinBackdropLayer()`).
+### Note
+- NOT VERIFIED sampai CI run 79 (sesi tanpa kompiler/SDK). Tombol M3 di layar masih berbentuk pil. Tema lain tidak berubah.
+
 ## [v1.0.58-batch1.0.78] - 2026-12-13
 ### Added
 - Tema **Neo-Brutalist Klein** (Dark Mode v4) kini tersambung ke UI dan muncul di pemilih tema: latar Abyssal + sumur kawat titik-lenyap asimetris + pecahan ultramarine + tanda silang grid + butiran matte; kartu = lempeng beton timbul (ekstrusi padat bertingkat Klein/es, bevel kiri-atas, lubang bekisting, 0-2 ornamen cekung bervariasi per kartu); navbar bersudut potong dengan sumur Klein aktif; lencana/chip/tombol aksi kartu bersudut potong.

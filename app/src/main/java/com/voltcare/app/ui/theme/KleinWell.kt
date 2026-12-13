@@ -110,14 +110,14 @@ internal object KleinWellGeometry {
 }
 
 /**
- * Rampa nada dinding (panduan v4, warna rongga Klein): Klein Extrude Mid `#001F8F` di cincin luar -> Klein Cavity Deep `#001A75`
- * -> Klein Extrude Deep `#00135C` -> Deep Cavity Shadow `#03050A` di lantai (rona biru, nilai turun bertahap). Cahaya dari KIRI-ATAS: dinding yang menghadap cahaya (bawah, kanan) terang, yang
+ * Rampa nada dinding (panduan v5, warna rongga Klein kalem): Klein Extrude Wall `#102463` di cincin luar -> inset `#0E2059` -> border
+ * `#0C1B4D` -> ... -> Void Cavity Shadow `#05070B` di lantai (rona biru, nilai turun bertahap). Cahaya dari KIRI-ATAS: dinding yang menghadap cahaya (bawah, kanan) terang, yang
  * membelakangi (kiri, atas) gelap, sehingga sumur terbaca cekung. Nada diuji turun-bertahap dan lolos anggaran kontras teks.
  */
 internal object KleinWellStyle {
     private const val OPAQUE_BITS = 0xFF shl 24
 
-    val RAMP = intArrayOf(0x001F8F, 0x001A75, 0x00176A, 0x00135C, 0x000C3A, 0x00071F, 0x03050A)
+    val RAMP = intArrayOf(0x102463, 0x0E2059, 0x0C1B4D, 0x0A1640, 0x08112F, 0x060B1B, 0x05070B)
     const val FLOOR_RGB = KleinTone.VOID
 
     fun sideWeight(side: KleinSide): Float = when (side) {

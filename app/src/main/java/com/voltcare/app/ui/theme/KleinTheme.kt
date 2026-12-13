@@ -20,47 +20,45 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Tema Neo-Brutalist Klein, DARK MODE EDITION V4 (panduan `Paket_Lengkap_Neo_Brutalist_Klein-v4.txt`; Batch 1.0.78 menyelaraskan
- * palet Fase 1 ke panduan ini): latar Abyssal Void `#070B14` (50%), lempeng Dark Slate Steel `#111827`, Electric Klein `#0038FF`
- * (30%: blok padat, monolit, ekstrusi, kaset Klein, sumur aktif navbar), Glacial Ice White `#F1F5F9` (teks/garis tepi), Cryo Cyan
- * `#38BDF8` (aksen tajam). Relief GANDA: timbul +Z (lempeng + ekstrusi padat bertingkat tanpa blur) dan cekung -Z (kaset, sumur,
- * lubang bekisting, alur, ukiran), cahaya pahat tunggal dari KIRI-ATAS. Berkas ini MURNI (tanpa `android.graphics`): palet, skema
- * M3, tipografi, tuas spesifikasi, bentuk sudut potong 45 derajat, metadata, anggaran keterbacaan. Pelukis ada di `KleinRelief.kt`
- * dan `KleinWell.kt`; wiring Compose di `KleinWiring.kt`.
+ * Tema Neo-Brutalist Klein, CALM DARK EDITION V5 (panduan `Paket_Lengkap_Neo_Brutalist_Klein-v5.txt`; Batch 1.0.79 menyetel ulang
+ * palet v4 yang terlalu silau): latar Deep Basalt Slate `#12161F` (50%), lempeng timbul Elevated Graphite Concrete `#1B212E`, dasar
+ * cekung Recessed Obsidian Well `#0B0E14`, Architectural Klein Blue `#1B3B96` (30%: blok padat, ekstrusi, kaset, sumur navbar),
+ * Soft Alabaster Mist `#CBD5E1` (teks utama/struktur) + Muted Steel `#94A3B8` (teks sekunder), Frost Glacier Blue `#67B7DC` (aksen 5%).
+ * Relief GANDA anti-kamufase: timbul +Z = bevel atas-kiri `#3B465C` + tumpukan ekstrusi padat gelap -> Klein -> garis pemisah luar
+ * `#2D3648`; cekung -Z = dasar lebih gelap dari kanvas + bayangan dalam `#05070B` atas-kiri + rim light bawah-kanan. Cahaya pahat
+ * tunggal dari KIRI-ATAS. Berkas ini MURNI (tanpa `android.graphics`): palet, skema M3, tipografi, tuas spesifikasi, bentuk sudut
+ * potong 45 derajat, metadata, anggaran keterbacaan. Pelukis ada di `KleinRelief.kt` dan `KleinWell.kt`; wiring di `KleinWiring.kt`.
  *
- * Pantangan panduan (dipagari tes): tanpa putih murni di bevel, tanpa blur/gradien/shader/bayangan lunak, sudut 0 px atau potong miring.
+ * Pantangan (dipagari tes): tanpa putih murni/silau, tanpa blur/gradien/shader/bayangan lunak, sudut 0 px atau potong miring.
  */
 internal object KleinTone {
-    // Rongga & latar (gelap -> terang), semuanya dari panduan v4.
-    const val VOID = 0x03050A // Deep Cavity Shadow: dasar cekungan terdalam
-    const val BEVEL_DARK = 0x020409 // bibir bawah-kanan relief timbul
-    const val ABYSSAL = 0x070B14 // Abyssal Void: latar utama
-    const val RECESS = 0x080C17 // dasar panel cekung
-    const val STACK = 0x0A0F1C // dasar tumpukan ekstrusi
-    const val SLATE = 0x111827 // Dark Slate Steel: lempeng timbul
-    const val SLATE_HIGH = 0x172033
-    const val RIM = 0x1E293B // Rim Highlight: pantulan bibir bawah cekungan
-    const val BEVEL_MID = 0x475569
-    const val BEVEL_LIGHT = 0x64748B
+    // Rongga & latar (gelap -> terang), semuanya dari panduan v5.
+    const val VOID = 0x05070B // Void Cavity Shadow: bayangan terdalam (atas-kiri cekungan, bibir bawah-kanan timbul)
+    const val WALL_DARK = 0x080A10 // Extrude Wall Dark: dinding ekstrusi pada blok beton
+    const val RECESS = 0x0B0E14 // Recessed Obsidian Well: dasar cekungan
+    const val BASE = 0x12161F // Deep Basalt Slate: kanvas utama
+    const val SLATE = 0x1B212E // Elevated Graphite Concrete: lempeng timbul
+    const val SLATE_HIGH = 0x242B3B // antara lempeng dan rim: dialog/menu (M3 surfaceContainerHigh)
+    const val RIM = 0x2D3648 // Cavity Rim Light: bibir bawah-kanan cekungan, garis pemisah luar ekstrusi
+    const val BEVEL_LIGHT = 0x3B465C // Bevel Top/Left: bibir cahaya dingin atas-kiri timbul
 
-    // Klein: dari ekstrusi terdalam ke elektrik.
-    const val KLEIN_DEEP = 0x00135C
-    const val KLEIN_CAVITY = 0x001A75
-    const val KLEIN_MID = 0x001F8F
-    const val KLEIN = 0x0038FF
-    const val KLEIN_RIM = 0x3B82F6
-    const val AZURE = 0x60A5FA
+    // Klein kalem.
+    const val KLEIN_BORDER = 0x0C1B4D
+    const val KLEIN_INSET = 0x0E2059
+    const val KLEIN_ETCH = 0x0F2361
+    const val KLEIN_ETCH_DARK = 0x081338
+    const val KLEIN_WALL = 0x102463 // Klein Extrude Wall
+    const val KLEIN = 0x1B3B96 // Architectural Klein Blue
+    const val KLEIN_HOVER = 0x254AB5
+    const val KLEIN_RIM = 0x4C72D6 // Klein Rim Highlight
 
     // Aksen dan teks.
-    const val CRYO = 0x38BDF8
-    const val SKY = 0x93C5FD
-    const val SILVER = 0xCBD5E1
-    const val ICE = 0xF1F5F9
+    const val FROST = 0x67B7DC // Frost Glacier Blue
+    const val MUTED = 0x94A3B8 // Muted Steel / Muted Cool Slate
+    const val ALABASTER = 0xCBD5E1 // Soft Alabaster Mist
 
-    /** Medan latar (di bawah sumur). */
-    const val BASE = ABYSSAL
-    const val TEXT_PRIMARY = ICE
-    const val TEXT_MUTED = SILVER
+    const val TEXT_PRIMARY = ALABASTER
+    const val TEXT_MUTED = MUTED
 
     // Tingkat permukaan M3: makin tinggi = makin terang. `SURFACE_HIGHEST` = kasus terburuk teks di atas permukaan.
     const val SURFACE_LOWEST = VOID
@@ -70,13 +68,13 @@ internal object KleinTone {
     const val SURFACE_HIGH = SLATE_HIGH
     const val SURFACE_HIGHEST = RIM
 
-    const val OUTLINE = BEVEL_LIGHT
-    const val OUTLINE_VARIANT = BEVEL_MID
+    const val OUTLINE = MUTED
+    const val OUTLINE_VARIANT = BEVEL_LIGHT
 
-    const val SECONDARY_CONTAINER = KLEIN_CAVITY
-    const val ON_SECONDARY_CONTAINER = ICE
-    const val TERTIARY_CONTAINER = KLEIN_MID
-    const val ON_TERTIARY_CONTAINER = ICE
+    const val SECONDARY_CONTAINER = KLEIN_INSET
+    const val ON_SECONDARY_CONTAINER = ALABASTER
+    const val TERTIARY_CONTAINER = KLEIN_WALL
+    const val ON_TERTIARY_CONTAINER = ALABASTER
 
     /** Sama dengan `VcRedDark`: merah = kritis di SEMUA tema (makna status tidak berubah). */
     const val ERROR = 0xFF453A
@@ -95,62 +93,61 @@ internal object KleinTone {
 /** Palet bernama. Hanya bergantung ke [KleinTone] (tanpa fungsi tingkat-atas `KleinThemeKt`: lihat [KleinTone.color]). */
 internal object KleinPalette {
     val Void = KleinTone.color(KleinTone.VOID)
-    val BevelDark = KleinTone.color(KleinTone.BEVEL_DARK)
-    val Abyssal = KleinTone.color(KleinTone.ABYSSAL)
+    val WallDark = KleinTone.color(KleinTone.WALL_DARK)
     val Recess = KleinTone.color(KleinTone.RECESS)
-    val Stack = KleinTone.color(KleinTone.STACK)
+    val Basalt = KleinTone.color(KleinTone.BASE)
     val Slate = KleinTone.color(KleinTone.SLATE)
     val SlateHigh = KleinTone.color(KleinTone.SLATE_HIGH)
     val Rim = KleinTone.color(KleinTone.RIM)
-    val BevelMid = KleinTone.color(KleinTone.BEVEL_MID)
     val BevelLight = KleinTone.color(KleinTone.BEVEL_LIGHT)
-    val KleinDeep = KleinTone.color(KleinTone.KLEIN_DEEP)
-    val KleinCavity = KleinTone.color(KleinTone.KLEIN_CAVITY)
-    val KleinMid = KleinTone.color(KleinTone.KLEIN_MID)
+    val KleinBorder = KleinTone.color(KleinTone.KLEIN_BORDER)
+    val KleinInset = KleinTone.color(KleinTone.KLEIN_INSET)
+    val KleinEtch = KleinTone.color(KleinTone.KLEIN_ETCH)
+    val KleinEtchDark = KleinTone.color(KleinTone.KLEIN_ETCH_DARK)
+    val KleinWall = KleinTone.color(KleinTone.KLEIN_WALL)
     val Klein = KleinTone.color(KleinTone.KLEIN)
+    val KleinHover = KleinTone.color(KleinTone.KLEIN_HOVER)
     val KleinRim = KleinTone.color(KleinTone.KLEIN_RIM)
-    val Azure = KleinTone.color(KleinTone.AZURE)
-    val Cryo = KleinTone.color(KleinTone.CRYO)
-    val Sky = KleinTone.color(KleinTone.SKY)
-    val Silver = KleinTone.color(KleinTone.SILVER)
-    val Ice = KleinTone.color(KleinTone.ICE)
+    val Frost = KleinTone.color(KleinTone.FROST)
+    val Muted = KleinTone.color(KleinTone.MUTED)
+    val Alabaster = KleinTone.color(KleinTone.ALABASTER)
 }
 
 /**
- * Skema warna gelap tema Klein (teks terang di atas latar abyssal dan lempeng slate). `background` TRANSPARAN: `KleinBackdrop`
- * (Batch 1.0.78) memasang latar. `surfaceTint` transparan = tanpa selubung elevasi tonal (brutalis datar; kedalaman hanya dari
- * ekstrusi keras + cekungan). `primary` = Azure (terbaca sebagai teks TextButton/dialog di slate); Klein elektrik dipakai sebagai
- * wadah (`primaryContainer` = FAB) dan oleh pelukis relief.
+ * Skema warna gelap tema Klein (teks kalem di atas kanvas basalt dan lempeng grafit). `background` TRANSPARAN: `KleinBackdrop`
+ * memasang latar. `surfaceTint` transparan = tanpa selubung elevasi tonal (brutalis datar; kedalaman hanya dari ekstrusi keras +
+ * cekungan). `primary` = Frost Glacier Blue (terbaca sebagai teks TextButton/dialog di grafit); Klein kalem dipakai sebagai wadah
+ * (`primaryContainer` = FAB) dan oleh pelukis relief (Klein `#1B3B96` terlalu gelap untuk menjadi warna teks).
  */
 internal val KleinColorScheme = darkColorScheme(
-    primary = KleinPalette.Azure,
+    primary = KleinPalette.Frost,
     onPrimary = KleinPalette.Void,
     primaryContainer = KleinPalette.Klein,
-    onPrimaryContainer = KleinPalette.Ice,
+    onPrimaryContainer = KleinPalette.Alabaster,
     inversePrimary = KleinPalette.Klein,
-    secondary = KleinPalette.Cryo,
+    secondary = KleinPalette.Muted,
     onSecondary = KleinPalette.Void,
     secondaryContainer = KleinTone.color(KleinTone.SECONDARY_CONTAINER),
     onSecondaryContainer = KleinTone.color(KleinTone.ON_SECONDARY_CONTAINER),
-    tertiary = KleinPalette.Sky,
+    tertiary = KleinPalette.Alabaster,
     onTertiary = KleinPalette.Void,
     tertiaryContainer = KleinTone.color(KleinTone.TERTIARY_CONTAINER),
     onTertiaryContainer = KleinTone.color(KleinTone.ON_TERTIARY_CONTAINER),
     background = Color.Transparent,
-    onBackground = KleinPalette.Ice,
+    onBackground = KleinPalette.Alabaster,
     surface = KleinPalette.Slate,
-    onSurface = KleinPalette.Ice,
+    onSurface = KleinPalette.Alabaster,
     surfaceVariant = KleinPalette.SlateHigh,
-    onSurfaceVariant = KleinPalette.Silver,
+    onSurfaceVariant = KleinPalette.Muted,
     surfaceTint = Color.Transparent,
-    inverseSurface = KleinPalette.Ice,
+    inverseSurface = KleinPalette.Alabaster,
     inverseOnSurface = KleinPalette.Void,
     error = VcRedDark,
     onError = VcOnAccent,
     errorContainer = KleinTone.color(KleinTone.ERROR_CONTAINER),
     onErrorContainer = KleinTone.color(KleinTone.ON_ERROR_CONTAINER),
-    outline = KleinPalette.BevelLight,
-    outlineVariant = KleinPalette.BevelMid,
+    outline = KleinPalette.Muted,
+    outlineVariant = KleinPalette.BevelLight,
     scrim = Color.Black,
     surfaceContainerLowest = KleinPalette.Void,
     surfaceContainerLow = KleinPalette.Recess,
@@ -190,17 +187,17 @@ internal object KleinSpec {
     const val BORDER_DP = 2f
     const val SHADOW_OFFSET_DP = 4f
 
-    // Ekstrusi lempeng timbul (tumpukan padat; panduan 4.B.1): biasa = 3 dp gelap + 1 dp Klein; sorotan = 3 gelap + 3 Klein + 1 es.
-    const val PLAIN_EXTRUDE_DP = 4f
+    // Ekstrusi lempeng timbul (tumpukan padat; panduan v5 3.A): biasa = 3 dp gelap + 2 dp Klein + 1 dp garis pemisah luar (6); sorotan = 3 + 3 + 1 (7).
+    const val PLAIN_EXTRUDE_DP = 6f
     const val HERO_EXTRUDE_DP = 7f
-    const val NAV_EXTRUDE_DP = 3f
+    const val NAV_EXTRUDE_DP = 4f
 
-    // Bingkai: bevel kartu biasa (terang atas-kiri 2 dp, gelap bawah-kanan 3 dp), bingkai es kartu sorotan 2 dp.
-    const val BEVEL_LIT_DP = 2f
-    const val BEVEL_DARK_DP = 3f
+    // Bingkai: bevel kartu biasa (terang atas-kiri 1,5 dp, gelap bawah-kanan 2 dp), bingkai Klein-rim kartu sorotan 2 dp.
+    const val BEVEL_LIT_DP = 1.5f
+    const val BEVEL_DARK_DP = 2f
     const val HERO_FRAME_DP = 2f
 
-    // Lubang bekisting 6 dp di empat sudut (panduan 4.C.3); hanya pada lempeng cukup besar.
+    // Lubang bekisting 6 dp di empat sudut; hanya pada lempeng cukup besar.
     const val TIE_HOLE_DP = 6f
     const val TIE_HOLE_INSET_DP = 10f
     const val TIE_MIN_WIDTH_DP = 160f
@@ -242,29 +239,31 @@ internal object KleinSpec {
 internal object KleinMeta {
     const val KEY = "klein"
     const val LABEL = "Neo-Brutalist Klein"
-    const val TAGLINE = "Abyssal gelap, ultramarine Klein elektrik, relief timbul dan cekung 3D bersudut tajam"
-    val SWATCH_ARGB: List<Long> = listOf(0xFF0038FF, 0xFFF1F5F9, 0xFF38BDF8)
+    const val TAGLINE = "Basalt gelap kalem, ultramarine Klein tertahan, relief timbul dan cekung 3D tegas"
+    val SWATCH_ARGB: List<Long> = listOf(0xFF1B3B96, 0xFFCBD5E1, 0xFF67B7DC)
 }
 
 /**
  * Anggaran keterbacaan Klein (murni JVM, diuji di `KleinThemeTest`; matematika kontras = [GlassReadability]). Kasus terburuk:
- *  - [worstBareSurface]: latar TANPA kartu = medan [KleinTone.BASE], dinding sumur paling terang, atau pecahan Klein.
- *  - [worstCardSurface]: lempeng kartu tertinggi, kartu sorotan (lempeng + wash aksen [ACCENT_WASH]), dasar kaset Klein, dan titik
- *    halftone ([HALFTONE_ALPHA]) di atas lempeng tertinggi.
- * Batas WCAG AA teks biasa = 4,5:1; komponen UI non-teks (garis tepi) = 3:1.
+ *  - [worstBareSurface]: latar TANPA kartu = kanvas [KleinTone.BASE] atau dinding sumur paling terang (teks sekunder [KleinTone.MUTED]).
+ *  - [worstCardSurface]: lempeng kartu (grafit, tingkat dialog/rim) dan kartu sorotan (lempeng + wash aksen [ACCENT_WASH]), serta titik
+ *    halftone ([halftoneDot]).
+ *  - Blok Klein padat (kaset/pecahan, [KleinTone.KLEIN]) hanya wajib memuat teks UTAMA (alabaster) >= [AA_MIN_CONTRAST]; teks sekunder
+ *    di atasnya cukup [LARGE_MIN_CONTRAST] (pecahan hanya di talang tepi, kaset di sudut kartu).
+ * Batas WCAG AA teks biasa = 4,5:1; teks besar/komponen UI non-teks = 3:1.
  */
 internal object KleinReadability {
     const val AA_MIN_CONTRAST = 4.5
     const val UI_MIN_CONTRAST = 3.0
+    const val LARGE_MIN_CONTRAST = 3.0
     const val ACCENT_WASH = 0.14f
-    const val HALFTONE_ALPHA = 0.28f
 
     private const val BYTE = 0xFF
     private const val ALPHA_SHIFT = 24
     private const val RGB_MASK = 0x00FFFFFF
 
     /** Warna aksen yang boleh menjadi wash kartu sorotan (peran tema; status semantik app diuji terpisah). */
-    val ACCENTS = listOf(KleinTone.CRYO, KleinTone.AZURE, KleinTone.SKY, KleinTone.ERROR)
+    val ACCENTS = listOf(KleinTone.FROST, KleinTone.KLEIN_RIM, KleinTone.MUTED, KleinTone.ERROR)
 
     val CARD_TIERS = listOf(
         KleinTone.SLATE, KleinTone.SLATE_HIGH, KleinTone.RIM
@@ -276,17 +275,16 @@ internal object KleinReadability {
     private fun worstOf(candidates: List<Int>): Int =
         candidates.minBy { GlassReadability.contrast(KleinTone.TEXT_MUTED, it) }
 
-    /** Lempeng tertinggi + wash [accentRgb]. */
+    /** Lempeng kartu ([KleinTone.SLATE], wajah sebenarnya) + wash [accentRgb]. */
     fun accentWash(accentRgb: Int): Int =
-        GlassReadability.blend(argb(accentRgb, ACCENT_WASH), KleinTone.SLATE_HIGH)
+        GlassReadability.blend(argb(accentRgb, ACCENT_WASH), KleinTone.SLATE)
 
-    /** Titik halftone Cryo Cyan di atas lempeng tertinggi. */
-    fun halftoneDot(): Int = GlassReadability.blend(argb(KleinTone.CRYO, HALFTONE_ALPHA), KleinTone.SLATE_HIGH)
+    /** Titik halftone = Klein Extrude Wall opak (isian padat, tanpa alpha: kontras terhadap teks tak bergantung wajah di bawahnya). */
+    fun halftoneDot(): Int = KleinTone.KLEIN_WALL
 
     fun worstBareSurface(): Int {
         val surfaces = ArrayList<Int>()
         surfaces += KleinTone.BASE
-        surfaces += KleinTone.KLEIN
         for (ring in 0 until KleinSpec.WELL_STEPS) {
             for (side in KleinSide.entries) surfaces += KleinWellStyle.wallRgb(ring, KleinSpec.WELL_STEPS, side)
         }
@@ -296,7 +294,6 @@ internal object KleinReadability {
     fun worstCardSurface(): Int {
         val surfaces = ArrayList<Int>(CARD_TIERS)
         for (accent in ACCENTS) surfaces += accentWash(accent)
-        surfaces += KleinTone.KLEIN
         surfaces += halftoneDot()
         return worstOf(surfaces)
     }

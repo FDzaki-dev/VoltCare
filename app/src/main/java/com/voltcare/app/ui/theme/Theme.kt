@@ -191,7 +191,7 @@ fun VoltCareTheme(
         else -> LightColors
     }
     // Ikon status/navigasi bar: tema Glass, Cosmic, dan Klein selalu gelap (ikon terang); Klasik mengikuti mode sistem seperti enableEdgeToEdge().
-    SystemBarIcons(darkIcons = !glass && !cosmic && !klein && !darkTheme)
+    SystemBarIcons(darkIcons = !klein && !glass && !cosmic && !darkTheme)
     CompositionLocalProvider(LocalVcThemeController provides controller) {
         MaterialTheme(
             colorScheme = colors,

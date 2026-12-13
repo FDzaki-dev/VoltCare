@@ -30,22 +30,23 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun KleinBackdrop(enabled: Boolean, content: @Composable () -> Unit) {
     val base = Modifier.fillMaxSize()
-    val modifier = if (enabled) {
-        base.drawWithCache {
-            val unit = density
-            val paint = kleinBackdropPaint(size.width, size.height, unit)
-            onDrawBehind { drawKleinBackdrop(paint, unit) }
-        }
-    } else {
-        base
-    }
-    Box(modifier = modifier) { content() }
+    Box(modifier = if (enabled) base.kleinBackdropLayer() else base) { content() }
 }
 
 /**
- * Lempeng beton timbul (+Z) di belakang isi kartu: dinding ekstrusi padat di kanan-bawah, wajah Dark Slate berbentuk gigitan + potongan
+ * Lapisan gambar latar (fungsi Modifier BIASA, bukan @Composable): pemanggilan `drawWithCache` di dalam fungsi komposabel memicu
+ * SpotBugs `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` (memoisasi lambda buatan Compose compiler; CI run 78, `KleinWiring.kt:34`).
+ */
+internal fun Modifier.kleinBackdropLayer(): Modifier = drawWithCache {
+    val unit = density
+    val paint = kleinBackdropPaint(size.width, size.height, unit)
+    onDrawBehind { drawKleinBackdrop(paint, unit) }
+}
+
+/**
+ * Lempeng beton timbul (+Z) di belakang isi kartu: dinding ekstrusi padat di kanan-bawah, wajah Elevated Graphite berbentuk gigitan + potongan
  * 45 derajat, ornamen cekung bervariasi (0-2 per kartu dari [seed]), lubang bekisting; bingkai digambar DI ATAS isi. [accent] != null =
- * kartu sorotan (ekstrusi 7 dp, bingkai es, wash aksen 14%). Ukuran node = wajah + ekstrusi (pemanggil memberi padding akhir/bawah).
+ * kartu sorotan (ekstrusi 7 dp, bingkai Klein-rim, wash aksen 14%). Ukuran node = wajah + ekstrusi (pemanggil memberi padding akhir/bawah).
  */
 internal fun Modifier.kleinSlab(accent: Color?, seed: Int): Modifier {
     val tier = if (accent != null) KleinSlabTier.HERO else KleinSlabTier.PLAIN

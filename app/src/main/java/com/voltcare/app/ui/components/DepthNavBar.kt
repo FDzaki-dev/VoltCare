@@ -151,19 +151,19 @@ private val CosmicNavColors = DepthNavColors(
     active = Color(0xFFFF8A3D)
 )
 
-// Batch 1.0.78: Neo-Brutalist Klein = badan Dark Slate (digambar `kleinNavBody`), tab diam Cool Silver, tab aktif Ice White di atas sumur Klein.
+// Batch 1.0.79 (panduan v5 Calm Dark): badan Elevated Graphite (digambar `kleinNavBody`), tab diam Muted Steel, tab aktif Alabaster Mist di atas sumur Klein kalem.
 private val KleinNavColors = DepthNavColors(
-    bodyStart = Color(0xFF111827),
-    bodyEnd = Color(0xFF111827),
-    rimDark = Color(0xFF020409),
-    rimLight = Color(0xFF64748B),
-    wellTop = Color(0xFF0038FF),
-    wellBottom = Color(0xFF0038FF),
-    wellShadow = Color(0xFF001A75),
-    wellRing = Color(0xFF001A75),
-    wellLip = Color(0xFF3B82F6),
-    idle = Color(0xFFCBD5E1),
-    active = Color(0xFFF1F5F9)
+    bodyStart = Color(0xFF1B212E),
+    bodyEnd = Color(0xFF1B212E),
+    rimDark = Color(0xFF05070B),
+    rimLight = Color(0xFF3B465C),
+    wellTop = Color(0xFF1B3B96),
+    wellBottom = Color(0xFF1B3B96),
+    wellShadow = Color(0xFF0E2059),
+    wellRing = Color(0xFF0C1B4D),
+    wellLip = Color(0xFF4C72D6),
+    idle = Color(0xFF94A3B8),
+    active = Color(0xFFCBD5E1)
 )
 
 private val BAR_PAD_H = 12.dp

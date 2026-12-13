@@ -46,9 +46,9 @@ class KleinThemeTest {
     private val h = 2400f
     private val densities = listOf(2f, 2.625f, 3f, 3.5f, 4f)
     private val spectrum = listOf(
-        KleinTone.VOID, KleinTone.ABYSSAL, KleinTone.SLATE, KleinTone.SLATE_HIGH, KleinTone.RIM, KleinTone.BEVEL_MID,
-        KleinTone.KLEIN, KleinTone.BEVEL_LIGHT, KleinTone.KLEIN_RIM, KleinTone.AZURE, KleinTone.CRYO, KleinTone.SILVER,
-        KleinTone.ICE
+        KleinTone.VOID, KleinTone.WALL_DARK, KleinTone.RECESS, KleinTone.BASE, KleinTone.KLEIN_BORDER, KleinTone.SLATE,
+        KleinTone.KLEIN_INSET, KleinTone.KLEIN_ETCH, KleinTone.KLEIN_WALL, KleinTone.SLATE_HIGH, KleinTone.RIM, KleinTone.KLEIN,
+        KleinTone.BEVEL_LIGHT, KleinTone.KLEIN_HOVER, KleinTone.KLEIN_RIM, KleinTone.MUTED, KleinTone.FROST, KleinTone.ALABASTER
     )
 
     private fun contrast(fg: Int, bg: Int): Double = GlassReadability.contrast(fg, bg)
@@ -83,10 +83,7 @@ class KleinThemeTest {
 
     @Test
     fun seluruhSpektrumSatuKeluargaBiru() {
-        val all = spectrum + listOf(
-            KleinTone.BEVEL_DARK, KleinTone.RECESS, KleinTone.STACK, KleinTone.KLEIN_DEEP, KleinTone.KLEIN_CAVITY,
-            KleinTone.KLEIN_MID, KleinTone.SKY
-        )
+        val all = spectrum + listOf(KleinTone.KLEIN_ETCH_DARK)
         for (rgb in all) {
             val r = (rgb shr 16) and 0xFF
             val g = (rgb shr 8) and 0xFF
@@ -135,22 +132,22 @@ class KleinThemeTest {
     fun pasanganPeranWarnaMemenuhiKontras() {
         val aa = KleinReadability.AA_MIN_CONTRAST
         val pairs = listOf(
-            Triple("onPrimary di primary", KleinTone.VOID, KleinTone.AZURE),
-            Triple("onPrimaryContainer", KleinTone.ICE, KleinTone.KLEIN),
-            Triple("onSecondary", KleinTone.VOID, KleinTone.CRYO),
-            Triple("onTertiary", KleinTone.VOID, KleinTone.SKY),
+            Triple("onPrimary di primary", KleinTone.VOID, KleinTone.FROST),
+            Triple("onPrimaryContainer", KleinTone.ALABASTER, KleinTone.KLEIN),
+            Triple("onSecondary", KleinTone.VOID, KleinTone.MUTED),
+            Triple("onTertiary", KleinTone.VOID, KleinTone.ALABASTER),
             Triple("onSecondaryContainer", KleinTone.ON_SECONDARY_CONTAINER, KleinTone.SECONDARY_CONTAINER),
             Triple("onTertiaryContainer", KleinTone.ON_TERTIARY_CONTAINER, KleinTone.TERTIARY_CONTAINER),
             Triple("onErrorContainer", KleinTone.ON_ERROR_CONTAINER, KleinTone.ERROR_CONTAINER),
-            Triple("inversePrimary di inverseSurface", KleinTone.KLEIN, KleinTone.ICE),
-            Triple("primary sebagai teks di kartu", KleinTone.AZURE, KleinTone.SURFACE_HIGHEST),
-            Triple("primary sebagai teks di dialog", KleinTone.AZURE, KleinTone.SURFACE_HIGH),
-            Triple("primary sebagai teks di medan", KleinTone.AZURE, KleinTone.BASE),
-            Triple("secondary sebagai teks di medan", KleinTone.CRYO, KleinTone.BASE),
-            Triple("tertiary sebagai teks di medan", KleinTone.SKY, KleinTone.BASE),
-            Triple("teks Ice di FAB Klein", KleinTone.ICE, KleinTone.KLEIN),
-            Triple("tab aktif Ice di sumur Klein", KleinTone.ICE, KleinTone.KLEIN),
-            Triple("tab diam Silver di badan navbar", KleinTone.SILVER, KleinTone.SLATE)
+            Triple("inversePrimary di inverseSurface", KleinTone.KLEIN, KleinTone.ALABASTER),
+            Triple("primary sebagai teks di kartu", KleinTone.FROST, KleinTone.SURFACE_HIGHEST),
+            Triple("primary sebagai teks di dialog", KleinTone.FROST, KleinTone.SURFACE_HIGH),
+            Triple("primary sebagai teks di medan", KleinTone.FROST, KleinTone.BASE),
+            Triple("secondary sebagai teks di medan", KleinTone.MUTED, KleinTone.BASE),
+            Triple("tertiary sebagai teks di medan", KleinTone.ALABASTER, KleinTone.BASE),
+            Triple("teks alabaster di FAB Klein", KleinTone.ALABASTER, KleinTone.KLEIN),
+            Triple("tab aktif alabaster di sumur Klein", KleinTone.ALABASTER, KleinTone.KLEIN),
+            Triple("tab diam muted di badan navbar", KleinTone.MUTED, KleinTone.SLATE)
         )
         for ((name, fg, bg) in pairs) {
             val c = contrast(fg, bg)
@@ -163,7 +160,7 @@ class KleinThemeTest {
         val ui = KleinReadability.UI_MIN_CONTRAST
         assertTrue(contrast(KleinTone.OUTLINE, KleinTone.SURFACE_HIGHEST) >= ui)
         assertTrue(contrast(KleinTone.OUTLINE, KleinTone.BASE) >= ui)
-        assertTrue(contrast(KleinTone.ICE, KleinTone.SURFACE) >= ui)
+        assertTrue(contrast(KleinTone.TEXT_PRIMARY, KleinTone.SURFACE) >= ui)
     }
 
     // ---- Rampa nada & pencahayaan ----
@@ -438,27 +435,26 @@ class KleinThemeTest {
         fun opaque(rgb: Int) = Color(rgb or 0xFF000000.toInt())
         val expected = listOf(
             KleinPalette.Void to KleinTone.VOID,
-            KleinPalette.BevelDark to KleinTone.BEVEL_DARK,
-            KleinPalette.Abyssal to KleinTone.ABYSSAL,
+            KleinPalette.WallDark to KleinTone.WALL_DARK,
             KleinPalette.Recess to KleinTone.RECESS,
-            KleinPalette.Stack to KleinTone.STACK,
+            KleinPalette.Basalt to KleinTone.BASE,
             KleinPalette.Slate to KleinTone.SLATE,
             KleinPalette.SlateHigh to KleinTone.SLATE_HIGH,
             KleinPalette.Rim to KleinTone.RIM,
-            KleinPalette.BevelMid to KleinTone.BEVEL_MID,
             KleinPalette.BevelLight to KleinTone.BEVEL_LIGHT,
-            KleinPalette.KleinDeep to KleinTone.KLEIN_DEEP,
-            KleinPalette.KleinCavity to KleinTone.KLEIN_CAVITY,
-            KleinPalette.KleinMid to KleinTone.KLEIN_MID,
+            KleinPalette.KleinBorder to KleinTone.KLEIN_BORDER,
+            KleinPalette.KleinInset to KleinTone.KLEIN_INSET,
+            KleinPalette.KleinEtch to KleinTone.KLEIN_ETCH,
+            KleinPalette.KleinEtchDark to KleinTone.KLEIN_ETCH_DARK,
+            KleinPalette.KleinWall to KleinTone.KLEIN_WALL,
             KleinPalette.Klein to KleinTone.KLEIN,
+            KleinPalette.KleinHover to KleinTone.KLEIN_HOVER,
             KleinPalette.KleinRim to KleinTone.KLEIN_RIM,
-            KleinPalette.Azure to KleinTone.AZURE,
-            KleinPalette.Cryo to KleinTone.CRYO,
-            KleinPalette.Sky to KleinTone.SKY,
-            KleinPalette.Silver to KleinTone.SILVER,
-            KleinPalette.Ice to KleinTone.ICE
+            KleinPalette.Frost to KleinTone.FROST,
+            KleinPalette.Muted to KleinTone.MUTED,
+            KleinPalette.Alabaster to KleinTone.ALABASTER
         )
-        assertEquals(20, expected.size)
+        assertEquals(19, expected.size)
         for ((color, rgb) in expected) {
             assertEquals("palet harus terisi penuh dan opak (bukan nol akibat urutan inisialisasi statis)", opaque(rgb), color)
             assertEquals(opaque(rgb), KleinTone.color(rgb))
@@ -481,23 +477,33 @@ class KleinThemeTest {
         assertFalse("tak ada pembangun warna tingkat-atas di KleinThemeKt", src.contains("fun kleinColor"))
     }
 
-    // ---- Panduan v4: palet, ekstrusi, bevel, bekisting, variasi, latar ----
+    // ---- Panduan v5 (Calm Dark): palet, ekstrusi, bevel, bekisting, variasi, latar ----
 
     @Test
-    fun paletMengikutiPanduanV4() {
-        assertEquals(0x070B14, KleinTone.BASE)
-        assertEquals(0x111827, KleinTone.SURFACE)
-        assertEquals(0x0038FF, KleinTone.KLEIN)
-        assertEquals(0xF1F5F9, KleinTone.TEXT_PRIMARY)
-        assertEquals(0xCBD5E1, KleinTone.TEXT_MUTED)
-        assertEquals(0x38BDF8, KleinTone.CRYO)
-        assertEquals(0x03050A, KleinTone.VOID)
-        assertEquals(0x1E293B, KleinTone.RIM)
-        assertEquals(0x001A75, KleinTone.KLEIN_CAVITY)
-        assertEquals(0x3B82F6, KleinTone.KLEIN_RIM)
-        assertEquals(0x00135C, KleinTone.KLEIN_DEEP)
-        assertEquals(0x001F8F, KleinTone.KLEIN_MID)
-        assertTrue("tanpa putih murni untuk highlight bevel", spectrum.none { it == 0xFFFFFF })
+    fun paletMengikutiPanduanV5() {
+        assertEquals(0x12161F, KleinTone.BASE)
+        assertEquals(0x1B212E, KleinTone.SURFACE)
+        assertEquals(0x0B0E14, KleinTone.RECESS)
+        assertEquals(0x1B3B96, KleinTone.KLEIN)
+        assertEquals(0x254AB5, KleinTone.KLEIN_HOVER)
+        assertEquals(0xCBD5E1, KleinTone.TEXT_PRIMARY)
+        assertEquals(0x94A3B8, KleinTone.TEXT_MUTED)
+        assertEquals(0x67B7DC, KleinTone.FROST)
+        assertEquals(0x05070B, KleinTone.VOID)
+        assertEquals(0x3B465C, KleinTone.BEVEL_LIGHT)
+        assertEquals(0x2D3648, KleinTone.RIM)
+        assertEquals(0x080A10, KleinTone.WALL_DARK)
+        assertEquals(0x102463, KleinTone.KLEIN_WALL)
+        assertEquals(0x4C72D6, KleinTone.KLEIN_RIM)
+        assertTrue("tanpa putih murni/silau", spectrum.none { it == 0xFFFFFF || it == 0xF1F5F9 })
+        assertTrue("kanvas lebih terang dari dasar cekungan (anti-kamufase)", contrast(KleinTone.BASE, KleinTone.VOID) > contrast(KleinTone.RECESS, KleinTone.VOID))
+        assertTrue("lempeng timbul lebih terang dari kanvas", contrast(KleinTone.SLATE, KleinTone.VOID) > contrast(KleinTone.BASE, KleinTone.VOID))
+    }
+
+    @Test
+    fun blokKleinMemuatTeksUtamaDanSekunder() {
+        assertTrue(contrast(KleinTone.TEXT_PRIMARY, KleinTone.KLEIN) >= KleinReadability.AA_MIN_CONTRAST)
+        assertTrue(contrast(KleinTone.TEXT_MUTED, KleinTone.KLEIN) >= KleinReadability.LARGE_MIN_CONTRAST)
     }
 
     @Test
@@ -513,8 +519,8 @@ class KleinThemeTest {
     @Test
     fun titikHalftoneTetapTerbacaDiAtasLempeng() {
         val dot = KleinReadability.halftoneDot()
+        assertEquals(KleinTone.KLEIN_WALL, dot)
         assertTrue(contrast(KleinTone.TEXT_MUTED, dot) >= KleinReadability.AA_MIN_CONTRAST)
-        assertTrue(KleinReadability.HALFTONE_ALPHA in 0.1f..0.4f)
     }
 
     private val cardPoints = KleinOutlineGeometry.polygon(KleinShapeKind.CARD, 984f, 360f, 3f, rtl = false)
@@ -575,10 +581,17 @@ class KleinThemeTest {
         assertEquals(KleinSpec.PLAIN_EXTRUDE_DP, KleinSlabTier.PLAIN.extrudeDp, 0.001f)
         assertEquals(KleinSpec.HERO_EXTRUDE_DP, KleinSlabTier.HERO.extrudeDp, 0.001f)
         assertEquals(3, KleinSlabTier.HERO.bands.size)
-        assertEquals(KleinTone.ICE, KleinSlabTier.HERO.bands.first().rgb)
+        assertEquals(KleinTone.BEVEL_LIGHT, KleinSlabTier.HERO.bands.first().rgb)
         assertEquals(KleinTone.KLEIN, KleinSlabTier.HERO.bands[1].rgb)
-        assertEquals(KleinTone.KLEIN, KleinSlabTier.PLAIN.bands.first().rgb)
-        assertTrue(KleinSlabTier.HERO.iceFrame && !KleinSlabTier.PLAIN.iceFrame)
+        assertEquals(KleinTone.WALL_DARK, KleinSlabTier.HERO.bands.last().rgb)
+        assertEquals(3, KleinSlabTier.PLAIN.bands.size)
+        assertEquals(KleinTone.RIM, KleinSlabTier.PLAIN.bands.first().rgb)
+        assertEquals(KleinTone.KLEIN, KleinSlabTier.PLAIN.bands[1].rgb)
+        assertEquals(KleinTone.WALL_DARK, KleinSlabTier.PLAIN.bands.last().rgb)
+        assertEquals(6f, KleinSlabTier.PLAIN.extrudeDp, 0.001f)
+        assertEquals(5f, KleinSlabTier.SHARD.extrudeDp, 0.001f)
+        assertTrue("garis pemisah luar ada di tiap lapis terjauh", KleinSlabTier.entries.none { it.bands.first().rgb == KleinTone.WALL_DARK })
+        assertTrue(KleinSlabTier.HERO.accentFrame && !KleinSlabTier.PLAIN.accentFrame)
     }
 
     @Test
@@ -677,6 +690,14 @@ class KleinThemeTest {
         val shards = KleinBackdropGeometry.shards(bw, bh)
         assertEquals(2, shards.size)
         assertTrue(shards.all { it.size == 4 })
+        assertTrue("pecahan hanya di talang tepi", shards.all { s -> s.all { it.x <= 0.045f * bw || it.x >= 0.955f * bw } })
+        val rect = KleinBackdropGeometry.wellRect(bw, bh)
+        assertEquals(bh * KleinBackdropGeometry.WELL_HEIGHT_FRACTION, rect.height, 0.001f)
+        assertTrue("sumur tidak menutup seluruh layar (kanvas basalt tampak)", rect.bottom < bh * 0.6f)
+        val vx = bw * KleinBackdropGeometry.VANISH_X
+        val vy = rect.height * KleinBackdropGeometry.VANISH_Y
+        assertTrue("titik lenyap di dalam lantai sumur", vx >= well.floor.left && vx <= well.floor.right && vy >= well.floor.top && vy <= well.floor.bottom)
+        assertTrue("lantai di dalam jendela sumur", well.floor.left >= rect.left && well.floor.right <= rect.right && well.floor.bottom <= rect.bottom)
         val crosses = KleinBackdropGeometry.crosses(bw, bh, u)
         assertTrue(crosses.isNotEmpty() && crosses.size % 2 == 0)
         assertTrue(crosses.all { it.a.x in -50f..(bw + 50f) && it.a.y in -50f..(bh + 50f) })
