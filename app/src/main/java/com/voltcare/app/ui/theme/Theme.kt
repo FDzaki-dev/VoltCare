@@ -126,7 +126,8 @@ enum class VcThemeId(val key: String, val label: String, val tagline: String, va
         "Cosmic Orange",
         "Oranye kosmik, aksen dingin, relief sumur 3D di depan kartu",
         listOf(0xFFFF7A1F, 0xFF35D6EE, 0xFF6A4CF0)
-    );
+    ),
+    KLEIN(KleinMeta.KEY, KleinMeta.LABEL, KleinMeta.TAGLINE, KleinMeta.SWATCH_ARGB);
 
     companion object {
         fun fromKey(key: String?): VcThemeId = VcThemeId.entries.firstOrNull { it.key == key } ?: CLASSIC
@@ -160,6 +161,10 @@ fun vcIsGlass(): Boolean = LocalVcThemeController.current.id == VcThemeId.GLASS_
 @Composable
 fun vcIsCosmic(): Boolean = LocalVcThemeController.current.id == VcThemeId.COSMIC_ORANGE
 
+/** True bila tema Neo-Brutalist Klein aktif (Batch 1.0.78; kartu = lempeng timbul berekstrusi + ornamen cekung, navbar bersudut potong). */
+@Composable
+fun vcIsKlein(): Boolean = LocalVcThemeController.current.id == VcThemeId.KLEIN
+
 @Composable
 fun VoltCareTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -177,21 +182,27 @@ fun VoltCareTheme(
     }
     val glass = controller.id == VcThemeId.GLASS_BURGUNDY
     val cosmic = controller.id == VcThemeId.COSMIC_ORANGE
+    val klein = controller.id == VcThemeId.KLEIN
     val colors = when {
         glass -> GlassColorScheme
         cosmic -> CosmicColorScheme
+        klein -> KleinColorScheme
         darkTheme -> DarkColors
         else -> LightColors
     }
-    // Ikon status/navigasi bar: tema Glass dan Cosmic selalu gelap (ikon terang); Klasik mengikuti mode sistem seperti enableEdgeToEdge().
-    SystemBarIcons(darkIcons = !glass && !cosmic && !darkTheme)
+    // Ikon status/navigasi bar: tema Glass, Cosmic, dan Klein selalu gelap (ikon terang); Klasik mengikuti mode sistem seperti enableEdgeToEdge().
+    SystemBarIcons(darkIcons = !glass && !cosmic && !klein && !darkTheme)
     CompositionLocalProvider(LocalVcThemeController provides controller) {
         MaterialTheme(
             colorScheme = colors,
-            typography = VcTypography,
-            shapes = VcShapes,
-            // Dua pembungkus selalu ada (hanya yang aktif menggambar): struktur komposisi sama di semua tema.
-            content = { GlassBackdrop(enabled = glass) { CosmicBackdrop(enabled = cosmic, content = content) } }
+            typography = if (klein) KleinTypography else VcTypography,
+            shapes = if (klein) KleinM3Shapes else VcShapes,
+            // Tiga pembungkus selalu ada (hanya yang aktif menggambar): struktur komposisi sama di semua tema.
+            content = {
+                GlassBackdrop(enabled = glass) {
+                    CosmicBackdrop(enabled = cosmic) { KleinBackdrop(enabled = klein, content = content) }
+                }
+            }
         )
     }
 }

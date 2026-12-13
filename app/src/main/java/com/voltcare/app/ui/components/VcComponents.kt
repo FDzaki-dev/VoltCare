@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -42,12 +43,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.voltcare.app.ui.theme.CosmicCard
 import com.voltcare.app.ui.theme.GlassCard
+import com.voltcare.app.ui.theme.KleinCard
+import com.voltcare.app.ui.theme.KleinShapes
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
 import com.voltcare.app.ui.theme.VcOnAccent
 import com.voltcare.app.ui.theme.VcRed
 import com.voltcare.app.ui.theme.vcIsCosmic
 import com.voltcare.app.ui.theme.vcIsGlass
+import com.voltcare.app.ui.theme.vcIsKlein
 
 /**
  * Komponen kartu bersama (Batch 1.0.23, refactor UI/UX). Satu bahasa visual untuk semua layar utama:
@@ -85,6 +89,11 @@ fun VcCard(
     // Batch 1.0.58: tema Cosmic Orange = panel indigo + sprite relief sumur DI DEPAN kartu.
     if (vcIsCosmic()) {
         CosmicCard(modifier = modifier, accent = accent, onClick = onClick, content = content)
+        return
+    }
+    // Batch 1.0.78: tema Neo-Brutalist Klein = lempeng beton timbul berekstrusi keras + ornamen cekung bervariasi (panduan v4).
+    if (vcIsKlein()) {
+        KleinCard(modifier = modifier, accent = accent, onClick = onClick, content = content)
         return
     }
     val surface = MaterialTheme.colorScheme.surface
@@ -161,13 +170,17 @@ fun VcDivider(modifier: Modifier = Modifier) {
     )
 }
 
+/** Bentuk lencana/pil: bulat di tema lain, plat bersudut potong 45 derajat di tema Klein (panduan v4: 0 px radius). */
+@Composable
+private fun vcBadgeShape(): Shape = if (vcIsKlein()) KleinShapes.Plate else CircleShape
+
 /** Pil status berwarna (mis. "Baik", "Hangat"). Teks tidak pernah dipatah: satu baris. */
 @Composable
 fun VcStatusChip(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier
-            .clip(CircleShape)
+            .clip(vcBadgeShape())
             .background(color.copy(alpha = 0.16f))
             .padding(horizontal = 8.dp, vertical = 2.dp),
         style = MaterialTheme.typography.labelSmall,
@@ -183,7 +196,7 @@ fun VcIconBadge(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, s
     Box(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
+            .clip(vcBadgeShape())
             .background(tint.copy(alpha = 0.16f)),
         contentAlignment = Alignment.Center
     ) {
@@ -438,6 +451,7 @@ fun VcInsightCard(
                 Button(
                     onClick = onAction,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = if (vcIsKlein()) KleinShapes.Plate else ButtonDefaults.shape,
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = VcOnAccent)
                 ) {
                     Text(actionLabel)

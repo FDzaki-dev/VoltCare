@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.78] - 2026-12-13
+### Added
+- Tema **Neo-Brutalist Klein** (Dark Mode v4) kini tersambung ke UI dan muncul di pemilih tema: latar Abyssal + sumur kawat titik-lenyap asimetris + pecahan ultramarine + tanda silang grid + butiran matte; kartu = lempeng beton timbul (ekstrusi padat bertingkat Klein/es, bevel kiri-atas, lubang bekisting, 0-2 ornamen cekung bervariasi per kartu); navbar bersudut potong dengan sumur Klein aktif; lencana/chip/tombol aksi kartu bersudut potong.
+- `KleinRelief.kt` (geometri murni + pelukis vektor datar) dan `KleinWiring.kt` (latar, kartu, badan navbar). Tanpa blur/shader/bitmap; semua Path dibangun sekali per ukuran.
+### Changed
+- Palet Klein diselaraskan ke panduan v4 (Fase 1 memakai Klein sebagai medan latar). `primary` = Azure agar teks tombol dialog terbaca; Klein elektrik untuk wadah/FAB/blok.
+### Note
+- `KleinThemeTest.kt` +17 tes. Kompilasi + tes + SpotBugs NOT VERIFIED sampai CI run 78 (sesi tanpa kompiler/SDK). Tombol M3 di layar masih berbentuk pil. Tema lain tidak berubah.
+
 ## [v1.0.58-batch1.0.77] - 2026-12-13
 ### Fixed
 - Tema Klein (fase 1/2, belum tersambung ke UI): siklus inisialisasi statis `KleinThemeKt` <-> `KleinPalette` (SpotBugs `IC_INIT_CIRCULARITY`, `KleinTheme.kt:78`, CI run 76). Fungsi tingkat-atas `kleinColor` dihapus; pembangun warna kini `KleinTone.color(rgb)` di objek `const` murni, sehingga urutan `KleinThemeKt` -> `KleinPalette` -> `KleinTone` tak lagi berputar. Sebelumnya, bila `KleinPalette` tersentuh lebih dulu, `KleinColorScheme` bisa terisi nol (transparan) tanpa galat.

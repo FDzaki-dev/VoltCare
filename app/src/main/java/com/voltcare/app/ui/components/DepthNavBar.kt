@@ -54,8 +54,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.voltcare.app.ui.theme.drawKleinNavWell
+import com.voltcare.app.ui.theme.kleinNavBody
 import com.voltcare.app.ui.theme.vcIsCosmic
 import com.voltcare.app.ui.theme.vcIsGlass
+import com.voltcare.app.ui.theme.vcIsKlein
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -148,6 +151,21 @@ private val CosmicNavColors = DepthNavColors(
     active = Color(0xFFFF8A3D)
 )
 
+// Batch 1.0.78: Neo-Brutalist Klein = badan Dark Slate (digambar `kleinNavBody`), tab diam Cool Silver, tab aktif Ice White di atas sumur Klein.
+private val KleinNavColors = DepthNavColors(
+    bodyStart = Color(0xFF111827),
+    bodyEnd = Color(0xFF111827),
+    rimDark = Color(0xFF020409),
+    rimLight = Color(0xFF64748B),
+    wellTop = Color(0xFF0038FF),
+    wellBottom = Color(0xFF0038FF),
+    wellShadow = Color(0xFF001A75),
+    wellRing = Color(0xFF001A75),
+    wellLip = Color(0xFF3B82F6),
+    idle = Color(0xFFCBD5E1),
+    active = Color(0xFFF1F5F9)
+)
+
 private val BAR_PAD_H = 12.dp
 private val BAR_PAD_V = 8.dp
 private val ITEM_PAD_V = 6.dp
@@ -183,9 +201,11 @@ fun DepthNavBar(
 ) {
     val count = items.size
     if (count == 0) return
+    val klein = vcIsKlein()
     val colors = when {
         vcIsGlass() -> GlassNavColors
         vcIsCosmic() -> CosmicNavColors
+        klein -> KleinNavColors
         else -> SlateNavColors
     }
 
@@ -237,10 +257,20 @@ fun DepthNavBar(
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(8.dp, RoundedCornerShape(50), ambientColor = Color.Black, spotColor = Color.Black)
+            .then(
+                if (klein) {
+                    Modifier.kleinNavBody()
+                } else {
+                    Modifier.shadow(8.dp, RoundedCornerShape(50), ambientColor = Color.Black, spotColor = Color.Black)
+                }
+            )
             .drawBehind {
-                drawNavBody(colors, pressAnim.value)
-                drawDepthWell(colors, wellLeft.value, wellRight.value)
+                if (klein) {
+                    drawKleinNavWell(wellLeft.value, wellRight.value, WELL_INSET_Y.toPx(), density)
+                } else {
+                    drawNavBody(colors, pressAnim.value)
+                    drawDepthWell(colors, wellLeft.value, wellRight.value)
+                }
             }
             .onSizeChanged { widthPx = it.width.toFloat() }
             .pointerInput(count) {
