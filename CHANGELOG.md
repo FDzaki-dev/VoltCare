@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.80] - 2026-12-14
+### Changed
+- Dashboard didesain ulang agar tenang dan terbaca sekali pandang: hero = satu kartu dengan cincin level besar bertik (bezel 50 tik) + ringkasan Status | estimasi; Kondisi Baterai = satu kartu grid 2x2 + baris Siklus Charge (sebelumnya 5 kartu terpisah); Aksi Cepat = dua ubin berdampingan (Tes Baterai, Kalibrasi). Label bagian dihapus, jarak antar-blok lebih lega, kartu saran tetap muncul hanya bila perlu. Wash hero kini translusen juga di tema Klein.
+- Pemilih tema, saklar "Sembunyikan dari Recent Apps", dan kartu Laporan Debug pindah dari bawah Dashboard ke layar **Pengaturan** (ikon gerigi di header Dashboard). Perilaku, getar, dan penyimpanan tidak berubah.
+### Added
+- `SettingsScreen.kt` (rute non-tab `settings`, bagian Tampilan / Privasi / Diagnostik, tombol panah kembali, komposisi bertahap) dan `onOpenSettings` pada `DashboardScreen`/`TabPager`.
+### Note
+- NOT VERIFIED sampai CI run 80 (sesi tanpa kompiler/SDK); tampilan 5 tema belum dilihat di perangkat. Logika saran/estimasi/kalibrasi dan `DashboardViewModel` tidak diubah.
+
 ## [v1.0.58-batch1.0.79] - 2026-12-13
 ### Changed
 - Tema Neo-Brutalist Klein disetel ulang ke panduan v5 (Calm Dark): kanvas basalt `#12161F`, lempeng grafit, Klein kalem `#1B3B96`, teks Alabaster/Muted (tanpa putih menyilaukan), aksen Frost. Relief anti-kamufase: ekstrusi bertingkat dengan garis pemisah luar, bevel atas-kiri, kaset cekung lebih gelap dari kanvas + rim light. Sumur latar kini hanya di zona atas sehingga kanvas tampak.

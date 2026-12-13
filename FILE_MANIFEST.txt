@@ -49,6 +49,7 @@ app/src/main/java/com/voltcare/app/
   ui/theme/{GlassTheme,GlassOrnaments}.kt  (Batch 1.0.29)
   ui/components/VcComponents.kt  (Batch 1.0.23)
   ui/screens/dashboard/{DashboardScreen,DashboardViewModel}.kt
+  ui/screens/settings/SettingsScreen.kt  (Batch 1.0.80)
   ui/screens/history/{HistoryScreen,HistoryViewModel}.kt
   ui/screens/drain/DrainScreen.kt
   ui/screens/debug/DebugReportCard.kt  (Batch 1.0.24)
@@ -92,3 +93,4 @@ Batch 1.0.62 (diubah, tanpa berkas baru): ui/screens/stress/StressTestScreen.kt,
 Batch 1.0.63 (diubah, tanpa berkas baru): .github/workflows/release.yml; docs
 Batch 1.0.78 (baru): ui/theme/{KleinRelief,KleinWiring}.kt; (diubah): ui/theme/{KleinTheme,KleinWell,Theme}.kt, ui/components/{VcComponents,DepthNavBar}.kt, test/.../KleinThemeTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.79 (diubah): ui/theme/{KleinTheme,KleinWell,KleinRelief,KleinWiring,Theme}.kt, ui/components/DepthNavBar.kt, test/.../KleinThemeTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
+Batch 1.0.80 (baru): ui/screens/settings/SettingsScreen.kt; (diubah): ui/screens/dashboard/DashboardScreen.kt, navigation/NavGraph.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt

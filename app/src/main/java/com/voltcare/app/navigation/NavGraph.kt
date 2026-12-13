@@ -37,6 +37,7 @@ import com.voltcare.app.ui.screens.dashboard.DashboardScreen
 import com.voltcare.app.ui.screens.drain.DrainScreen
 import com.voltcare.app.ui.screens.history.HistoryScreen
 import com.voltcare.app.ui.screens.rules.RulesScreen
+import com.voltcare.app.ui.screens.settings.SettingsScreen
 import com.voltcare.app.ui.screens.shizuku.ShizukuStatusAction
 import com.voltcare.app.ui.screens.stress.StressTestScreen
 import com.voltcare.app.ui.screens.update.UpdateCheckAction
@@ -45,6 +46,9 @@ import kotlinx.coroutines.launch
 
 /** Route non-tab (tidak muncul di bottom nav), dibuka dari "Aksi Cepat" di Dashboard. */
 private const val ROUTE_STRESS_TEST = "stress_test"
+
+/** Batch 1.0.80: route non-tab Pengaturan (tema, Recent Apps, Laporan Debug), dibuka dari ikon gerigi di header Dashboard. */
+private const val ROUTE_SETTINGS = "settings"
 
 /** Batch 1.0.33: satu rute untuk keempat tab; pindah tab = menggeser [HorizontalPager], bukan pindah rute. */
 private const val ROUTE_MAIN = "main"
@@ -87,7 +91,9 @@ fun VoltCareNavGraph() {
     val pagerState = rememberPagerState { VcTab.all.size }
     val scope = rememberCoroutineScope()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val onStress = navBackStackEntry?.destination?.route == ROUTE_STRESS_TEST
+    // Batch 1.0.80: rute non-tab = Tes Baterai ATAU Pengaturan (sama-sama di atas ROUTE_MAIN, navbar tetap tampil).
+    val currentRoute = navBackStackEntry?.destination?.route
+    val onSubRoute = currentRoute == ROUTE_STRESS_TEST || currentRoute == ROUTE_SETTINGS
 
     // Satu jalur pindah tab (navbar, geser isi, tombol saran di Dashboard, tombol back). Selisih <= 1 halaman dianimasikan;
     // lompatan jauh langsung (tanpa menyapu halaman di antaranya, yang akan ikut dikomposisi dan memicu pemuatan datanya,
@@ -103,19 +109,19 @@ fun VoltCareNavGraph() {
     }
 
     // Back di tab selain Dashboard kembali ke Dashboard dulu (perilaku sama dengan back stack NavHost sebelumnya), lalu keluar.
-    BackHandler(enabled = !onStress && pagerState.currentPage != 0) { goToTab(0) }
+    BackHandler(enabled = !onSubRoute && pagerState.currentPage != 0) { goToTab(0) }
 
     Scaffold(
         bottomBar = {
             // Batch 1.0.26: NavigationBar M3 diganti DepthNavBar (pil + sumur cekung 3D). Batch 1.0.27: tab dipilih langsung
             // saat disentuh/digeser (bukan saat dilepas). Batch 1.0.33: tab aktif = halaman pager terdekat (berganti saat
-            // geseran isi melewati separuh layar); di rute non-tab (Tes Baterai) -1 = pertahankan tab terakhir.
+            // geseran isi melewati separuh layar); di rute non-tab (Tes Baterai, Pengaturan) -1 = pertahankan tab terakhir.
             val navItems = remember { VcTab.all.map { DepthNavItem(it.label, tabIcon(it)) } }
             DepthNavBar(
                 items = navItems,
-                selectedIndex = if (onStress) -1 else pagerState.currentPage,
+                selectedIndex = if (onSubRoute) -1 else pagerState.currentPage,
                 onSelect = { index ->
-                    if (onStress) navController.popBackStack(ROUTE_MAIN, inclusive = false)
+                    if (onSubRoute) navController.popBackStack(ROUTE_MAIN, inclusive = false)
                     goToTab(index)
                 }
             )
@@ -141,11 +147,15 @@ fun VoltCareNavGraph() {
                 TabPager(
                     pagerState = pagerState,
                     onOpenStressTest = { navController.navigate(ROUTE_STRESS_TEST) },
+                    onOpenSettings = { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
                     onOpenTab = goToTab
                 )
             }
             composable(ROUTE_STRESS_TEST) {
                 StressTestScreen(onBack = { navController.popBackStack() })
+            }
+            composable(ROUTE_SETTINGS) {
+                SettingsScreen(onBack = { navController.popBackStack() })
             }
         }
     }
@@ -161,6 +171,7 @@ fun VoltCareNavGraph() {
 private fun TabPager(
     pagerState: PagerState,
     onOpenStressTest: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenTab: (Int) -> Unit
 ) {
     HorizontalPager(
@@ -171,11 +182,12 @@ private fun TabPager(
         when (VcTab.all[page]) {
             VcTab.Dashboard -> {
                 // Batch 32 fix: Shizuku & Update diteruskan sbg slot Row di DashboardScreen.kt (bukan overlay absolut).
-                // Batch 1.0.23: baris "Aksi Cepat" menggantikan FAB; tombol saran pindah tab lewat onOpenTab.
+                // Batch 1.0.23: baris "Aksi Cepat" menggantikan FAB; tombol saran pindah tab lewat onOpenTab. Batch 1.0.80: gerigi header -> Pengaturan.
                 DashboardScreen(
                     startAction = { ShizukuStatusAction() },
                     endAction = { UpdateCheckAction() },
                     onOpenStressTest = onOpenStressTest,
+                    onOpenSettings = onOpenSettings,
                     onOpenDrain = { onOpenTab(VcTab.all.indexOf(VcTab.Drain)) },
                     onOpenRules = { onOpenTab(VcTab.all.indexOf(VcTab.Rules)) }
                 )
