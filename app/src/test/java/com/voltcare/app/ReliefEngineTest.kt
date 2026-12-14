@@ -212,6 +212,24 @@ class ReliefEngineTest {
     }
 
     @Test
+    fun tombolAksenTigaLapisSamaDenganJarakTekan() {
+        val tier = ReliefTier.ACCENT_PUSH
+        assertEquals(3f, tier.extrudeDp, 0.001f)
+        assertEquals(ReliefSpec.PRESS_TRAVEL_DP, tier.extrudeDp, 0.001f)
+        val bands = tier.bands(klein)
+        for (step in 1..2) assertEquals("langkah $step", klein.wall, visibleAt(bands, step))
+        assertEquals(ReliefTone.RIM_SEPARATOR, visibleAt(bands, 3))
+        assertEquals(klein.rim, tier.frame(klein).litRgb)
+        assertEquals(klein.wall, tier.frame(klein).darkRgb)
+    }
+
+    @Test
+    fun sisiGelapTombolSaatDitekanAdalahBorderPlusInset() {
+        assertEquals(0f, ReliefPush.state(false).darkEdgeDp, 0.001f)
+        assertEquals("border 2 dp + inset 3 dp", 5f, ReliefPush.state(true).darkEdgeDp, 0.001f)
+    }
+
+    @Test
     fun alurPahatSisiAtasGelapBibirBawahTerang() {
         assertEquals(2f, ReliefSpec.GROOVE_HEIGHT_DP, 0.001f)
         assertEquals(1f, ReliefSpec.GROOVE_RIM_DP, 0.001f)

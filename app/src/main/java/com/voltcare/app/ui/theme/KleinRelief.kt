@@ -101,13 +101,15 @@ private fun kleinSegmentsPath(lines: List<KleinLine>): Path {
  * ([KleinPalette.Accent]); ukuran, warna dinding, dan bingkai semuanya ditentukan mesin (Batch 1.0.81, spesifikasi relief bersama).
  * PLAIN = lempeng timbul netral (4 dp dinding + 1 dp kunci = 5); HERO = kartu sorotan/lempeng aksen (3 dp dinding Klein + 1 kunci = 4; bingkai
  * Klein-rim terang atas-kiri + Klein-wall gelap bawah-kanan); NAV = badan navbar (tombol taktil diam: 2 dp + 1 = 3); SHARD = pecahan ultramarine
- * (lempeng aksen). Dinding netral = `#080A0E`, garis kunci luar = `#2C3340`.
+ * (lempeng aksen); BUTTON = tombol dorong aksi (tombol taktil aksen: 2 dp dinding Klein + 1 kunci = 3, sama dengan jarak tekan). Dinding netral = `#080A0E`,
+ * garis kunci luar = `#2C3340`.
  */
 internal enum class KleinSlabTier(val relief: ReliefTier) {
     PLAIN(ReliefTier.SLAB),
     HERO(ReliefTier.ACCENT_SLAB),
     NAV(ReliefTier.PUSH),
-    SHARD(ReliefTier.ACCENT_SLAB);
+    SHARD(ReliefTier.ACCENT_SLAB),
+    BUTTON(ReliefTier.ACCENT_PUSH);
 
     val extrudeDp: Float get() = relief.extrudeDp
     val bands: List<ReliefBand> get() = relief.bands(KleinPalette.Accent)
@@ -153,6 +155,19 @@ internal fun DrawScope.drawKleinSlabFrame(paint: KleinSlabPaint, unit: Float) {
     clipPath(paint.face.path) {
         drawPath(paint.bevelLit, KleinTone.color(frame.litRgb), style = Stroke(width = frame.litDp * unit * 2f))
         drawPath(paint.bevelDark, KleinTone.color(frame.darkRgb), style = Stroke(width = frame.darkDp * unit * 2f))
+    }
+}
+
+/**
+ * Wajah tombol dorong yang DITEKAN (-Z, [ReliefPushState.recessed]): dasar aksen + sisi atas-kiri gelap (dinding aksen, border + inset) + bibir bawah-kanan
+ * terang (bibir aksen); tanpa ekstrusi. Bingkai tingkatnya dibalik terhadap keadaan diam. Pemanggil menggeser kanvas sejauh [ReliefPushState.translateDp].
+ */
+internal fun DrawScope.drawKleinPressedFace(paint: KleinSlabPaint, unit: Float, state: ReliefPushState) {
+    val frame = paint.frame
+    drawPath(paint.face.path, paint.face.color)
+    clipPath(paint.face.path) {
+        drawPath(paint.bevelLit, KleinTone.color(frame.darkRgb), style = Stroke(width = state.darkEdgeDp * unit * 2f))
+        drawPath(paint.bevelDark, KleinTone.color(frame.litRgb), style = Stroke(width = ReliefSpec.RECESS_BORDER_RIM_DP * unit * 2f))
     }
 }
 

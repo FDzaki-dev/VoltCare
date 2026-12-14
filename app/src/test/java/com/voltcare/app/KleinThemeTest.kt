@@ -26,6 +26,7 @@ import com.voltcare.app.ui.theme.KleinWell
 import com.voltcare.app.ui.theme.KleinWellGeometry
 import com.voltcare.app.ui.theme.KleinWellStyle
 import com.voltcare.app.ui.theme.ReliefLadder
+import com.voltcare.app.ui.theme.ReliefPush
 import com.voltcare.app.ui.theme.ReliefTone
 import com.voltcare.app.ui.theme.VcThemeId
 import org.junit.Assert.assertEquals
@@ -801,6 +802,35 @@ class KleinThemeTest {
         assertTrue("urutan: gambar -> padding ekstrusi -> klip wajah", slab in 0 until pad && pad < clip)
         assertTrue("bingkai digambar SETELAH isi", src.indexOf("drawContent()") < src.indexOf("drawKleinSlabFrame(paint, unit)"))
         assertTrue("padding absolut (tak terbalik di RTL)", src.contains("absolutePadding(right"))
+    }
+
+    @Test
+    fun tingkatTombolDorongSesuaiMesin() {
+        val button = KleinSlabTier.BUTTON
+        assertEquals(3f, button.extrudeDp, 0.001f)
+        assertEquals("jarak tekan = ekstrusi (tombol rata permukaan saat ditekan)", ReliefPush.state(true).translateDp, button.extrudeDp, 0.001f)
+        assertTrue(button.accentFrame)
+        assertEquals("dinding tombol = Klein Extrude Wall", KleinTone.KLEIN_WALL, button.bands.last().rgb)
+        assertEquals(2f, button.bands.last().offsetDp, 0.001f)
+        assertEquals(KleinTone.KLEIN_RIM, button.frame.litRgb)
+        assertTrue("label Alabaster terbaca di plat Klein", contrast(KleinTone.TEXT_PRIMARY, KleinTone.KLEIN) >= KleinReadability.AA_MIN_CONTRAST)
+    }
+
+    @Test
+    fun wiringTombolDorongKleinTersambungDiDashboard() {
+        val wiring = sourceRel("ui/theme/KleinWiring.kt") ?: return
+        val dash = sourceRel("ui/screens/dashboard/DashboardScreen.kt") ?: return
+        assertTrue(wiring.contains("internal fun KleinPushButton("))
+        assertTrue("keadaan tekan dari mesin", wiring.contains("ReliefPush.state(pressed)") && wiring.contains("collectIsPressedAsState"))
+        assertTrue(
+            "ditekan: kanvas bergeser dan wajah cekung",
+            wiring.contains("translate(shift, shift)") && wiring.contains("drawKleinPressedFace(paint, unit, state)")
+        )
+        val use = dash.indexOf("KleinPushButton(")
+        assertTrue(use >= 0)
+        val gate = dash.lastIndexOf("vcIsKlein()", use)
+        assertTrue("tombol Klein hanya di tema Klein", gate in 0 until use && use - gate < 120)
+        assertTrue("tema lain tetap Button M3", dash.indexOf("Button(", dash.indexOf("} else {", use)) > use)
     }
 
     private companion object {

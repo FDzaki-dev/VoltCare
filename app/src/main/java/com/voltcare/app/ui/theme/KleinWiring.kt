@@ -1,19 +1,36 @@
 package com.voltcare.app.ui.theme
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.currentCompositeKeyHash
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
@@ -46,7 +63,7 @@ internal fun Modifier.kleinBackdropLayer(): Modifier = drawWithCache {
 /**
  * Lempeng beton timbul (+Z) di belakang isi kartu: dinding ekstrusi padat di kanan-bawah, wajah Elevated Graphite berbentuk gigitan + potongan
  * 45 derajat, ornamen cekung bervariasi (0-2 per kartu dari [seed]), lubang bekisting; bingkai digambar DI ATAS isi. [accent] != null =
- * kartu sorotan (ekstrusi 7 dp, bingkai Klein-rim, wash aksen 14%). Ukuran node = wajah + ekstrusi (pemanggil memberi padding akhir/bawah).
+ * kartu sorotan (ekstrusi 4 dp, bingkai aksen Klein-rim/Klein-wall, wash aksen 14%). Ukuran node = wajah + ekstrusi (pemanggil memberi padding akhir/bawah).
  */
 internal fun Modifier.kleinSlab(accent: Color?, seed: Int): Modifier {
     val tier = if (accent != null) KleinSlabTier.HERO else KleinSlabTier.PLAIN
@@ -115,6 +132,74 @@ internal fun Modifier.kleinNavBody(): Modifier = drawWithCache {
         onDrawBehind {
             drawKleinSlabBack(paint)
             drawKleinSlabFrame(paint, unit)
+        }
+    }
+}
+
+private const val PUSH_MIN_HEIGHT_DP = 40
+private const val PUSH_PAD_H_DP = 24
+private const val PUSH_PAD_V_DP = 8
+private const val PUSH_DISABLED_ALPHA = 0.5f
+
+/**
+ * Badan tombol dorong Klein (spesifikasi relief [4], Batch 1.0.82): DIAM = timbul +Z (plat aksen Klein, ekstrusi [KleinSlabTier.BUTTON] 3 dp, bingkai
+ * aksen berarah); [pressed] = bergeser 3 dp ke kanan-bawah (masuk sejauh ekstrusinya, rata permukaan) dan berubah cekung -Z via [ReliefPush]. Ukuran node
+ * = wajah + ekstrusi (pemanggil memberi padding akhir/bawah), sehingga tata letak TIDAK melompat saat ditekan; isi ikut bergeser.
+ */
+internal fun Modifier.kleinPushBody(pressed: Boolean): Modifier = drawWithCache {
+    val unit = density
+    val extrude = KleinSlabTier.BUTTON.extrudeDp.dp.roundToPx().toFloat()
+    val faceW = size.width - extrude
+    val faceH = size.height - extrude
+    if (faceW <= 0f || faceH <= 0f) {
+        onDrawBehind {}
+    } else {
+        val points = KleinOutlineGeometry.polygon(
+            KleinShapeKind.PLATE, faceW, faceH, unit, layoutDirection == LayoutDirection.Rtl
+        )
+        val paint = kleinSlabPaint(points, KleinSlabTier.BUTTON, KleinPalette.Klein, unit)
+        val state = ReliefPush.state(pressed)
+        val shift = state.translateDp * unit
+        onDrawWithContent {
+            if (state.recessed) {
+                val scope = this
+                translate(shift, shift) {
+                    drawKleinPressedFace(paint, unit, state)
+                    scope.drawContent()
+                }
+            } else {
+                drawKleinSlabBack(paint)
+                drawContent()
+                drawKleinSlabFrame(paint, unit)
+            }
+        }
+    }
+}
+
+/** Tombol aksi Klein = elemen dorong taktil ([kleinPushBody]); label Alabaster di atas plat Klein; nonaktif = separuh transparan, tanpa respons tekan. */
+@Composable
+internal fun KleinPushButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val extrude = KleinSlabTier.BUTTON.extrudeDp.dp
+    Row(
+        modifier = modifier
+            .alpha(if (enabled) 1f else PUSH_DISABLED_ALPHA)
+            .kleinPushBody(pressed && enabled)
+            .absolutePadding(right = extrude, bottom = extrude)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = PUSH_MIN_HEIGHT_DP.dp)
+            .padding(horizontal = PUSH_PAD_H_DP.dp, vertical = PUSH_PAD_V_DP.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CompositionLocalProvider(LocalContentColor provides KleinPalette.Alabaster) {
+            ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
         }
     }
 }

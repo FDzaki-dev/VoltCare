@@ -66,6 +66,7 @@ import com.voltcare.app.ui.components.VcInsightCard
 import com.voltcare.app.ui.components.VcScreenHeader
 import com.voltcare.app.ui.components.VcStatusChip
 import com.voltcare.app.ui.components.vcStatusColor
+import com.voltcare.app.ui.theme.KleinPushButton
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
 import com.voltcare.app.ui.theme.VcRed
@@ -705,12 +706,19 @@ private fun ActionTile(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 minLines = 2
             )
-            Button(
-                onClick = onClick,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(buttonText, maxLines = 1)
+            // Batch 1.0.82: tema Klein = tombol dorong taktil (timbul -> ditekan cekung); tema lain tetap Button M3.
+            if (vcIsKlein()) {
+                KleinPushButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                    Text(buttonText, maxLines = 1)
+                }
+            } else {
+                Button(
+                    onClick = onClick,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(buttonText, maxLines = 1)
+                }
             }
         }
     }

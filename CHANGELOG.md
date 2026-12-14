@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.82] - 2026-12-14
+### Added
+- Tombol dorong taktil tema Klein (spesifikasi relief primitif [4]): `KleinPushButton` + `Modifier.kleinPushBody`. Diam = timbul plat Klein dengan ekstrusi 3 dp; ditekan = bergeser 3 dp ke kanan-bawah (rata permukaan) dan berubah cekung (sisi atas-kiri gelap 5 dp, bibir terang bawah-kanan); isi ikut bergeser, tata letak tidak melompat. Nonaktif = separuh transparan tanpa respons tekan.
+- `ReliefTier.ACCENT_PUSH`, `ReliefPushState.darkEdgeDp`, `KleinSlabTier.BUTTON`, `drawKleinPressedFace`; tes `ReliefEngineTest` (+2) dan `KleinThemeTest` (+2: tingkat tombol, wiring Dashboard).
+### Changed
+- Ubin Aksi Cepat Dashboard ("Buka"/"Mulai") memakai tombol dorong Klein saat tema Klein aktif; tema lain tetap `Button` M3.
+### Note
+- VERIFIED di sesi: engine + 17 tes lulus di JVM. NOT VERIFIED: kompilasi Klein/Dashboard + tes Klein di CI run 82 dan rasa tekan di perangkat. Dikerjakan atas "Next" user tanpa laporan CI run 81/80.
+
 ## [v1.0.58-batch1.0.81] - 2026-12-14
 ### Changed
 - Mesin kedalaman (relief 3D) dirombak menjadi mesin BERSAMA agnostik tema sesuai `Modular_3D_Relief_Engine_Spec`: tangga luminansi baru (rongga `#050608`, dasar cekung `#0C0E12`, kanvas `#14171F`, lempeng timbul `#1D222D`; selisih antaranak tangga >= 4% lightness), bevel `#3C4454`, garis kunci tepi `#2C3340`, dinding ekstrusi `#080A0E`. Klein kini hanya memasok slot aksen (Klein / Klein-wall / Klein-rim).

@@ -94,11 +94,13 @@ internal class ReliefFrame(val litRgb: Int, val litDp: Float, val darkRgb: Int, 
  *  - [SLAB]: kartu/kontainer/panel utama; dinding [ReliefTone.EXTRUDE_WALL] (4 dp) + kunci 1 dp = 5 dp; bingkai netral.
  *  - [ACCENT_SLAB]: sorotan; dinding aksen (3 dp) + kunci netral 1 dp = 4 dp; bingkai aksen (bibir [ReliefAccent.rim], dinding [ReliefAccent.wall]).
  *  - [PUSH]: tombol/tab/badan navbar; dinding netral 2 dp + kunci 1 dp = 3 dp; saat ditekan lihat [ReliefPush].
+ *  - [ACCENT_PUSH]: tombol aksi berwarna aksen; dinding aksen 2 dp + kunci netral 1 dp = 3 dp (= [ReliefSpec.PRESS_TRAVEL_DP]); bingkai aksen.
  */
 internal enum class ReliefTier(val extrudeDp: Float, val accentWalls: Boolean) {
     SLAB(ReliefSpec.SLAB_EXTRUDE_DP, false),
     ACCENT_SLAB(ReliefSpec.ACCENT_SLAB_EXTRUDE_DP, true),
-    PUSH(ReliefSpec.PUSH_EXTRUDE_DP, false);
+    PUSH(ReliefSpec.PUSH_EXTRUDE_DP, false),
+    ACCENT_PUSH(ReliefSpec.PUSH_EXTRUDE_DP, true);
 
     /** Lapis ekstrusi jauh -> dekat; offset terjauh = [extrudeDp] (kunci), lapis dinding berhenti 1 dp sebelumnya. */
     fun bands(accent: ReliefAccent): List<ReliefBand> {
@@ -144,6 +146,9 @@ internal object ReliefRecessSpec {
 /** Keadaan tombol taktil: geser [translateDp], ekstrusi tersisa [extrudeDp], inset dalam [insetDp] (> 0 = cekung). */
 internal class ReliefPushState(val translateDp: Float, val extrudeDp: Float, val insetDp: Float) {
     val recessed: Boolean get() = insetDp > 0f
+
+    /** Tebal sisi atas-kiri gelap saat cekung = border [ReliefSpec.RECESS_BORDER_DARK_DP] + inset; 0 saat timbul. */
+    val darkEdgeDp: Float get() = if (recessed) ReliefSpec.RECESS_BORDER_DARK_DP + insetDp else 0f
 }
 
 internal object ReliefPush {
