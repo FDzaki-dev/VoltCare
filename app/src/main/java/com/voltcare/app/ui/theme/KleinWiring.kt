@@ -22,6 +22,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -41,31 +42,38 @@ import androidx.compose.ui.unit.dp
  */
 
 /**
+ * Keluarga warna tema relief yang sedang aktif (Batch 1.0.84): Klein atau varian Burgundy/Emerald/Monokrom (`ReliefThemes.kt`). Diisi oleh
+ * `VoltCareTheme`; di luar tema relief nilainya tak dipakai (pelukis relief hanya dipanggil bila `vcIsKlein()`), bawaan = Klein.
+ */
+internal val LocalReliefFamily = staticCompositionLocalOf { ReliefFamilies.KLEIN }
+
+/**
  * Pembungkus latar Klein. Struktur (Box + [content]) SAMA untuk semua tema; hanya gambar latar yang bergantung [enabled], sehingga
  * berpindah tema tidak membuang state (scroll, back stack) di bawahnya.
  */
 @Composable
 internal fun KleinBackdrop(enabled: Boolean, content: @Composable () -> Unit) {
     val base = Modifier.fillMaxSize()
-    Box(modifier = if (enabled) base.kleinBackdropLayer() else base) { content() }
+    Box(modifier = if (enabled) base.kleinBackdropLayer(LocalReliefFamily.current) else base) { content() }
 }
 
 /**
  * Lapisan gambar latar (fungsi Modifier BIASA, bukan @Composable): pemanggilan `drawWithCache` di dalam fungsi komposabel memicu
  * SpotBugs `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` (memoisasi lambda buatan Compose compiler; CI run 78, `KleinWiring.kt:34`).
  */
-internal fun Modifier.kleinBackdropLayer(): Modifier = drawWithCache {
+internal fun Modifier.kleinBackdropLayer(family: ReliefFamily): Modifier = drawWithCache {
     val unit = density
-    val paint = kleinBackdropPaint(size.width, size.height, unit)
+    val paint = kleinBackdropPaint(size.width, size.height, unit, family)
     onDrawBehind { drawKleinBackdrop(paint, unit) }
 }
 
 /**
  * Lempeng beton timbul (+Z) di belakang isi kartu: dinding ekstrusi padat di kanan-bawah, wajah Elevated Graphite berbentuk gigitan + potongan
  * 45 derajat, ornamen cekung bervariasi (0-2 per kartu dari [seed]), lubang bekisting; bingkai digambar DI ATAS isi. [accent] != null =
- * kartu sorotan (ekstrusi 4 dp, bingkai aksen Klein-rim/Klein-wall, wash aksen 14%). Ukuran node = wajah + ekstrusi (pemanggil memberi padding akhir/bawah).
+ * kartu sorotan (ekstrusi 4 dp, bingkai aksen bibir/dinding tema, wash aksen 14%). Ukuran node = wajah + ekstrusi (pemanggil memberi padding akhir/bawah).
+ * [family] = keluarga warna tema relief aktif (ornamen dan bingkai aksen; Batch 1.0.84).
  */
-internal fun Modifier.kleinSlab(accent: Color?, seed: Int): Modifier {
+internal fun Modifier.kleinSlab(accent: Color?, seed: Int, family: ReliefFamily): Modifier {
     val tier = if (accent != null) KleinSlabTier.HERO else KleinSlabTier.PLAIN
     return drawWithCache {
         val unit = density
@@ -83,9 +91,9 @@ internal fun Modifier.kleinSlab(accent: Color?, seed: Int): Modifier {
             } else {
                 KleinPalette.Slate
             }
-            val paint = kleinSlabPaint(points, tier, faceColor, unit)
+            val paint = kleinSlabPaint(points, tier, faceColor, unit, family.accent)
             val ties = KleinTies.rects(faceW, faceH, unit)
-            val painters = KleinVariety.pick(seed, faceW, faceH, unit).map { kleinMarkPainter(it, unit) }
+            val painters = KleinVariety.pick(seed, faceW, faceH, unit).map { kleinMarkPainter(it, unit, family) }
             onDrawWithContent {
                 drawKleinSlabBack(paint)
                 for (painter in painters) painter(this)
@@ -106,11 +114,12 @@ internal fun KleinCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val seed = currentCompositeKeyHash
+    val family = LocalReliefFamily.current
     val tier = if (accent != null) KleinSlabTier.HERO else KleinSlabTier.PLAIN
     val inner = if (onClick != null) Modifier.fillMaxWidth().clickable(onClick = onClick) else Modifier.fillMaxWidth()
     Column(
         modifier = modifier
-            .kleinSlab(accent, seed)
+            .kleinSlab(accent, seed, family)
             .absolutePadding(right = tier.extrudeDp.dp, bottom = tier.extrudeDp.dp)
             .clip(KleinShapes.Card)
             .then(inner),
@@ -146,7 +155,7 @@ private const val PUSH_DISABLED_ALPHA = 0.5f
  * aksen berarah); [pressed] = bergeser 3 dp ke kanan-bawah (masuk sejauh ekstrusinya, rata permukaan) dan berubah cekung -Z via [ReliefPush]. Ukuran node
  * = wajah + ekstrusi (pemanggil memberi padding akhir/bawah), sehingga tata letak TIDAK melompat saat ditekan; isi ikut bergeser.
  */
-internal fun Modifier.kleinPushBody(pressed: Boolean): Modifier = drawWithCache {
+internal fun Modifier.kleinPushBody(pressed: Boolean, family: ReliefFamily): Modifier = drawWithCache {
     val unit = density
     val extrude = KleinSlabTier.BUTTON.extrudeDp.dp.roundToPx().toFloat()
     val faceW = size.width - extrude
@@ -157,7 +166,7 @@ internal fun Modifier.kleinPushBody(pressed: Boolean): Modifier = drawWithCache 
         val points = KleinOutlineGeometry.polygon(
             KleinShapeKind.PLATE, faceW, faceH, unit, layoutDirection == LayoutDirection.Rtl
         )
-        val paint = kleinSlabPaint(points, KleinSlabTier.BUTTON, KleinPalette.Klein, unit)
+        val paint = kleinSlabPaint(points, KleinSlabTier.BUTTON, KleinTone.color(family.accent.accent), unit, family.accent)
         val state = ReliefPush.state(pressed)
         val shift = state.translateDp * unit
         onDrawWithContent {
@@ -186,11 +195,12 @@ internal fun KleinPushButton(
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val family = LocalReliefFamily.current
     val extrude = KleinSlabTier.BUTTON.extrudeDp.dp
     Row(
         modifier = modifier
             .alpha(if (enabled) 1f else PUSH_DISABLED_ALPHA)
-            .kleinPushBody(pressed && enabled)
+            .kleinPushBody(pressed && enabled, family)
             .absolutePadding(right = extrude, bottom = extrude)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = PUSH_MIN_HEIGHT_DP.dp)

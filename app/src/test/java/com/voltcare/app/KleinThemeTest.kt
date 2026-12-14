@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import com.voltcare.app.ui.theme.GlassReadability
 import com.voltcare.app.ui.theme.KleinBackdropGeometry
 import com.voltcare.app.ui.theme.KleinBevel
+import com.voltcare.app.ui.theme.KleinColorScheme
 import com.voltcare.app.ui.theme.KleinExtrusion
 import com.voltcare.app.ui.theme.KleinMarkKind
 import com.voltcare.app.ui.theme.KleinMarks
@@ -31,8 +32,10 @@ import com.voltcare.app.ui.theme.ReliefPush
 import com.voltcare.app.ui.theme.ReliefText
 import com.voltcare.app.ui.theme.ReliefTone
 import com.voltcare.app.ui.theme.VcThemeId
+import com.voltcare.app.ui.theme.reliefColorSchemeFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -808,7 +811,7 @@ class KleinThemeTest {
         val nav = sourceRel("ui/components/DepthNavBar.kt") ?: return
         assertTrue("VcThemeId.KLEIN terdaftar", theme.contains("KLEIN(KleinMeta.KEY"))
         assertTrue("vcIsKlein ada", theme.contains("fun vcIsKlein()"))
-        assertTrue("skema/tipografi/bentuk Klein dipilih", theme.contains("KleinColorScheme") && theme.contains("KleinTypography") && theme.contains("KleinM3Shapes"))
+        assertTrue("skema/tipografi/bentuk relief dipilih", theme.contains("reliefColorSchemeFor(family)") && theme.contains("KleinTypography") && theme.contains("KleinM3Shapes"))
         assertTrue("latar Klein dibungkus selalu (struktur sama)", theme.contains("KleinBackdrop(enabled = klein"))
         assertTrue("ikon bar terang saat Klein", theme.contains("!klein"))
         assertTrue("VcCard bercabang ke KleinCard", card.contains("if (vcIsKlein())") && card.contains("KleinCard("))
@@ -839,6 +842,140 @@ class KleinThemeTest {
         assertEquals(2f, button.bands.last().offsetDp, 0.001f)
         assertEquals(KleinTone.KLEIN_RIM, button.frame.litRgb)
         assertTrue("label Alabaster terbaca di plat Klein", contrast(KleinTone.TEXT_PRIMARY, KleinTone.KLEIN) >= KleinReadability.AA_MIN_CONTRAST)
+    }
+
+    // ---- Tema relief baru (Batch 1.0.84): keluarga warna menggerakkan skema, sumur, tingkat lempeng, dan wiring ----
+
+    @Test
+    fun skemaWarnaKleinTakBerubahSetelahDibangunDariKeluarga() {
+        val s = KleinColorScheme
+        assertEquals(KleinPalette.Frost, s.primary)
+        assertEquals(KleinPalette.Klein, s.primaryContainer)
+        assertEquals(KleinPalette.Klein, s.inversePrimary)
+        assertEquals(KleinTone.color(KleinTone.SECONDARY_CONTAINER), s.secondaryContainer)
+        assertEquals(KleinTone.color(KleinTone.TERTIARY_CONTAINER), s.tertiaryContainer)
+        assertEquals(KleinTone.SECONDARY_CONTAINER, ReliefFamilies.KLEIN.inset)
+        assertEquals(KleinTone.TERTIARY_CONTAINER, ReliefFamilies.KLEIN.accent.wall)
+        assertEquals(KleinPalette.Slate, s.surface)
+        assertEquals(KleinPalette.SlateHigh, s.surfaceVariant)
+        assertEquals(KleinPalette.Alabaster, s.onSurface)
+        assertEquals(KleinPalette.Muted, s.onSurfaceVariant)
+        assertEquals(KleinPalette.Rim, s.surfaceContainerHighest)
+        assertEquals(Color.Transparent, s.background)
+        assertTrue("Klein memakai skema tunggal yang sama", reliefColorSchemeFor(ReliefFamilies.KLEIN) === s)
+    }
+
+    @Test
+    fun skemaWarnaTiapTemaReliefMemakaiAksenKeluargaDanPermukaanBersama() {
+        val primaries = HashSet<Color>()
+        for (f in ReliefFamilies.ALL) {
+            val s = reliefColorSchemeFor(f)
+            assertEquals(KleinTone.color(f.secondary), s.primary)
+            assertEquals(KleinTone.color(f.accent.accent), s.primaryContainer)
+            assertEquals(KleinTone.color(f.accent.accent), s.inversePrimary)
+            assertEquals(KleinTone.color(f.inset), s.secondaryContainer)
+            assertEquals(KleinTone.color(f.accent.wall), s.tertiaryContainer)
+            assertEquals(KleinColorScheme.surface, s.surface)
+            assertEquals(KleinColorScheme.surfaceVariant, s.surfaceVariant)
+            assertEquals(KleinColorScheme.onSurface, s.onSurface)
+            assertEquals(KleinColorScheme.background, s.background)
+            assertEquals(KleinColorScheme.error, s.error)
+            assertTrue("[${f.key}] teks primer terbaca di lempeng", contrast(f.secondary, KleinTone.SLATE) >= KleinReadability.AA_MIN_CONTRAST)
+            assertTrue("[${f.key}] label di wadah aksen", contrast(KleinTone.TEXT_PRIMARY, f.accent.accent) >= KleinReadability.AA_MIN_CONTRAST)
+            primaries += s.primary
+        }
+        assertEquals(ReliefFamilies.ALL.size, primaries.size)
+    }
+
+    @Test
+    fun temaReliefBaruTerdaftarDiVcThemeIdTanpaMenyentuhTemaLama() {
+        val relief = listOf(VcThemeId.KLEIN, VcThemeId.RELIEF_BURGUNDY, VcThemeId.RELIEF_EMERALD, VcThemeId.RELIEF_MONO)
+        assertEquals(7, VcThemeId.entries.size)
+        assertEquals(ReliefFamilies.ALL.map { it.key }, relief.map { it.key })
+        for ((i, id) in relief.withIndex()) {
+            val f = ReliefFamilies.ALL[i]
+            assertEquals(id, VcThemeId.fromKey(f.key))
+            assertEquals(f, id.reliefFamily)
+            assertEquals(f.label, id.label)
+            assertEquals(f.tagline, id.tagline)
+            assertEquals(f.swatchArgb, id.swatchArgb)
+        }
+        for (legacy in listOf(VcThemeId.CLASSIC, VcThemeId.GLASS_BURGUNDY, VcThemeId.COSMIC_ORANGE)) {
+            assertNull("tema lama bukan tema relief", legacy.reliefFamily)
+        }
+        assertEquals(VcThemeId.CLASSIC, VcThemeId.fromKey("relief_hilang"))
+    }
+
+    @Test
+    fun sumurTiapTemaReliefMenurunDanLolosAnggaranKontras() {
+        for (f in ReliefFamilies.ALL) {
+            for (steps in listOf(KleinSpec.WELL_STEPS, KleinSpec.CARD_WELL_STEPS)) {
+                for (side in KleinSide.entries) {
+                    val levels = (0 until steps).map { contrast(KleinWellStyle.wallRgb(it, steps, side, f.wellRamp), KleinTone.VOID) }
+                    for (i in 0 until levels.size - 1) assertTrue("[${f.key}] sisi $side cincin $i: $levels", levels[i] > levels[i + 1])
+                    for (ring in 0 until steps) {
+                        val wall = KleinWellStyle.wallRgb(ring, steps, side, f.wellRamp)
+                        assertTrue("[${f.key}] muted di dinding $side/$ring", contrast(KleinTone.MUTED, wall) >= KleinReadability.AA_MIN_CONTRAST)
+                    }
+                }
+                for (ring in 0 until steps - 1) {
+                    val lv = KleinSide.entries.associateWith { contrast(KleinWellStyle.wallRgb(ring, steps, it, f.wellRamp), KleinTone.VOID) }
+                    assertTrue(
+                        "[${f.key}] cahaya kiri-atas cincin $ring: $lv",
+                        lv.getValue(KleinSide.BOTTOM) >= lv.getValue(KleinSide.RIGHT) &&
+                            lv.getValue(KleinSide.RIGHT) >= lv.getValue(KleinSide.LEFT) &&
+                            lv.getValue(KleinSide.LEFT) >= lv.getValue(KleinSide.TOP)
+                    )
+                }
+            }
+        }
+        for (ring in 0 until KleinSpec.WELL_STEPS) {
+            assertEquals(
+                KleinWellStyle.wallRgb(ring, KleinSpec.WELL_STEPS, KleinSide.TOP),
+                KleinWellStyle.wallRgb(ring, KleinSpec.WELL_STEPS, KleinSide.TOP, ReliefFamilies.KLEIN.wellRamp)
+            )
+        }
+    }
+
+    @Test
+    fun tingkatLempengMengikutiSlotAksenKeluarga() {
+        for (f in ReliefFamilies.ALL) {
+            for (tier in listOf(KleinSlabTier.HERO, KleinSlabTier.SHARD, KleinSlabTier.BUTTON)) {
+                assertEquals("[${f.key}] dinding aksen ${tier.name}", f.accent.wall, tier.bandsFor(f.accent).last().rgb)
+                assertEquals("[${f.key}] bibir aksen ${tier.name}", f.accent.rim, tier.frameFor(f.accent).litRgb)
+                assertEquals("[${f.key}] sisi gelap ${tier.name}", f.accent.wall, tier.frameFor(f.accent).darkRgb)
+            }
+            for (tier in listOf(KleinSlabTier.PLAIN, KleinSlabTier.NAV)) {
+                assertEquals(
+                    "[${f.key}] lempeng netral ${tier.name} tak bergantung tema",
+                    tier.bands.map { it.rgb },
+                    tier.bandsFor(f.accent).map { it.rgb }
+                )
+            }
+        }
+        for (tier in KleinSlabTier.entries) {
+            val klein = ReliefFamilies.KLEIN.accent
+            assertEquals(tier.bands.map { it.offsetDp to it.rgb }, tier.bandsFor(klein).map { it.offsetDp to it.rgb })
+            assertEquals(tier.frame.litRgb, tier.frameFor(klein).litRgb)
+            assertEquals(tier.frame.darkRgb, tier.frameFor(klein).darkRgb)
+        }
+    }
+
+    @Test
+    fun wiringKeluargaReliefTersambungDariTemaKePelukis() {
+        val theme = sourceRel("ui/theme/Theme.kt") ?: return
+        val wiring = sourceRel("ui/theme/KleinWiring.kt") ?: return
+        val relief = sourceRel("ui/theme/KleinRelief.kt") ?: return
+        val nav = sourceRel("ui/components/DepthNavBar.kt") ?: return
+        assertTrue("tema menyediakan keluarga aktif", theme.contains("LocalReliefFamily provides"))
+        assertTrue("vcIsKlein = tema relief mana pun", theme.contains("id.reliefFamily != null"))
+        assertTrue(wiring.contains("internal val LocalReliefFamily"))
+        assertTrue("latar, kartu, dan tombol membaca keluarga aktif", wiring.split("LocalReliefFamily.current").size - 1 >= 3)
+        assertTrue(wiring.contains(".kleinPushBody(pressed && enabled, family)") && wiring.contains(".kleinSlab(accent, seed, family)"))
+        assertTrue("sumur navbar memakai keluarga aktif", nav.contains("LocalReliefFamily.current") && nav.contains("density, reliefFamily)"))
+        val staticKlein = Regex("KleinPalette\\.Klein[A-Za-z]*")
+        assertFalse("pelukis relief tanpa warna aksen Klein statis", staticKlein.containsMatchIn(relief))
+        assertFalse("wiring tanpa warna aksen Klein statis", staticKlein.containsMatchIn(wiring))
     }
 
     @Test

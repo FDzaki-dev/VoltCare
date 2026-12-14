@@ -1,6 +1,16 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.84] - 2026-12-15
+### Added
+- Tiga tema relief baru tersambung ke app (FASE 2/2): Relief Burgundy, Relief Emerald, Relief Monokrom muncul di pemilih tema Pengaturan (`VcThemeId.RELIEF_BURGUNDY/RELIEF_EMERALD/RELIEF_MONO`, kunci `relief_burgundy/relief_emerald/relief_mono`, tersimpan di `voltcare_prefs`). Struktur sama dengan Klein (lempeng timbul, ornamen cekung, navbar bersudut potong, tombol dorong taktil), hanya keluarga warna aksen yang berbeda.
+- `LocalReliefFamily` (diisi `VoltCareTheme`), `VcThemeId.reliefFamily`, `reliefColorScheme`/`reliefColorSchemeFor` (skema warna M3 per keluarga).
+- `KleinThemeTest` +6 tes: skema Klein tak berubah, skema per keluarga, registrasi `VcThemeId`, rampa/kontras sumur per keluarga, tingkat lempeng per keluarga, wiring (tanpa warna aksen Klein statis di pelukis).
+### Changed
+- Pelukis relief (`KleinRelief.kt`, `KleinWell.kt`, `KleinWiring.kt`) menerima `ReliefFamily` (bawaan Klein): lempeng aksen, pecahan latar, sumur latar, ornamen (monolit/sumur/halftone/ukiran), sumur navbar, tombol dorong. `vcIsKlein()` kini true untuk tema relief mana pun. `KleinColorScheme` dibangun dari `reliefColorScheme(ReliefFamilies.KLEIN)` (nilai sama).
+### Note
+- Klasik, Glass Burgundy, Cosmic Orange TIDAK berubah. NOT VERIFIED: kompilasi/tes Batch ini di CI run 84 dan tampilan tiga tema baru di perangkat. CI run 83: build hijau, 171 tes lulus; SpotBugs 2 temuan `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di `KleinPushButton` (belum terbukti noise, tidak difilter).
+
 ## [v1.0.58-batch1.0.83] - 2026-12-14
 ### Added
 - Fondasi tiga tema relief baru memakai mesin kedalaman bersama (FASE 1/2, belum tampil di app): `ReliefThemes.kt` murni dengan keluarga warna `ReliefFamilies.BURGUNDY` (burgundy anggur + mawar), `EMERALD` (zamrud hutan + mint), `MONOCHROME` (baja abu-abu tanpa rona) dan `KLEIN` (cermin nilai Klein lama); tiap keluarga = slot aksen mesin + hover/inset/border/ukiran, aksen sekunder berkontras teks, rampa sumur 7 nada, kotak pratinjau, kunci unik `relief_burgundy`/`relief_emerald`/`relief_mono`.

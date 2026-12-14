@@ -112,9 +112,13 @@ internal enum class KleinSlabTier(val relief: ReliefTier) {
     BUTTON(ReliefTier.ACCENT_PUSH);
 
     val extrudeDp: Float get() = relief.extrudeDp
-    val bands: List<ReliefBand> get() = relief.bands(KleinPalette.Accent)
-    val frame: ReliefFrame get() = relief.frame(KleinPalette.Accent)
+    val bands: List<ReliefBand> get() = bandsFor(KleinPalette.Accent)
+    val frame: ReliefFrame get() = frameFor(KleinPalette.Accent)
     val accentFrame: Boolean get() = relief.accentWalls
+
+    /** Lapis ekstrusi dan bingkai untuk slot aksen tema relief APA PUN (Batch 1.0.84); [bands]/[frame] = slot Klein. */
+    fun bandsFor(accent: ReliefAccent): List<ReliefBand> = relief.bands(accent)
+    fun frameFor(accent: ReliefAccent): ReliefFrame = relief.frame(accent)
 }
 
 /** Cat lempeng: sapuan ekstrusi per lapis (jauh -> dekat), isi wajah, garis bevel terang/gelap, dan warna/tebal bingkai. Dibangun sekali per ukuran. */
@@ -126,8 +130,14 @@ internal class KleinSlabPaint(
     val frame: ReliefFrame
 )
 
-internal fun kleinSlabPaint(points: List<KleinPt>, tier: KleinSlabTier, faceColor: Color, unit: Float): KleinSlabPaint {
-    val bands = tier.bands.map {
+internal fun kleinSlabPaint(
+    points: List<KleinPt>,
+    tier: KleinSlabTier,
+    faceColor: Color,
+    unit: Float,
+    accent: ReliefAccent = KleinPalette.Accent
+): KleinSlabPaint {
+    val bands = tier.bandsFor(accent).map {
         KleinFill(kleinPolygonsPath(KleinExtrusion.sweep(points, it.offsetDp * unit)), KleinTone.color(it.rgb))
     }
     val edges = KleinBevel.split(points)
@@ -136,7 +146,7 @@ internal fun kleinSlabPaint(points: List<KleinPt>, tier: KleinSlabTier, faceColo
         KleinFill(kleinPolygonPath(points), faceColor),
         kleinSegmentsPath(edges.lit),
         kleinSegmentsPath(edges.dark),
-        tier.frame
+        tier.frameFor(accent)
     )
 }
 
@@ -191,18 +201,24 @@ internal fun DrawScope.drawKleinRecess(r: KleinRect, base: Color, dark: Color, r
 }
 
 /**
- * Sumur aktif navbar = cekungan aksen mesin bersama ([ReliefRecessSpec.accent]: dasar Klein, border Klein-wall 2,5 dp + inset 5 dp, bibir Klein-rim 1,5 dp)
- * di dalam badan bar yang menyisakan ekstrusi.
+ * Sumur aktif navbar = cekungan aksen mesin bersama ([ReliefRecessSpec.accent]: dasar aksen, border dinding aksen 2,5 dp + inset 5 dp, bibir aksen 1,5 dp)
+ * di dalam badan bar yang menyisakan ekstrusi. [family] = keluarga warna tema relief aktif (bawaan Klein; Batch 1.0.84).
  */
-internal fun DrawScope.drawKleinNavWell(left: Float, right: Float, insetY: Float, unit: Float) {
+internal fun DrawScope.drawKleinNavWell(
+    left: Float,
+    right: Float,
+    insetY: Float,
+    unit: Float,
+    family: ReliefFamily = ReliefFamilies.KLEIN
+) {
     val e = KleinSpec.NAV_EXTRUDE_DP * unit
     val top = insetY
     val bottom = size.height - e - insetY
     if (right - left <= 0f || bottom <= top) return
-    val recess = ReliefRecessSpec.accent(KleinPalette.Accent)
+    val recess = ReliefRecessSpec.accent(family.accent)
     drawKleinRecess(
         KleinRect(left, top, right, bottom),
-        KleinPalette.Klein, KleinTone.color(recess.darkRgb), KleinTone.color(recess.rimRgb),
+        KleinTone.color(family.accent.accent), KleinTone.color(recess.darkRgb), KleinTone.color(recess.rimRgb),
         recess.darkDp * unit, recess.rimDp * unit
     )
 }
@@ -416,13 +432,17 @@ private fun halftonePoints(r: KleinRect, unit: Float): List<Offset> {
 }
 
 /** Bangun pelukis satu ornamen (semua [Path]/titik dihitung SEKARANG, sekali per ukuran; lambda hanya memutar ulang gambar). */
-internal fun kleinMarkPainter(mark: KleinMark, unit: Float): DrawScope.() -> Unit = when (mark.kind) {
+internal fun kleinMarkPainter(
+    mark: KleinMark,
+    unit: Float,
+    family: ReliefFamily = ReliefFamilies.KLEIN
+): DrawScope.() -> Unit = when (mark.kind) {
     KleinMarkKind.COFFER -> cofferPainter(mark.rect, unit)
-    KleinMarkKind.MONOLITH -> monolithPainter(mark.rect, unit)
-    KleinMarkKind.WELL -> wellPainter(mark, unit)
+    KleinMarkKind.MONOLITH -> monolithPainter(mark.rect, unit, family)
+    KleinMarkKind.WELL -> wellPainter(mark, unit, family)
     KleinMarkKind.SPARKLE -> sparklePainter(mark.rect, unit)
-    KleinMarkKind.HALFTONE -> halftonePainter(mark.rect, unit)
-    KleinMarkKind.ETCH -> etchPainter(mark, unit)
+    KleinMarkKind.HALFTONE -> halftonePainter(mark.rect, unit, family)
+    KleinMarkKind.ETCH -> etchPainter(mark, unit, family)
     KleinMarkKind.GROOVE -> groovePainter(mark.rect, unit)
 }
 
@@ -440,29 +460,33 @@ private fun cofferPainter(r: KleinRect, unit: Float): DrawScope.() -> Unit {
     return draw
 }
 
-private fun monolithPainter(r: KleinRect, unit: Float): DrawScope.() -> Unit {
+private fun monolithPainter(r: KleinRect, unit: Float, family: ReliefFamily): DrawScope.() -> Unit {
+    val base = KleinTone.color(family.accent.accent)
+    val inset = KleinTone.color(family.inset)
+    val rim = KleinTone.color(family.accent.rim)
+    val wall = KleinTone.color(family.accent.wall)
     val bx = r.left + r.width * 0.38f
     val by = r.top + r.height * 0.30f
     val bw = r.width * 0.34f
     val bh = r.height * 0.34f
     val lift = 3f * unit
     val draw: DrawScope.() -> Unit = {
-        drawKleinRecess(r, KleinPalette.Klein, KleinPalette.KleinInset, KleinPalette.KleinRim, 6f * unit, 1.5f * unit)
-        fillRect(KleinPalette.KleinWall, bx + lift, by + lift, bw, bh)
+        drawKleinRecess(r, base, inset, rim, 6f * unit, 1.5f * unit)
+        fillRect(wall, bx + lift, by + lift, bw, bh)
         fillRect(KleinPalette.Slate, bx, by, bw, bh)
         drawRect(KleinPalette.BevelLight, Offset(bx, by), Size(bw, bh), style = Stroke(width = unit))
     }
     return draw
 }
 
-private fun wellPainter(mark: KleinMark, unit: Float): DrawScope.() -> Unit {
+private fun wellPainter(mark: KleinMark, unit: Float, family: ReliefFamily): DrawScope.() -> Unit {
     val r = mark.rect
     val vx = r.left + r.width * (0.30f + 0.40f * ((mark.variant and 0xFF) / 255f))
     val vy = r.top + r.height * (0.30f + 0.40f * (((mark.variant shr 8) and 0xFF) / 255f))
     val paint = KleinWellGeometry.build(
         r, vx, vy, KleinSpec.CARD_WELL_STEPS, KleinSpec.WELL_FALLOFF, KleinSpec.WELL_DIVISIONS
-    ).toPaint()
-    val line = KleinPalette.KleinRim.copy(alpha = 0.6f)
+    ).toPaint(family.wellRamp)
+    val line = KleinTone.color(family.accent.rim).copy(alpha = 0.6f)
     val draw: DrawScope.() -> Unit = { drawKleinWell(paint, line, unit * KleinSpec.HAIRLINE_DP) }
     return draw
 }
@@ -480,22 +504,25 @@ private fun sparklePainter(r: KleinRect, unit: Float): DrawScope.() -> Unit {
     return draw
 }
 
-private fun halftonePainter(r: KleinRect, unit: Float): DrawScope.() -> Unit {
+private fun halftonePainter(r: KleinRect, unit: Float, family: ReliefFamily): DrawScope.() -> Unit {
     val points = halftonePoints(r, unit)
-    val color = KleinPalette.KleinWall
+    val color = KleinTone.color(family.accent.wall)
     val draw: DrawScope.() -> Unit = {
         drawPoints(points, PointMode.Points, color, strokeWidth = 2.4f * unit, cap = StrokeCap.Round)
     }
     return draw
 }
 
-private fun etchPainter(mark: KleinMark, unit: Float): DrawScope.() -> Unit {
+private fun etchPainter(mark: KleinMark, unit: Float, family: ReliefFamily): DrawScope.() -> Unit {
     val text = ETCH_TEXTS[mark.variant % ETCH_TEXTS.size]
     val glyphs = KleinSegments.textRects(text, mark.rect, 6f * unit, 3.5f * unit)
+    val rim = KleinTone.color(family.accent.rim)
+    val dark = KleinTone.color(family.etchDark)
+    val face = KleinTone.color(family.etch)
     val draw: DrawScope.() -> Unit = {
-        for (g in glyphs) fillRect(KleinPalette.KleinRim, g.left + unit, g.top + unit, g.width, g.height)
-        for (g in glyphs) fillRect(KleinPalette.KleinEtchDark, g.left - unit, g.top - unit, g.width, g.height)
-        for (g in glyphs) fillRect(KleinPalette.KleinEtch, g.left, g.top, g.width, g.height)
+        for (g in glyphs) fillRect(rim, g.left + unit, g.top + unit, g.width, g.height)
+        for (g in glyphs) fillRect(dark, g.left - unit, g.top - unit, g.width, g.height)
+        for (g in glyphs) fillRect(face, g.left, g.top, g.width, g.height)
     }
     return draw
 }
@@ -575,24 +602,27 @@ internal class KleinBackdropPaint(
     val wellBottom: Float,
     val shards: List<KleinSlabPaint>,
     val crosses: Path,
-    val specks: List<Offset>
+    val specks: List<Offset>,
+    val wellLine: Color
 )
 
-internal fun kleinBackdropPaint(w: Float, h: Float, unit: Float): KleinBackdropPaint {
-    val shards = KleinBackdropGeometry.shards(w, h).map { kleinSlabPaint(it, KleinSlabTier.SHARD, KleinPalette.Klein, unit) }
+internal fun kleinBackdropPaint(w: Float, h: Float, unit: Float, family: ReliefFamily = ReliefFamilies.KLEIN): KleinBackdropPaint {
+    val shardFace = KleinTone.color(family.accent.accent)
+    val shards = KleinBackdropGeometry.shards(w, h).map { kleinSlabPaint(it, KleinSlabTier.SHARD, shardFace, unit, family.accent) }
     return KleinBackdropPaint(
-        KleinBackdropGeometry.well(w, h).toPaint(),
+        KleinBackdropGeometry.well(w, h).toPaint(family.wellRamp),
         KleinBackdropGeometry.wellRect(w, h).bottom,
         shards,
         kleinSegmentsPath(KleinBackdropGeometry.crosses(w, h, unit)),
-        KleinBackdropGeometry.specks(w, h, unit).map { Offset(it.x, it.y) }
+        KleinBackdropGeometry.specks(w, h, unit).map { Offset(it.x, it.y) },
+        KleinTone.color(family.accent.rim).copy(alpha = 0.45f)
     )
 }
 
 /** Latar: kanvas basalt + jendela sumur kawat berbibir rim + pecahan + tanda silang + bintik 5% (butiran matte). Satu kali rekam; scroll tidak menggambar ulang. */
 internal fun DrawScope.drawKleinBackdrop(paint: KleinBackdropPaint, unit: Float) {
     drawRect(KleinPalette.Basalt)
-    drawKleinWell(paint.well, KleinPalette.KleinRim.copy(alpha = 0.45f), unit * KleinSpec.HAIRLINE_DP)
+    drawKleinWell(paint.well, paint.wellLine, unit * KleinSpec.HAIRLINE_DP)
     // Bibir bawah jendela cekung = rim light (panduan v5 3.B.3): pemisah tepi agar cekungan terbaca di atas kanvas.
     val lip = ReliefSpec.RECESS_BORDER_RIM_DP * unit
     fillRect(KleinPalette.Rim, 0f, paint.wellBottom - lip, size.width, lip)

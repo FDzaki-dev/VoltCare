@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.voltcare.app.ui.theme.LocalReliefFamily
 import com.voltcare.app.ui.theme.drawKleinNavWell
 import com.voltcare.app.ui.theme.kleinNavBody
 import com.voltcare.app.ui.theme.vcIsCosmic
@@ -202,6 +203,7 @@ fun DepthNavBar(
     val count = items.size
     if (count == 0) return
     val klein = vcIsKlein()
+    val reliefFamily = LocalReliefFamily.current
     val colors = when {
         vcIsGlass() -> GlassNavColors
         vcIsCosmic() -> CosmicNavColors
@@ -266,7 +268,7 @@ fun DepthNavBar(
             )
             .drawBehind {
                 if (klein) {
-                    drawKleinNavWell(wellLeft.value, wellRight.value, WELL_INSET_Y.toPx(), density)
+                    drawKleinNavWell(wellLeft.value, wellRight.value, WELL_INSET_Y.toPx(), density, reliefFamily)
                 } else {
                     drawNavBody(colors, pressAnim.value)
                     drawDepthWell(colors, wellLeft.value, wellRight.value)

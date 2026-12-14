@@ -127,7 +127,30 @@ enum class VcThemeId(val key: String, val label: String, val tagline: String, va
         "Oranye kosmik, aksen dingin, relief sumur 3D di depan kartu",
         listOf(0xFFFF7A1F, 0xFF35D6EE, 0xFF6A4CF0)
     ),
-    KLEIN(KleinMeta.KEY, KleinMeta.LABEL, KleinMeta.TAGLINE, KleinMeta.SWATCH_ARGB);
+    KLEIN(KleinMeta.KEY, KleinMeta.LABEL, KleinMeta.TAGLINE, KleinMeta.SWATCH_ARGB),
+
+    // Batch 1.0.84: tiga varian warna tema relief (struktur Klein, aksen sendiri; keluarga warna di `ReliefThemes.kt`).
+    RELIEF_BURGUNDY(
+        ReliefFamilies.BURGUNDY.key,
+        ReliefFamilies.BURGUNDY.label,
+        ReliefFamilies.BURGUNDY.tagline,
+        ReliefFamilies.BURGUNDY.swatchArgb
+    ),
+    RELIEF_EMERALD(
+        ReliefFamilies.EMERALD.key,
+        ReliefFamilies.EMERALD.label,
+        ReliefFamilies.EMERALD.tagline,
+        ReliefFamilies.EMERALD.swatchArgb
+    ),
+    RELIEF_MONO(
+        ReliefFamilies.MONOCHROME.key,
+        ReliefFamilies.MONOCHROME.label,
+        ReliefFamilies.MONOCHROME.tagline,
+        ReliefFamilies.MONOCHROME.swatchArgb
+    );
+
+    /** Keluarga warna tema relief untuk tema ini; `null` = tema non-relief (Klasik, Glass Burgundy, Cosmic Orange). */
+    internal val reliefFamily: ReliefFamily? get() = ReliefFamilies.byKey(key)
 
     companion object {
         fun fromKey(key: String?): VcThemeId = VcThemeId.entries.firstOrNull { it.key == key } ?: CLASSIC
@@ -161,9 +184,12 @@ fun vcIsGlass(): Boolean = LocalVcThemeController.current.id == VcThemeId.GLASS_
 @Composable
 fun vcIsCosmic(): Boolean = LocalVcThemeController.current.id == VcThemeId.COSMIC_ORANGE
 
-/** True bila tema Neo-Brutalist Klein aktif (Batch 1.0.78; kartu = lempeng timbul berekstrusi + ornamen cekung, navbar bersudut potong). */
+/**
+ * True bila tema relief aktif: Neo-Brutalist Klein (Batch 1.0.78) ATAU salah satu varian warnanya (Batch 1.0.84: Burgundy/Emerald/Monokrom).
+ * Kartu = lempeng timbul berekstrusi + ornamen cekung, navbar bersudut potong; warna aksen mengikuti [LocalReliefFamily].
+ */
 @Composable
-fun vcIsKlein(): Boolean = LocalVcThemeController.current.id == VcThemeId.KLEIN
+fun vcIsKlein(): Boolean = LocalVcThemeController.current.id.reliefFamily != null
 
 @Composable
 fun VoltCareTheme(
@@ -182,17 +208,21 @@ fun VoltCareTheme(
     }
     val glass = controller.id == VcThemeId.GLASS_BURGUNDY
     val cosmic = controller.id == VcThemeId.COSMIC_ORANGE
-    val klein = controller.id == VcThemeId.KLEIN
+    val family = controller.id.reliefFamily
+    val klein = family != null
     val colors = when {
         glass -> GlassColorScheme
         cosmic -> CosmicColorScheme
-        klein -> KleinColorScheme
+        family != null -> reliefColorSchemeFor(family)
         darkTheme -> DarkColors
         else -> LightColors
     }
     // Ikon status/navigasi bar: tema Glass, Cosmic, dan Klein selalu gelap (ikon terang); Klasik mengikuti mode sistem seperti enableEdgeToEdge().
     SystemBarIcons(darkIcons = !klein && !glass && !cosmic && !darkTheme)
-    CompositionLocalProvider(LocalVcThemeController provides controller) {
+    CompositionLocalProvider(
+        LocalVcThemeController provides controller,
+        LocalReliefFamily provides (family ?: ReliefFamilies.KLEIN)
+    ) {
         MaterialTheme(
             colorScheme = colors,
             typography = if (klein) KleinTypography else VcTypography,

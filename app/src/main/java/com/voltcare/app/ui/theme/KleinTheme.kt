@@ -1,6 +1,7 @@
 package com.voltcare.app.ui.theme
 
 import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -123,20 +124,23 @@ internal object KleinPalette {
  * memasang latar. `surfaceTint` transparan = tanpa selubung elevasi tonal (brutalis datar; kedalaman hanya dari ekstrusi keras +
  * cekungan). `primary` = Frost Glacier Blue (terbaca sebagai teks TextButton/dialog di grafit); Klein kalem dipakai sebagai wadah
  * (`primaryContainer` = FAB) dan oleh pelukis relief (Klein `#1B3B96` terlalu gelap untuk menjadi warna teks).
+ *
+ * Batch 1.0.84: skema dibangun [reliefColorScheme] dari keluarga warna tema relief ([ReliefFamily]); Klein = [ReliefFamilies.KLEIN]. Nilai skema Klein
+ * TIDAK berubah (dikunci `KleinThemeTest`). Varian Burgundy/Emerald/Monokrom memakai bentuk yang sama dengan aksen keluarganya sendiri.
  */
-internal val KleinColorScheme = darkColorScheme(
-    primary = KleinPalette.Frost,
+internal fun reliefColorScheme(family: ReliefFamily): ColorScheme = darkColorScheme(
+    primary = KleinTone.color(family.secondary),
     onPrimary = KleinPalette.Void,
-    primaryContainer = KleinPalette.Klein,
+    primaryContainer = KleinTone.color(family.accent.accent),
     onPrimaryContainer = KleinPalette.Alabaster,
-    inversePrimary = KleinPalette.Klein,
+    inversePrimary = KleinTone.color(family.accent.accent),
     secondary = KleinPalette.Muted,
     onSecondary = KleinPalette.Void,
-    secondaryContainer = KleinTone.color(KleinTone.SECONDARY_CONTAINER),
+    secondaryContainer = KleinTone.color(family.inset),
     onSecondaryContainer = KleinTone.color(KleinTone.ON_SECONDARY_CONTAINER),
     tertiary = KleinPalette.Alabaster,
     onTertiary = KleinPalette.Void,
-    tertiaryContainer = KleinTone.color(KleinTone.TERTIARY_CONTAINER),
+    tertiaryContainer = KleinTone.color(family.accent.wall),
     onTertiaryContainer = KleinTone.color(KleinTone.ON_TERTIARY_CONTAINER),
     background = Color.Transparent,
     onBackground = KleinPalette.Alabaster,
@@ -160,6 +164,14 @@ internal val KleinColorScheme = darkColorScheme(
     surfaceContainerHigh = KleinPalette.SlateHigh,
     surfaceContainerHighest = KleinPalette.Rim
 )
+
+internal val KleinColorScheme: ColorScheme = reliefColorScheme(ReliefFamilies.KLEIN)
+
+/** Skema siap pakai per keluarga (dibangun sekali; Klein = [KleinColorScheme]). Keluarga tak dikenal -> Klein. */
+private val RELIEF_SCHEMES: Map<ReliefFamily, ColorScheme> =
+    ReliefFamilies.ALL.associateWith { if (it === ReliefFamilies.KLEIN) KleinColorScheme else reliefColorScheme(it) }
+
+internal fun reliefColorSchemeFor(family: ReliefFamily): ColorScheme = RELIEF_SCHEMES[family] ?: KleinColorScheme
 
 /**
  * Tipografi brutalis (panduan bagian 6): judul tebal rapat (Black/ExtraBold, spasi huruf -0,03 em), label monospasi tegas.

@@ -127,13 +127,16 @@ internal object KleinWellStyle {
         KleinSide.TOP -> 0.45f
     }
 
-    /** Indeks rampa untuk cincin [ring] dari [steps] cincin (sumur dangkal merentang seluruh rampa, ujung tetap paling gelap). */
-    fun toneIndex(ring: Int, steps: Int): Int =
-        if (steps <= 1) 0 else (ring.coerceIn(0, steps - 1) * (RAMP.size - 1)) / (steps - 1)
+    /** Indeks rampa untuk cincin [ring] dari [steps] cincin (sumur dangkal merentang seluruh rampa sepanjang [toneCount] nada, ujung tetap paling gelap). */
+    fun toneIndex(ring: Int, steps: Int, toneCount: Int = RAMP.size): Int =
+        if (steps <= 1) 0 else (ring.coerceIn(0, steps - 1) * (toneCount - 1)) / (steps - 1)
 
-    /** Warna dinding opak: nada rampa dicampur ke tinta pekat sebesar bobot sisi. */
-    fun wallRgb(ring: Int, steps: Int, side: KleinSide): Int =
-        GlassReadability.blend(RAMP[toneIndex(ring, steps)] or OPAQUE_BITS, KleinTone.VOID, sideWeight(side))
+    /**
+     * Warna dinding opak: nada rampa dicampur ke tinta pekat sebesar bobot sisi. [ramp] = rampa keluarga tema relief
+     * ([ReliefFamily.wellRamp], Batch 1.0.84); bawaan = rampa Klein.
+     */
+    fun wallRgb(ring: Int, steps: Int, side: KleinSide, ramp: List<Int> = ReliefFamilies.KLEIN.wellRamp): Int =
+        GlassReadability.blend(ramp[toneIndex(ring, steps, ramp.size)] or OPAQUE_BITS, KleinTone.VOID, sideWeight(side))
 }
 
 /** Ornamen pendamping murni: percikan empat-sudut cekung dan sinar matahari radial. */
@@ -168,9 +171,9 @@ internal class KleinFill(val path: Path, val color: Color)
 /** Isian dinding + lantai dan satu [Path] garis kawat (semua bingkai + semua sinar). Bangun sekali, gambar berkali-kali. */
 internal class KleinWellPaint(val fills: List<KleinFill>, val floor: KleinFill, val lines: Path)
 
-internal fun KleinWell.toPaint(): KleinWellPaint {
+internal fun KleinWell.toPaint(ramp: List<Int> = ReliefFamilies.KLEIN.wellRamp): KleinWellPaint {
     val fills = walls.map { wall ->
-        KleinFill(kleinPolygonPath(wall.quad), KleinTone.color(KleinWellStyle.wallRgb(wall.ring, steps, wall.side)))
+        KleinFill(kleinPolygonPath(wall.quad), KleinTone.color(KleinWellStyle.wallRgb(wall.ring, steps, wall.side, ramp)))
     }
     val f = floor
     val floorPoints = listOf(KleinPt(f.left, f.top), KleinPt(f.right, f.top), KleinPt(f.right, f.bottom), KleinPt(f.left, f.bottom))
