@@ -25,6 +25,8 @@ import com.voltcare.app.ui.theme.KleinVariety
 import com.voltcare.app.ui.theme.KleinWell
 import com.voltcare.app.ui.theme.KleinWellGeometry
 import com.voltcare.app.ui.theme.KleinWellStyle
+import com.voltcare.app.ui.theme.ReliefLadder
+import com.voltcare.app.ui.theme.ReliefTone
 import com.voltcare.app.ui.theme.VcThemeId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -480,24 +482,46 @@ class KleinThemeTest {
     // ---- Panduan v5 (Calm Dark): palet, ekstrusi, bevel, bekisting, variasi, latar ----
 
     @Test
-    fun paletMengikutiPanduanV5() {
-        assertEquals(0x12161F, KleinTone.BASE)
-        assertEquals(0x1B212E, KleinTone.SURFACE)
-        assertEquals(0x0B0E14, KleinTone.RECESS)
+    fun paletKleinMengikutiMesinRelief() {
+        // Tangga luminansi + garis relief = token mesin kedalaman bersama (Batch 1.0.81, `Modular_3D_Relief_Engine_Spec`).
+        assertEquals(0x14171F, KleinTone.BASE)
+        assertEquals(0x1D222D, KleinTone.SURFACE)
+        assertEquals(0x0C0E12, KleinTone.RECESS)
+        assertEquals(0x050608, KleinTone.VOID)
+        assertEquals(0x3C4454, KleinTone.BEVEL_LIGHT)
+        assertEquals(0x2C3340, KleinTone.RIM)
+        assertEquals(0x080A0E, KleinTone.WALL_DARK)
+        assertEquals(ReliefTone.CANVAS_BG, KleinTone.BASE)
+        assertEquals(ReliefTone.RAISED_BG, KleinTone.SLATE)
+        assertEquals(ReliefTone.RECESSED_BG, KleinTone.RECESS)
+        assertEquals(ReliefTone.CAVITY_DEEP, KleinTone.VOID)
+        assertEquals(ReliefTone.BEVEL_LIGHT, KleinTone.BEVEL_LIGHT)
+        assertEquals(ReliefTone.RIM_SEPARATOR, KleinTone.RIM)
+        assertEquals(ReliefTone.EXTRUDE_WALL, KleinTone.WALL_DARK)
+        // Palet khas Klein tetap panduan v5.
         assertEquals(0x1B3B96, KleinTone.KLEIN)
         assertEquals(0x254AB5, KleinTone.KLEIN_HOVER)
         assertEquals(0xCBD5E1, KleinTone.TEXT_PRIMARY)
         assertEquals(0x94A3B8, KleinTone.TEXT_MUTED)
         assertEquals(0x67B7DC, KleinTone.FROST)
-        assertEquals(0x05070B, KleinTone.VOID)
-        assertEquals(0x3B465C, KleinTone.BEVEL_LIGHT)
-        assertEquals(0x2D3648, KleinTone.RIM)
-        assertEquals(0x080A10, KleinTone.WALL_DARK)
         assertEquals(0x102463, KleinTone.KLEIN_WALL)
         assertEquals(0x4C72D6, KleinTone.KLEIN_RIM)
         assertTrue("tanpa putih murni/silau", spectrum.none { it == 0xFFFFFF || it == 0xF1F5F9 })
         assertTrue("kanvas lebih terang dari dasar cekungan (anti-kamufase)", contrast(KleinTone.BASE, KleinTone.VOID) > contrast(KleinTone.RECESS, KleinTone.VOID))
         assertTrue("lempeng timbul lebih terang dari kanvas", contrast(KleinTone.SLATE, KleinTone.VOID) > contrast(KleinTone.BASE, KleinTone.VOID))
+        assertTrue(
+            "tangga luminansi Klein sah menurut mesin bersama",
+            ReliefLadder.isValid(KleinTone.VOID, KleinTone.RECESS, KleinTone.BASE, KleinTone.SLATE)
+        )
+    }
+
+    @Test
+    fun slotAksenKleinDiisiKeMesinBersama() {
+        val accent = KleinPalette.Accent
+        assertEquals(KleinTone.KLEIN, accent.accent)
+        assertEquals(KleinTone.KLEIN_WALL, accent.wall)
+        assertEquals(KleinTone.KLEIN_RIM, accent.rim)
+        assertTrue("bibir aksen lebih terang dari dinding aksen", contrast(accent.rim, KleinTone.VOID) > contrast(accent.wall, KleinTone.VOID))
     }
 
     @Test
@@ -572,26 +596,44 @@ class KleinThemeTest {
     }
 
     @Test
-    fun lapisEkstrusiDariJauhKeDekatDanSesuaiPanduan() {
+    fun lapisEkstrusiDariJauhKeDekatDanSesuaiMesinRelief() {
         for (tier in KleinSlabTier.entries) {
             val offsets = tier.bands.map { it.offsetDp }
             for (i in 0 until offsets.size - 1) assertTrue("${tier.name} tak menurun: $offsets", offsets[i] > offsets[i + 1])
             assertEquals("${tier.name} tebal total = lapis terjauh", tier.extrudeDp, offsets.first(), 0.001f)
+            assertEquals("${tier.name} garis kunci luar di lapis terjauh", KleinTone.RIM, tier.bands.first().rgb)
         }
         assertEquals(KleinSpec.PLAIN_EXTRUDE_DP, KleinSlabTier.PLAIN.extrudeDp, 0.001f)
         assertEquals(KleinSpec.HERO_EXTRUDE_DP, KleinSlabTier.HERO.extrudeDp, 0.001f)
-        assertEquals(3, KleinSlabTier.HERO.bands.size)
-        assertEquals(KleinTone.BEVEL_LIGHT, KleinSlabTier.HERO.bands.first().rgb)
-        assertEquals(KleinTone.KLEIN, KleinSlabTier.HERO.bands[1].rgb)
-        assertEquals(KleinTone.WALL_DARK, KleinSlabTier.HERO.bands.last().rgb)
-        assertEquals(3, KleinSlabTier.PLAIN.bands.size)
-        assertEquals(KleinTone.RIM, KleinSlabTier.PLAIN.bands.first().rgb)
-        assertEquals(KleinTone.KLEIN, KleinSlabTier.PLAIN.bands[1].rgb)
+        assertEquals(KleinSpec.NAV_EXTRUDE_DP, KleinSlabTier.NAV.extrudeDp, 0.001f)
+        assertEquals(5f, KleinSlabTier.PLAIN.extrudeDp, 0.001f)
+        assertEquals(4f, KleinSlabTier.HERO.extrudeDp, 0.001f)
+        assertEquals(3f, KleinSlabTier.NAV.extrudeDp, 0.001f)
+        assertEquals(4f, KleinSlabTier.SHARD.extrudeDp, 0.001f)
+        assertEquals(2, KleinSlabTier.PLAIN.bands.size)
         assertEquals(KleinTone.WALL_DARK, KleinSlabTier.PLAIN.bands.last().rgb)
-        assertEquals(6f, KleinSlabTier.PLAIN.extrudeDp, 0.001f)
-        assertEquals(5f, KleinSlabTier.SHARD.extrudeDp, 0.001f)
+        assertEquals(4f, KleinSlabTier.PLAIN.bands.last().offsetDp, 0.001f)
+        assertEquals(2, KleinSlabTier.HERO.bands.size)
+        assertEquals("dinding sorotan = Klein Extrude Wall", KleinTone.KLEIN_WALL, KleinSlabTier.HERO.bands.last().rgb)
+        assertEquals(3f, KleinSlabTier.HERO.bands.last().offsetDp, 0.001f)
+        assertEquals(KleinTone.WALL_DARK, KleinSlabTier.NAV.bands.last().rgb)
         assertTrue("garis pemisah luar ada di tiap lapis terjauh", KleinSlabTier.entries.none { it.bands.first().rgb == KleinTone.WALL_DARK })
-        assertTrue(KleinSlabTier.HERO.accentFrame && !KleinSlabTier.PLAIN.accentFrame)
+        assertTrue(KleinSlabTier.HERO.accentFrame && KleinSlabTier.SHARD.accentFrame)
+        assertTrue(!KleinSlabTier.PLAIN.accentFrame && !KleinSlabTier.NAV.accentFrame)
+    }
+
+    @Test
+    fun bingkaiLempengBerarahCahayaKiriAtas() {
+        val plain = KleinSlabTier.PLAIN.frame
+        assertEquals(KleinTone.BEVEL_LIGHT, plain.litRgb)
+        assertEquals(KleinTone.VOID, plain.darkRgb)
+        assertEquals(1.5f, plain.litDp, 0.001f)
+        assertEquals(2f, plain.darkDp, 0.001f)
+        val hero = KleinSlabTier.HERO.frame
+        assertEquals(KleinTone.KLEIN_RIM, hero.litRgb)
+        assertEquals(KleinTone.KLEIN_WALL, hero.darkRgb)
+        assertTrue("sisi terang lebih terang dari sisi gelap", contrast(hero.litRgb, KleinTone.VOID) > contrast(hero.darkRgb, KleinTone.VOID))
+        assertTrue(contrast(plain.litRgb, KleinTone.VOID) > contrast(plain.darkRgb, KleinTone.VOID))
     }
 
     @Test
@@ -722,7 +764,7 @@ class KleinThemeTest {
 
     @Test
     fun sumberKleinTanpaEfekBeratRuntime() {
-        val files = listOf("KleinTheme.kt", "KleinWell.kt", "KleinRelief.kt", "KleinWiring.kt").mapNotNull { source(it) }
+        val files = listOf("KleinTheme.kt", "KleinWell.kt", "KleinRelief.kt", "KleinWiring.kt", "ReliefEngine.kt").mapNotNull { source(it) }
         if (files.isEmpty()) return
         for (src in files) {
             assertTrue("tanpa blur/efek berat runtime", !src.contains("RenderEffect") && !src.contains("BlurMaskFilter"))

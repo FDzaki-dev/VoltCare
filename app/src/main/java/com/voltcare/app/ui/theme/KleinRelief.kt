@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -97,40 +96,32 @@ private fun kleinSegmentsPath(lines: List<KleinLine>): Path {
     return path
 }
 
-/** Satu lapis dinding ekstrusi: tergeser [offsetDp] ke kanan-bawah, berwarna [rgb]. Daftar disusun dari yang TERJAUH ke terdekat. */
-internal class KleinBand(val offsetDp: Float, val rgb: Int)
-
 /**
- * Jenis lempeng timbul (panduan v5 3.A). PLAIN = 3 dp gelap + 2 dp Klein + 1 dp garis pemisah luar `#2D3648` (total 6); HERO (kartu
- * sorotan) = 3 gelap + 3 Klein + 1 garis pemisah `#3B465C` (7) + bingkai Klein-rim; NAV = badan navbar (1 gelap + 2 Klein + 1 pemisah);
- * SHARD = pecahan ultramarine (dinding Klein + garis pemisah luar). [accentFrame] = bingkai Klein Rim Highlight 2 dp di seluruh tepi.
+ * Jenis lempeng Klein = adaptor tipis ke mesin kedalaman bersama ([ReliefTier], `ReliefEngine.kt`) dengan slot aksen Klein
+ * ([KleinPalette.Accent]); ukuran, warna dinding, dan bingkai semuanya ditentukan mesin (Batch 1.0.81, spesifikasi relief bersama).
+ * PLAIN = lempeng timbul netral (4 dp dinding + 1 dp kunci = 5); HERO = kartu sorotan/lempeng aksen (3 dp dinding Klein + 1 kunci = 4; bingkai
+ * Klein-rim terang atas-kiri + Klein-wall gelap bawah-kanan); NAV = badan navbar (tombol taktil diam: 2 dp + 1 = 3); SHARD = pecahan ultramarine
+ * (lempeng aksen). Dinding netral = `#080A0E`, garis kunci luar = `#2C3340`.
  */
-internal enum class KleinSlabTier(val extrudeDp: Float, val bands: List<KleinBand>, val accentFrame: Boolean) {
-    PLAIN(
-        KleinSpec.PLAIN_EXTRUDE_DP,
-        listOf(KleinBand(6f, KleinTone.RIM), KleinBand(5f, KleinTone.KLEIN), KleinBand(3f, KleinTone.WALL_DARK)),
-        false
-    ),
-    HERO(
-        KleinSpec.HERO_EXTRUDE_DP,
-        listOf(KleinBand(7f, KleinTone.BEVEL_LIGHT), KleinBand(6f, KleinTone.KLEIN), KleinBand(3f, KleinTone.WALL_DARK)),
-        true
-    ),
-    NAV(
-        KleinSpec.NAV_EXTRUDE_DP,
-        listOf(KleinBand(4f, KleinTone.RIM), KleinBand(3f, KleinTone.KLEIN), KleinBand(1f, KleinTone.WALL_DARK)),
-        false
-    ),
-    SHARD(5f, listOf(KleinBand(5f, KleinTone.RIM), KleinBand(4f, KleinTone.KLEIN_WALL)), false)
+internal enum class KleinSlabTier(val relief: ReliefTier) {
+    PLAIN(ReliefTier.SLAB),
+    HERO(ReliefTier.ACCENT_SLAB),
+    NAV(ReliefTier.PUSH),
+    SHARD(ReliefTier.ACCENT_SLAB);
+
+    val extrudeDp: Float get() = relief.extrudeDp
+    val bands: List<ReliefBand> get() = relief.bands(KleinPalette.Accent)
+    val frame: ReliefFrame get() = relief.frame(KleinPalette.Accent)
+    val accentFrame: Boolean get() = relief.accentWalls
 }
 
-/** Cat lempeng: sapuan ekstrusi per lapis (jauh -> dekat), isi wajah, dan garis bevel terang/gelap. Dibangun sekali per ukuran. */
+/** Cat lempeng: sapuan ekstrusi per lapis (jauh -> dekat), isi wajah, garis bevel terang/gelap, dan warna/tebal bingkai. Dibangun sekali per ukuran. */
 internal class KleinSlabPaint(
     val bands: List<KleinFill>,
     val face: KleinFill,
     val bevelLit: Path,
     val bevelDark: Path,
-    val accentFrame: Boolean
+    val frame: ReliefFrame
 )
 
 internal fun kleinSlabPaint(points: List<KleinPt>, tier: KleinSlabTier, faceColor: Color, unit: Float): KleinSlabPaint {
@@ -143,7 +134,7 @@ internal fun kleinSlabPaint(points: List<KleinPt>, tier: KleinSlabTier, faceColo
         KleinFill(kleinPolygonPath(points), faceColor),
         kleinSegmentsPath(edges.lit),
         kleinSegmentsPath(edges.dark),
-        tier.accentFrame
+        tier.frame
     )
 }
 
@@ -153,28 +144,22 @@ internal fun DrawScope.drawKleinSlabBack(paint: KleinSlabPaint) {
     drawPath(paint.face.path, paint.face.color)
 }
 
-/** Bingkai di ATAS isi: Klein-rim 2 dp penuh (sorotan) atau bevel terang `#3B465C` atas-kiri 1,5 dp + gelap `#05070B` bawah-kanan 2 dp; separuh dalam garis (klip wajah). */
+/**
+ * Bingkai di ATAS isi, ukuran dan warna dari [ReliefFrame] tingkatnya: bevel terang atas-kiri 1,5 dp + gelap bawah-kanan 2 dp (netral
+ * `#3C4454` / `#050608`, atau aksen: bibir Klein-rim / dinding Klein-wall); separuh dalam garis (klip wajah).
+ */
 internal fun DrawScope.drawKleinSlabFrame(paint: KleinSlabPaint, unit: Float) {
+    val frame = paint.frame
     clipPath(paint.face.path) {
-        if (paint.accentFrame) {
-            drawPath(
-                paint.face.path,
-                KleinPalette.KleinRim,
-                style = Stroke(width = KleinSpec.HERO_FRAME_DP * unit * 2f, join = StrokeJoin.Miter)
-            )
-        } else {
-            drawPath(paint.bevelLit, KleinPalette.BevelLight, style = Stroke(width = KleinSpec.BEVEL_LIT_DP * unit * 2f))
-            drawPath(paint.bevelDark, KleinPalette.Void, style = Stroke(width = KleinSpec.BEVEL_DARK_DP * unit * 2f))
-        }
+        drawPath(paint.bevelLit, KleinTone.color(frame.litRgb), style = Stroke(width = frame.litDp * unit * 2f))
+        drawPath(paint.bevelDark, KleinTone.color(frame.darkRgb), style = Stroke(width = frame.darkDp * unit * 2f))
     }
 }
 
-/** Pecahan ultramarine: ekstrusi + wajah Klein + bibir terang Klein-rim di sisi kiri-atas (bukan putih). */
+/** Pecahan ultramarine = lempeng aksen: ekstrusi + wajah Klein + bingkai aksen (bibir Klein-rim kiri-atas, dinding Klein-wall kanan-bawah; bukan putih). */
 internal fun DrawScope.drawKleinShard(paint: KleinSlabPaint, unit: Float) {
     drawKleinSlabBack(paint)
-    clipPath(paint.face.path) {
-        drawPath(paint.bevelLit, KleinPalette.KleinRim, style = Stroke(width = KleinSpec.BEVEL_LIT_DP * unit * 2f))
-    }
+    drawKleinSlabFrame(paint, unit)
 }
 
 private fun DrawScope.fillRect(color: Color, left: Float, top: Float, width: Float, height: Float) {
@@ -190,16 +175,20 @@ internal fun DrawScope.drawKleinRecess(r: KleinRect, base: Color, dark: Color, r
     fillRect(rim, r.right - rimPx, r.top, rimPx, r.height)
 }
 
-/** Sumur aktif navbar = kaset cekung berdasar Klein (panduan v5, `nb-calm-recessed-klein`) di dalam badan bar yang menyisakan ekstrusi. */
+/**
+ * Sumur aktif navbar = cekungan aksen mesin bersama ([ReliefRecessSpec.accent]: dasar Klein, border Klein-wall 2,5 dp + inset 5 dp, bibir Klein-rim 1,5 dp)
+ * di dalam badan bar yang menyisakan ekstrusi.
+ */
 internal fun DrawScope.drawKleinNavWell(left: Float, right: Float, insetY: Float, unit: Float) {
     val e = KleinSpec.NAV_EXTRUDE_DP * unit
     val top = insetY
     val bottom = size.height - e - insetY
     if (right - left <= 0f || bottom <= top) return
+    val recess = ReliefRecessSpec.accent(KleinPalette.Accent)
     drawKleinRecess(
         KleinRect(left, top, right, bottom),
-        KleinPalette.Klein, KleinPalette.KleinInset, KleinPalette.KleinRim,
-        5f * unit, KleinSpec.BEVEL_LIT_DP * unit * 0.75f
+        KleinPalette.Klein, KleinTone.color(recess.darkRgb), KleinTone.color(recess.rimRgb),
+        recess.darkDp * unit, recess.rimDp * unit
     )
 }
 
@@ -428,7 +417,10 @@ private fun cofferPainter(r: KleinRect, unit: Float): DrawScope.() -> Unit {
     val draw: DrawScope.() -> Unit = {
         fillRect(KleinPalette.Recess, r.left, r.top, r.width, r.height)
         clipRect(r.left, r.top, r.right, r.bottom) { drawPath(hatch, line, style = Stroke(width = unit)) }
-        drawKleinRecess(r, Color.Transparent, KleinPalette.Void, KleinPalette.Rim, 5f * unit, 1.5f * unit)
+        drawKleinRecess(
+            r, Color.Transparent, KleinPalette.Void, KleinPalette.Rim,
+            ReliefSpec.RECESS_INSET_DP * unit, ReliefSpec.RECESS_BORDER_RIM_DP * unit
+        )
     }
     return draw
 }
@@ -494,9 +486,11 @@ private fun etchPainter(mark: KleinMark, unit: Float): DrawScope.() -> Unit {
 }
 
 private fun groovePainter(r: KleinRect, unit: Float): DrawScope.() -> Unit {
+    val groove = ReliefSpec.GROOVE_HEIGHT_DP * unit
+    val lip = ReliefSpec.GROOVE_RIM_DP * unit
     val draw: DrawScope.() -> Unit = {
-        fillRect(KleinPalette.Void, r.left, r.top, r.width, 2f * unit)
-        fillRect(KleinPalette.Rim, r.left, r.top + 2f * unit, r.width, unit)
+        fillRect(KleinPalette.Void, r.left, r.top, r.width, groove)
+        fillRect(KleinPalette.Rim, r.left, r.top + groove, r.width, lip)
     }
     return draw
 }
@@ -504,7 +498,7 @@ private fun groovePainter(r: KleinRect, unit: Float): DrawScope.() -> Unit {
 /**
  * Tata letak latar (murni): kanvas basalt datar (50%) + SATU jendela sumur kawat titik-lenyap asimetris di zona atas (panel cekung
  * berbibir rim di tepi bawah), pecahan ultramarine di talang tepi, tanda silang grid, bintik berpasir. Sumur TIDAK menutup seluruh layar
- * (v5: kanvas `#12161F` harus tampak agar bayangan `#05070B` punya ruang kontras).
+ * (v5: kanvas [ReliefTone.CANVAS_BG] harus tampak agar bayangan [ReliefTone.CAVITY_DEEP] punya ruang kontras).
  */
 internal object KleinBackdropGeometry {
     const val WELL_HEIGHT_FRACTION = 0.42f
@@ -585,7 +579,8 @@ internal fun DrawScope.drawKleinBackdrop(paint: KleinBackdropPaint, unit: Float)
     drawRect(KleinPalette.Basalt)
     drawKleinWell(paint.well, KleinPalette.KleinRim.copy(alpha = 0.45f), unit * KleinSpec.HAIRLINE_DP)
     // Bibir bawah jendela cekung = rim light (panduan v5 3.B.3): pemisah tepi agar cekungan terbaca di atas kanvas.
-    fillRect(KleinPalette.Rim, 0f, paint.wellBottom - 1.5f * unit, size.width, 1.5f * unit)
+    val lip = ReliefSpec.RECESS_BORDER_RIM_DP * unit
+    fillRect(KleinPalette.Rim, 0f, paint.wellBottom - lip, size.width, lip)
     for (shard in paint.shards) drawKleinShard(shard, unit)
     drawPath(paint.crosses, KleinPalette.Alabaster.copy(alpha = 0.16f), style = Stroke(width = unit))
     drawPoints(paint.specks, PointMode.Points, KleinPalette.Alabaster.copy(alpha = 0.05f), strokeWidth = 1.5f * unit, cap = StrokeCap.Round)

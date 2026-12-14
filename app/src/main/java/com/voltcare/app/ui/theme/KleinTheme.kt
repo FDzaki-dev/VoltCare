@@ -21,26 +21,28 @@ import kotlin.math.roundToInt
 
 /**
  * Tema Neo-Brutalist Klein, CALM DARK EDITION V5 (panduan `Paket_Lengkap_Neo_Brutalist_Klein-v5.txt`; Batch 1.0.79 menyetel ulang
- * palet v4 yang terlalu silau): latar Deep Basalt Slate `#12161F` (50%), lempeng timbul Elevated Graphite Concrete `#1B212E`, dasar
- * cekung Recessed Obsidian Well `#0B0E14`, Architectural Klein Blue `#1B3B96` (30%: blok padat, ekstrusi, kaset, sumur navbar),
+ * palet v4 yang terlalu silau): Architectural Klein Blue `#1B3B96` (30%: blok padat, ekstrusi aksen, kaset, sumur navbar),
  * Soft Alabaster Mist `#CBD5E1` (teks utama/struktur) + Muted Steel `#94A3B8` (teks sekunder), Frost Glacier Blue `#67B7DC` (aksen 5%).
- * Relief GANDA anti-kamufase: timbul +Z = bevel atas-kiri `#3B465C` + tumpukan ekstrusi padat gelap -> Klein -> garis pemisah luar
- * `#2D3648`; cekung -Z = dasar lebih gelap dari kanvas + bayangan dalam `#05070B` atas-kiri + rim light bawah-kanan. Cahaya pahat
- * tunggal dari KIRI-ATAS. Berkas ini MURNI (tanpa `android.graphics`): palet, skema M3, tipografi, tuas spesifikasi, bentuk sudut
- * potong 45 derajat, metadata, anggaran keterbacaan. Pelukis ada di `KleinRelief.kt` dan `KleinWell.kt`; wiring di `KleinWiring.kt`.
+ * Sejak Batch 1.0.81 tangga luminansi netral (kanvas `#14171F`, lempeng timbul `#1D222D`, dasar cekung `#0C0E12`, rongga `#050608`) dan
+ * garis relief (bevel `#3C4454`, kunci tepi `#2C3340`, dinding `#080A0E`) BUKAN milik Klein lagi: nilainya diambil dari mesin kedalaman bersama
+ * ([ReliefTone] di `ReliefEngine.kt`, spesifikasi `Modular_3D_Relief_Engine_Spec`); Klein hanya memasok tiga slot aksen ([KleinPalette.Accent]).
+ * Relief GANDA anti-kamufase: timbul +Z = bevel atas-kiri + dinding ekstrusi padat + garis kunci luar; cekung -Z = dasar lebih gelap dari
+ * kanvas + bayangan dalam atas-kiri + rim light bawah-kanan. Cahaya pahat tunggal dari KIRI-ATAS. Berkas ini MURNI (tanpa `android.graphics`):
+ * palet, skema M3, tipografi, tuas spesifikasi, bentuk sudut potong 45 derajat, metadata, anggaran keterbacaan. Pelukis ada di
+ * `KleinRelief.kt` dan `KleinWell.kt`; wiring di `KleinWiring.kt`.
  *
  * Pantangan (dipagari tes): tanpa putih murni/silau, tanpa blur/gradien/shader/bayangan lunak, sudut 0 px atau potong miring.
  */
 internal object KleinTone {
-    // Rongga & latar (gelap -> terang), semuanya dari panduan v5.
-    const val VOID = 0x05070B // Void Cavity Shadow: bayangan terdalam (atas-kiri cekungan, bibir bawah-kanan timbul)
-    const val WALL_DARK = 0x080A10 // Extrude Wall Dark: dinding ekstrusi pada blok beton
-    const val RECESS = 0x0B0E14 // Recessed Obsidian Well: dasar cekungan
-    const val BASE = 0x12161F // Deep Basalt Slate: kanvas utama
-    const val SLATE = 0x1B212E // Elevated Graphite Concrete: lempeng timbul
-    const val SLATE_HIGH = 0x242B3B // antara lempeng dan rim: dialog/menu (M3 surfaceContainerHigh)
-    const val RIM = 0x2D3648 // Cavity Rim Light: bibir bawah-kanan cekungan, garis pemisah luar ekstrusi
-    const val BEVEL_LIGHT = 0x3B465C // Bevel Top/Left: bibir cahaya dingin atas-kiri timbul
+    // Rongga & latar (gelap -> terang): tangga luminansi + garis relief = token mesin bersama [ReliefTone] (Batch 1.0.81).
+    const val VOID = ReliefTone.CAVITY_DEEP // Void Cavity Shadow: bayangan terdalam (atas-kiri cekungan, bibir bawah-kanan timbul)
+    const val WALL_DARK = ReliefTone.EXTRUDE_WALL // Extrude Wall Dark: dinding ekstrusi pada blok beton
+    const val RECESS = ReliefTone.RECESSED_BG // Recessed Obsidian Well: dasar cekungan
+    const val BASE = ReliefTone.CANVAS_BG // Deep Basalt Slate: kanvas utama
+    const val SLATE = ReliefTone.RAISED_BG // Elevated Graphite Concrete: lempeng timbul
+    const val SLATE_HIGH = 0x242B3B // antara lempeng dan rim: dialog/menu (M3 surfaceContainerHigh; bukan token mesin)
+    const val RIM = ReliefTone.RIM_SEPARATOR // Cavity Rim Light: bibir bawah-kanan cekungan, garis kunci luar ekstrusi
+    const val BEVEL_LIGHT = ReliefTone.BEVEL_LIGHT // Bevel Top/Left: bibir cahaya dingin atas-kiri timbul
 
     // Klein kalem.
     const val KLEIN_BORDER = 0x0C1B4D
@@ -111,6 +113,9 @@ internal object KleinPalette {
     val Frost = KleinTone.color(KleinTone.FROST)
     val Muted = KleinTone.color(KleinTone.MUTED)
     val Alabaster = KleinTone.color(KleinTone.ALABASTER)
+
+    /** Slot aksen Klein untuk mesin kedalaman bersama: aksen = Klein, dinding = Klein Extrude Wall, bibir = Klein Rim Highlight (RGB `Int`, bukan [Color]). */
+    val Accent = ReliefAccent(KleinTone.KLEIN, KleinTone.KLEIN_WALL, KleinTone.KLEIN_RIM)
 }
 
 /**
@@ -187,15 +192,15 @@ internal object KleinSpec {
     const val BORDER_DP = 2f
     const val SHADOW_OFFSET_DP = 4f
 
-    // Ekstrusi lempeng timbul (tumpukan padat; panduan v5 3.A): biasa = 3 dp gelap + 2 dp Klein + 1 dp garis pemisah luar (6); sorotan = 3 + 3 + 1 (7).
-    const val PLAIN_EXTRUDE_DP = 6f
-    const val HERO_EXTRUDE_DP = 7f
-    const val NAV_EXTRUDE_DP = 4f
+    // Ekstrusi lempeng timbul (Batch 1.0.81: ukuran dari mesin bersama [ReliefSpec]): biasa = 4 dp dinding netral + 1 dp kunci luar (5);
+    // sorotan = 3 dp dinding Klein + 1 dp kunci (4); badan navbar = tombol taktil 2 dp + 1 dp kunci (3).
+    const val PLAIN_EXTRUDE_DP = ReliefSpec.SLAB_EXTRUDE_DP
+    const val HERO_EXTRUDE_DP = ReliefSpec.ACCENT_SLAB_EXTRUDE_DP
+    const val NAV_EXTRUDE_DP = ReliefSpec.PUSH_EXTRUDE_DP
 
-    // Bingkai: bevel kartu biasa (terang atas-kiri 1,5 dp, gelap bawah-kanan 2 dp), bingkai Klein-rim kartu sorotan 2 dp.
-    const val BEVEL_LIT_DP = 1.5f
-    const val BEVEL_DARK_DP = 2f
-    const val HERO_FRAME_DP = 2f
+    // Bingkai: bevel terang atas-kiri 1,5 dp dan gelap bawah-kanan 2 dp (netral di kartu biasa, Klein-rim/Klein-wall di kartu sorotan).
+    const val BEVEL_LIT_DP = ReliefSpec.BEVEL_LIT_DP
+    const val BEVEL_DARK_DP = ReliefSpec.BEVEL_DARK_DP
 
     // Lubang bekisting 6 dp di empat sudut; hanya pada lempeng cukup besar.
     const val TIE_HOLE_DP = 6f

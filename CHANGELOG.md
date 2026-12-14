@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.81] - 2026-12-14
+### Changed
+- Mesin kedalaman (relief 3D) dirombak menjadi mesin BERSAMA agnostik tema sesuai `Modular_3D_Relief_Engine_Spec`: tangga luminansi baru (rongga `#050608`, dasar cekung `#0C0E12`, kanvas `#14171F`, lempeng timbul `#1D222D`; selisih antaranak tangga >= 4% lightness), bevel `#3C4454`, garis kunci tepi `#2C3340`, dinding ekstrusi `#080A0E`. Klein kini hanya memasok slot aksen (Klein / Klein-wall / Klein-rim).
+- Lempeng timbul: 4 dp dinding netral + 1 dp garis kunci (5 dp); kartu sorotan = lempeng aksen 3 dp dinding Klein + 1 kunci (4 dp) dengan bingkai berarah (bibir Klein-rim kiri-atas, Klein-wall kanan-bawah); badan navbar = tombol taktil 3 dp; sumur navbar = cekungan aksen (border 2,5 + inset 5 dp, bibir 1,5 dp). Pecahan ultramarine memakai bingkai aksen yang sama.
+### Added
+- `ReliefEngine.kt` (murni, tanpa Compose): `ReliefTone`, `ReliefAccent`, `ReliefSpec`, `ReliefTier` (lempeng/lempeng aksen/tombol), `ReliefRecessSpec`, `ReliefPush`, `ReliefTypography`, `ReliefLadder` + `ReliefEngineTest` (15 tes JVM).
+### Note
+- VERIFIED di sesi: engine + 15 tes lulus (kotlinc 2.2.21, JVM); kontras palet baru dihitung. NOT VERIFIED: kompilasi/tes Klein di CI run 81 dan tampilan di perangkat (sesi tanpa jar Compose). Batch 1.0.80 juga belum diverifikasi CI.
+
 ## [v1.0.58-batch1.0.80] - 2026-12-14
 ### Changed
 - Dashboard didesain ulang agar tenang dan terbaca sekali pandang: hero = satu kartu dengan cincin level besar bertik (bezel 50 tik) + ringkasan Status | estimasi; Kondisi Baterai = satu kartu grid 2x2 + baris Siklus Charge (sebelumnya 5 kartu terpisah); Aksi Cepat = dua ubin berdampingan (Tes Baterai, Kalibrasi). Label bagian dihapus, jarak antar-blok lebih lega, kartu saran tetap muncul hanya bila perlu. Wash hero kini translusen juga di tema Klein.
