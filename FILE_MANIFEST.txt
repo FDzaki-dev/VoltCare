@@ -96,3 +96,4 @@ Batch 1.0.79 (diubah): ui/theme/{KleinTheme,KleinWell,KleinRelief,KleinWiring,Th
 Batch 1.0.80 (baru): ui/screens/settings/SettingsScreen.kt; (diubah): ui/screens/dashboard/DashboardScreen.kt, navigation/NavGraph.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.81 (baru): ui/theme/ReliefEngine.kt, test/.../ReliefEngineTest.kt; (diubah): ui/theme/{KleinTheme,KleinWell,KleinRelief}.kt, test/.../KleinThemeTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.82 (diubah): ui/theme/{ReliefEngine,KleinRelief,KleinWiring}.kt, ui/screens/dashboard/DashboardScreen.kt, test/.../{ReliefEngineTest,KleinThemeTest}.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
+Batch 1.0.83 (baru): ui/theme/ReliefThemes.kt, test/.../ReliefThemesTest.kt; (diubah): test/.../KleinThemeTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt

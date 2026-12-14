@@ -25,8 +25,10 @@ import com.voltcare.app.ui.theme.KleinVariety
 import com.voltcare.app.ui.theme.KleinWell
 import com.voltcare.app.ui.theme.KleinWellGeometry
 import com.voltcare.app.ui.theme.KleinWellStyle
+import com.voltcare.app.ui.theme.ReliefFamilies
 import com.voltcare.app.ui.theme.ReliefLadder
 import com.voltcare.app.ui.theme.ReliefPush
+import com.voltcare.app.ui.theme.ReliefText
 import com.voltcare.app.ui.theme.ReliefTone
 import com.voltcare.app.ui.theme.VcThemeId
 import org.junit.Assert.assertEquals
@@ -523,6 +525,29 @@ class KleinThemeTest {
         assertEquals(KleinTone.KLEIN_WALL, accent.wall)
         assertEquals(KleinTone.KLEIN_RIM, accent.rim)
         assertTrue("bibir aksen lebih terang dari dinding aksen", contrast(accent.rim, KleinTone.VOID) > contrast(accent.wall, KleinTone.VOID))
+    }
+
+    @Test
+    fun keluargaKleinDiMesinTemaSamaPersisDenganKleinTone() {
+        val k = ReliefFamilies.KLEIN
+        assertEquals(KleinTone.KLEIN, k.accent.accent)
+        assertEquals(KleinTone.KLEIN_WALL, k.accent.wall)
+        assertEquals(KleinTone.KLEIN_RIM, k.accent.rim)
+        assertEquals(KleinTone.KLEIN_HOVER, k.hover)
+        assertEquals(KleinTone.KLEIN_INSET, k.inset)
+        assertEquals(KleinTone.KLEIN_BORDER, k.border)
+        assertEquals(KleinTone.KLEIN_ETCH, k.etch)
+        assertEquals(KleinTone.KLEIN_ETCH_DARK, k.etchDark)
+        assertEquals(KleinTone.FROST, k.secondary)
+        assertEquals(KleinMeta.KEY, k.key)
+        assertEquals(KleinMeta.LABEL, k.label)
+        assertEquals(KleinMeta.TAGLINE, k.tagline)
+        assertEquals(KleinMeta.SWATCH_ARGB, k.swatchArgb)
+        assertEquals(KleinWellStyle.RAMP.toList(), k.wellRamp)
+        assertEquals(KleinTone.ALABASTER, ReliefText.PRIMARY)
+        assertEquals(KleinTone.MUTED, ReliefText.MUTED)
+        assertEquals(KleinTone.SLATE_HIGH, ReliefText.SURFACE_HIGH)
+        assertEquals(KleinReadability.ACCENT_WASH, ReliefText.WASH, 0f)
     }
 
     @Test

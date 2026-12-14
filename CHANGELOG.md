@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.83] - 2026-12-14
+### Added
+- Fondasi tiga tema relief baru memakai mesin kedalaman bersama (FASE 1/2, belum tampil di app): `ReliefThemes.kt` murni dengan keluarga warna `ReliefFamilies.BURGUNDY` (burgundy anggur + mawar), `EMERALD` (zamrud hutan + mint), `MONOCHROME` (baja abu-abu tanpa rona) dan `KLEIN` (cermin nilai Klein lama); tiap keluarga = slot aksen mesin + hover/inset/border/ukiran, aksen sekunder berkontras teks, rampa sumur 7 nada, kotak pratinjau, kunci unik `relief_burgundy`/`relief_emerald`/`relief_mono`.
+- `ReliefThemesTest` (14 tes): anggaran kontras per tema (teks utama di blok aksen >= 4,5:1; teks sekunder di blok >= 3:1 dan di dinding/rampa sumur >= 4,5:1; aksen sekunder >= 4,5:1 di lempeng/dialog/rim/kanvas; wash 14% >= 4,5:1), urutan luminansi turunan aksen, rampa sumur menurun, metadata unik, rumus netral mesin identik antar tema, berkas murni.
+- `KleinThemeTest`: kunci kesamaan `ReliefFamilies.KLEIN` dengan `KleinTone`.
+### Note
+- Tema lama (Klasik, Glass Burgundy, Cosmic Orange) dan tampilan Klein TIDAK berubah. VERIFIED di sesi: mesin + 31 tes lulus di JVM (kotlinc 2.2.21). NOT VERIFIED: tes Klein di CI run 83 dan seluruh tampilan (wiring = FASE 2/2).
+
 ## [v1.0.58-batch1.0.82] - 2026-12-14
 ### Added
 - Tombol dorong taktil tema Klein (spesifikasi relief primitif [4]): `KleinPushButton` + `Modifier.kleinPushBody`. Diam = timbul plat Klein dengan ekstrusi 3 dp; ditekan = bergeser 3 dp ke kanan-bawah (rata permukaan) dan berubah cekung (sisi atas-kiri gelap 5 dp, bibir terang bawah-kanan); isi ikut bergeser, tata letak tidak melompat. Nonaktif = separuh transparan tanpa respons tekan.
