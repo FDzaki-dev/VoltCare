@@ -54,7 +54,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.voltcare.app.ui.theme.KleinTone
 import com.voltcare.app.ui.theme.LocalReliefFamily
+import com.voltcare.app.ui.theme.ReliefFamilies
+import com.voltcare.app.ui.theme.ReliefFamily
+import com.voltcare.app.ui.theme.ReliefText
 import com.voltcare.app.ui.theme.drawKleinNavWell
 import com.voltcare.app.ui.theme.kleinNavBody
 import com.voltcare.app.ui.theme.vcIsCosmic
@@ -167,6 +171,32 @@ private val KleinNavColors = DepthNavColors(
     active = Color(0xFFCBD5E1)
 )
 
+/**
+ * Batch 1.0.85: palet navbar tiap keluarga relief dari fondasi + slot aksennya (badan = lempeng timbul keluarga, rim = bibir/rongga keluarga, sumur = aksen
+ * keluarga). Klein memakai [KleinNavColors] persis seperti sebelumnya.
+ */
+private fun reliefNavColors(family: ReliefFamily): DepthNavColors {
+    if (family === ReliefFamilies.KLEIN) return KleinNavColors
+    val f = family.foundation
+    val body = KleinTone.color(f.raised)
+    val well = KleinTone.color(family.accent.accent)
+    return DepthNavColors(
+        bodyStart = body,
+        bodyEnd = body,
+        rimDark = KleinTone.color(f.cavity),
+        rimLight = KleinTone.color(f.bevelLight),
+        wellTop = well,
+        wellBottom = well,
+        wellShadow = KleinTone.color(family.inset),
+        wellRing = KleinTone.color(family.border),
+        wellLip = KleinTone.color(family.accent.rim),
+        idle = KleinTone.color(ReliefText.MUTED),
+        active = KleinTone.color(ReliefText.PRIMARY)
+    )
+}
+
+private val ReliefNavPalettes: Map<ReliefFamily, DepthNavColors> = ReliefFamilies.ALL.associateWith { reliefNavColors(it) }
+
 private val BAR_PAD_H = 12.dp
 private val BAR_PAD_V = 8.dp
 private val ITEM_PAD_V = 6.dp
@@ -207,7 +237,7 @@ fun DepthNavBar(
     val colors = when {
         vcIsGlass() -> GlassNavColors
         vcIsCosmic() -> CosmicNavColors
-        klein -> KleinNavColors
+        klein -> ReliefNavPalettes[reliefFamily] ?: KleinNavColors
         else -> SlateNavColors
     }
 
@@ -261,7 +291,7 @@ fun DepthNavBar(
             }
             .then(
                 if (klein) {
-                    Modifier.kleinNavBody()
+                    Modifier.kleinNavBody(reliefFamily)
                 } else {
                     Modifier.shadow(8.dp, RoundedCornerShape(50), ambientColor = Color.Black, spotColor = Color.Black)
                 }

@@ -3,9 +3,10 @@ package com.voltcare.app.ui.theme
 /**
  * Batch 1.0.83 (tema relief BARU, FASE 1/2 = token murni): keluarga warna untuk tema yang memakai mesin kedalaman bersama
  * ([ReliefEngine.kt]). Berkas ini MURNI (RGB `Int`, daftar, string; tanpa Compose/`android.graphics`) supaya anggaran kontras tiap tema
- * diuji di JVM (`ReliefThemesTest`). Tangga luminansi netral ([ReliefTone]) dan warna teks ([ReliefText]) DIBAGI semua tema; satu-satunya
- * yang berbeda antar tema relief adalah keluarga aksen ([ReliefFamily]): tiga slot mesin ([ReliefAccent]) + turunan (hover, inset, border,
- * ukiran, aksen sekunder berkontras teks, rampa sumur). Tema lama (Klasik, Glass Burgundy, Cosmic Orange) TIDAK memakai berkas ini.
+ * diuji di JVM (`ReliefThemesTest`). Warna teks ([ReliefText]) DIBAGI semua tema. Batch 1.0.85 (identitas tema FASE 1/2): tiap keluarga
+ * ([ReliefFamily]) kini punya fondasi netral sendiri ([ReliefFoundation]: tangga luminansi + garis pemisah berona tema) dan siluet sendiri
+ * ([ReliefSilhouette]: tata bahasa potongan sudut lempeng), selain tiga slot aksen ([ReliefAccent]) + turunan (hover, inset, border,
+ * ukiran, aksen sekunder berkontras teks, rampa sumur). Klein tetap = nilai lama. Tema lama (Klasik, Glass Burgundy, Cosmic Orange) TIDAK memakai berkas ini.
  *
  * Aturan angka (diverifikasi tes): blok aksen memuat teks utama [ReliefText.PRIMARY] >= 4,5:1 dan teks sekunder [ReliefText.MUTED] >= 3:1;
  * dinding aksen memuat teks sekunder >= 4,5:1 (titik halftone/dinding sumur); aksen sekunder dan bibir aksen yang dijadikan wash kartu
@@ -19,10 +20,19 @@ internal object ReliefText {
 }
 
 /**
+ * Siluet (bentuk) lempeng satu tema relief; geometri poligonnya di `KleinOutlineGeometry` (`KleinTheme.kt`).
+ *  - [KLEIN_BITE]: gigitan persegi kiri-atas + potongan 45 derajat kanan-bawah (Klein, bentuk lama).
+ *  - [DECO_STEP]: sudut kanan-atas dan kiri-bawah berundak dua anak tangga (art-deco).
+ *  - [GEM_CUT]: delapan sisi, keempat sudut dipotong (potongan besar kiri-atas/kanan-bawah, kecil di dua sudut lain).
+ *  - [FOLDER_TAB]: tab map di kiri-atas, sisanya turun; plat kecil = satu potongan kanan-atas.
+ */
+internal enum class ReliefSilhouette { KLEIN_BITE, DECO_STEP, GEM_CUT, FOLDER_TAB }
+
+/**
  * Keluarga warna satu tema relief. [accent] = tiga slot mesin (blok, dinding ekstrusi, bibir pantul); [hover] = blok saat disorot;
  * [inset]/[border]/[etch]/[etchDark] = turunan gelap blok untuk cekungan dan ukiran; [secondary] = aksen terang berkontras teks (peran
- * `primary` skema warna); [wellRamp] = 7 nada sumur dari terang (dinding aksen) ke [ReliefTone.CAVITY_DEEP]; [swatchArgb] = tiga kotak
- * pratinjau pemilih tema.
+ * `primary` skema warna); [wellRamp] = 7 nada sumur dari terang (dinding aksen) ke [ReliefFoundation.cavity] keluarga; [swatchArgb] = tiga kotak
+ * pratinjau pemilih tema; [foundation] = tangga netral + garis pemisah; [silhouette] = bentuk lempeng/plat/navbar.
  */
 internal class ReliefFamily(
     val key: String,
@@ -36,7 +46,9 @@ internal class ReliefFamily(
     val etchDark: Int,
     val secondary: Int,
     val wellRamp: List<Int>,
-    val swatchArgb: List<Long>
+    val swatchArgb: List<Long>,
+    val foundation: ReliefFoundation,
+    val silhouette: ReliefSilhouette
 )
 
 internal object ReliefFamilies {
@@ -58,13 +70,15 @@ internal object ReliefFamilies {
         etchDark = 0x081338,
         secondary = 0x67B7DC,
         wellRamp = listOf(0x102463, 0x0E2059, 0x0C1B4D, 0x0A1640, 0x08112F, 0x060B1B, ReliefTone.CAVITY_DEEP),
-        swatchArgb = swatch(0x1B3B96, 0x67B7DC)
+        swatchArgb = swatch(0x1B3B96, 0x67B7DC),
+        foundation = ReliefFoundation.KLEIN,
+        silhouette = ReliefSilhouette.KLEIN_BITE
     )
 
     val BURGUNDY = ReliefFamily(
         key = "relief_burgundy",
         label = "Relief Burgundy",
-        tagline = "Basalt gelap kalem, burgundy anggur tertahan, relief timbul dan cekung 3D tegas",
+        tagline = "Fondasi anggur gelap, burgundy tertahan, sudut berundak art-deco, relief timbul dan cekung 3D",
         accent = ReliefAccent(0x7D2447, 0x4F192F, 0xD0587A),
         hover = 0x943355,
         inset = 0x411528,
@@ -72,29 +86,40 @@ internal object ReliefFamilies {
         etch = 0x46162A,
         etchDark = 0x230E18,
         secondary = 0xF09AB0,
-        wellRamp = listOf(0x4F192F, 0x411528, 0x351221, 0x290F1B, 0x1D0C14, 0x11090E, ReliefTone.CAVITY_DEEP),
-        swatchArgb = swatch(0x7D2447, 0xF09AB0)
+        wellRamp = listOf(0x4F192F, 0x411528, 0x351221, 0x290F1B, 0x1D0C14, 0x11090E, 0x080405),
+        swatchArgb = swatch(0x7D2447, 0xF09AB0),
+        foundation = ReliefFoundation(
+            cavity = 0x080405, recessed = 0x15090D, canvas = 0x240F15, raised = 0x33161E, raisedHigh = 0x421C27,
+            bevelLight = 0x642B3B, rim = 0x4B202C, wall = 0x0E0608, etchShadow = 0x040202
+        ),
+        silhouette = ReliefSilhouette.DECO_STEP
     )
 
     val EMERALD = ReliefFamily(
         key = "relief_emerald",
         label = "Relief Emerald",
-        tagline = "Basalt gelap kalem, zamrud hutan tertahan, relief timbul dan cekung 3D tegas",
+        tagline = "Fondasi hutan malam, zamrud tertahan, potongan permata delapan sisi, relief timbul dan cekung 3D",
         accent = ReliefAccent(0x0B5A43, 0x093A2D, 0x3FBF94),
         hover = 0x126649,
         inset = 0x083026,
         border = 0x072820,
         etch = 0x083328,
         etchDark = 0x061B17,
-        secondary = 0x6CD3AA,
-        wellRamp = listOf(0x093A2D, 0x083026, 0x072820, 0x06201A, 0x061714, 0x060E0E, ReliefTone.CAVITY_DEEP),
-        swatchArgb = swatch(0x0B5A43, 0x6CD3AA)
+        secondary = 0x66CBA3,
+        wellRamp = listOf(0x093A2D, 0x083026, 0x072820, 0x06201A, 0x061714, 0x060E0E, 0x050706),
+        swatchArgb = swatch(0x0B5A43, 0x66CBA3),
+        // Rona fondasi hijau sengaja tipis: hijau berkecerahan sama lebih terang, dan anggaran kontras teks sekunder di wash status hijau mengikatnya.
+        foundation = ReliefFoundation(
+            cavity = 0x050706, recessed = 0x0A0C0B, canvas = 0x141817, raised = 0x1E2522, raisedHigh = 0x2A3531,
+            bevelLight = 0x404F4A, rim = 0x303B38, wall = 0x090B0B, etchShadow = 0x020303
+        ),
+        silhouette = ReliefSilhouette.GEM_CUT
     )
 
     val MONOCHROME = ReliefFamily(
         key = "relief_mono",
         label = "Relief Monokrom",
-        tagline = "Basalt gelap kalem, baja abu-abu tanpa rona, relief timbul dan cekung 3D tegas",
+        tagline = "Fondasi grafit tanpa rona, baja abu-abu, tab map industrial, relief timbul dan cekung 3D",
         accent = ReliefAccent(0x434C5A, 0x2B313B, 0x8896AB),
         hover = 0x525C6B,
         inset = 0x242931,
@@ -102,8 +127,13 @@ internal object ReliefFamilies {
         etch = 0x262C34,
         etchDark = 0x14181C,
         secondary = 0xAAB9CE,
-        wellRamp = listOf(0x2B313B, 0x242931, 0x1E2229, 0x181B21, 0x121418, 0x0B0D10, ReliefTone.CAVITY_DEEP),
-        swatchArgb = swatch(0x434C5A, 0xAAB9CE)
+        wellRamp = listOf(0x2B313B, 0x242931, 0x1E2229, 0x181B21, 0x121418, 0x0B0D10, 0x060606),
+        swatchArgb = swatch(0x434C5A, 0xAAB9CE),
+        foundation = ReliefFoundation(
+            cavity = 0x060606, recessed = 0x0D0D0D, canvas = 0x191919, raised = 0x242424, raisedHigh = 0x2F2F2F,
+            bevelLight = 0x474747, rim = 0x363636, wall = 0x0A0A0A, etchShadow = 0x030303
+        ),
+        silhouette = ReliefSilhouette.FOLDER_TAB
     )
 
     /** Urutan = urutan tampil di pemilih tema (Klein tetap pertama). */

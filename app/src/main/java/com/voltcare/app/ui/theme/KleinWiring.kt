@@ -71,7 +71,8 @@ internal fun Modifier.kleinBackdropLayer(family: ReliefFamily): Modifier = drawW
  * Lempeng beton timbul (+Z) di belakang isi kartu: dinding ekstrusi padat di kanan-bawah, wajah Elevated Graphite berbentuk gigitan + potongan
  * 45 derajat, ornamen cekung bervariasi (0-2 per kartu dari [seed]), lubang bekisting; bingkai digambar DI ATAS isi. [accent] != null =
  * kartu sorotan (ekstrusi 4 dp, bingkai aksen bibir/dinding tema, wash aksen 14%). Ukuran node = wajah + ekstrusi (pemanggil memberi padding akhir/bawah).
- * [family] = keluarga warna tema relief aktif (ornamen dan bingkai aksen; Batch 1.0.84).
+ * [family] = keluarga warna tema relief aktif (ornamen dan bingkai aksen; Batch 1.0.84). Batch 1.0.85: wajah, dinding netral, bibir, lubang bekisting, dan
+ * ornamen memakai fondasi keluarga ([ReliefFamily.foundation]), dan siluet wajah mengikuti [ReliefFamily.silhouette].
  */
 internal fun Modifier.kleinSlab(accent: Color?, seed: Int, family: ReliefFamily): Modifier {
     val tier = if (accent != null) KleinSlabTier.HERO else KleinSlabTier.PLAIN
@@ -84,20 +85,21 @@ internal fun Modifier.kleinSlab(accent: Color?, seed: Int, family: ReliefFamily)
             onDrawBehind {}
         } else {
             val points = KleinOutlineGeometry.polygon(
-                KleinShapeKind.CARD, faceW, faceH, unit, layoutDirection == LayoutDirection.Rtl
+                KleinShapeKind.CARD, faceW, faceH, unit, layoutDirection == LayoutDirection.Rtl, family.silhouette
             )
+            val slate = KleinTone.color(family.foundation.raised)
             val faceColor = if (accent != null) {
-                accent.copy(alpha = KleinReadability.ACCENT_WASH).compositeOver(KleinPalette.Slate)
+                accent.copy(alpha = KleinReadability.ACCENT_WASH).compositeOver(slate)
             } else {
-                KleinPalette.Slate
+                slate
             }
-            val paint = kleinSlabPaint(points, tier, faceColor, unit, family.accent)
+            val paint = kleinSlabPaint(points, tier, faceColor, unit, family.accent, family.foundation)
             val ties = KleinTies.rects(faceW, faceH, unit)
             val painters = KleinVariety.pick(seed, faceW, faceH, unit).map { kleinMarkPainter(it, unit, family) }
             onDrawWithContent {
                 drawKleinSlabBack(paint)
                 for (painter in painters) painter(this)
-                drawKleinTies(ties, unit)
+                drawKleinTies(ties, unit, family)
                 drawContent()
                 drawKleinSlabFrame(paint, unit)
             }
@@ -121,14 +123,17 @@ internal fun KleinCard(
         modifier = modifier
             .kleinSlab(accent, seed, family)
             .absolutePadding(right = tier.extrudeDp.dp, bottom = tier.extrudeDp.dp)
-            .clip(KleinShapes.Card)
+            .clip(KleinShapes.of(KleinShapeKind.CARD, family.silhouette))
             .then(inner),
         content = content
     )
 }
 
-/** Badan navbar Klein: lempeng berpotongan diagonal (plat) + ekstrusi Klein 3 dp + bevel; sumur aktif digambar terpisah (`drawKleinNavWell`). */
-internal fun Modifier.kleinNavBody(): Modifier = drawWithCache {
+/**
+ * Badan navbar relief: lempeng plat berbentuk siluet [family] + ekstrusi 3 dp + bevel; sumur aktif digambar terpisah (`drawKleinNavWell`).
+ * Bawaan = keluarga Klein (Batch 1.0.85: parameter [family] baru).
+ */
+internal fun Modifier.kleinNavBody(family: ReliefFamily = ReliefFamilies.KLEIN): Modifier = drawWithCache {
     val unit = density
     val extrude = KleinSlabTier.NAV.extrudeDp.dp.roundToPx().toFloat()
     val faceW = size.width - extrude
@@ -136,8 +141,9 @@ internal fun Modifier.kleinNavBody(): Modifier = drawWithCache {
     if (faceW <= 0f || faceH <= 0f) {
         onDrawBehind {}
     } else {
-        val points = KleinOutlineGeometry.polygon(KleinShapeKind.PLATE, faceW, faceH, unit, false)
-        val paint = kleinSlabPaint(points, KleinSlabTier.NAV, KleinPalette.Slate, unit)
+        val points = KleinOutlineGeometry.polygon(KleinShapeKind.PLATE, faceW, faceH, unit, false, family.silhouette)
+        val face = KleinTone.color(family.foundation.raised)
+        val paint = kleinSlabPaint(points, KleinSlabTier.NAV, face, unit, family.accent, family.foundation)
         onDrawBehind {
             drawKleinSlabBack(paint)
             drawKleinSlabFrame(paint, unit)
@@ -164,9 +170,11 @@ internal fun Modifier.kleinPushBody(pressed: Boolean, family: ReliefFamily): Mod
         onDrawBehind {}
     } else {
         val points = KleinOutlineGeometry.polygon(
-            KleinShapeKind.PLATE, faceW, faceH, unit, layoutDirection == LayoutDirection.Rtl
+            KleinShapeKind.PLATE, faceW, faceH, unit, layoutDirection == LayoutDirection.Rtl, family.silhouette
         )
-        val paint = kleinSlabPaint(points, KleinSlabTier.BUTTON, KleinTone.color(family.accent.accent), unit, family.accent)
+        val paint = kleinSlabPaint(
+            points, KleinSlabTier.BUTTON, KleinTone.color(family.accent.accent), unit, family.accent, family.foundation
+        )
         val state = ReliefPush.state(pressed)
         val shift = state.translateDp * unit
         onDrawWithContent {

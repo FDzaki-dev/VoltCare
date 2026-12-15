@@ -17,6 +17,7 @@ import com.voltcare.app.ui.theme.KleinRect
 import com.voltcare.app.ui.theme.KleinPolygons
 import com.voltcare.app.ui.theme.KleinSegments
 import com.voltcare.app.ui.theme.KleinShapeKind
+import com.voltcare.app.ui.theme.KleinShapes
 import com.voltcare.app.ui.theme.KleinSide
 import com.voltcare.app.ui.theme.KleinSlabTier
 import com.voltcare.app.ui.theme.KleinSpec
@@ -29,6 +30,7 @@ import com.voltcare.app.ui.theme.KleinWellStyle
 import com.voltcare.app.ui.theme.ReliefFamilies
 import com.voltcare.app.ui.theme.ReliefLadder
 import com.voltcare.app.ui.theme.ReliefPush
+import com.voltcare.app.ui.theme.ReliefSilhouette
 import com.voltcare.app.ui.theme.ReliefText
 import com.voltcare.app.ui.theme.ReliefTone
 import com.voltcare.app.ui.theme.VcThemeId
@@ -323,6 +325,116 @@ class KleinThemeTest {
         for ((kind, count) in expected) {
             assertEquals(kind.name, count, KleinOutlineGeometry.polygon(kind, 984f, 360f, 3f, rtl = false).size)
         }
+    }
+
+    // ---- Siluet per keluarga tema relief (Batch 1.0.85) ----
+
+    private fun inside(points: List<KleinPt>, x: Float, y: Float): Boolean {
+        var result = false
+        var j = points.size - 1
+        for (i in points.indices) {
+            val a = points[i]
+            val b = points[j]
+            if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) result = !result
+            j = i
+        }
+        return result
+    }
+
+    @Test
+    fun siluetKeluargaSelaluDiDalamKotakSearahJarumJamDanTertutupSimetrisRtl() {
+        for (silhouette in ReliefSilhouette.entries) {
+            for (kind in KleinShapeKind.entries) {
+                for (density in densities) {
+                    for ((bw, bh) in boxes) {
+                        val tag = "$silhouette/$kind ${bw}x$bh d$density"
+                        val pts = KleinOutlineGeometry.polygon(kind, bw, bh, density, rtl = false, silhouette = silhouette)
+                        assertTrue("$tag terlalu sedikit titik", pts.size >= 5)
+                        assertTrue("$tag di luar kotak", pts.all { it.x in 0f..bw && it.y in 0f..bh })
+                        assertTrue("$tag harus searah jarum jam", KleinPolygons.signedArea(pts) > 0f)
+                        for (i in pts.indices) {
+                            val a = pts[i]
+                            val b = pts[(i + 1) % pts.size]
+                            assertFalse("$tag titik kembar di $i", a.x == b.x && a.y == b.y)
+                        }
+                        val ratio = area(pts) / (bw.toDouble() * bh)
+                        assertTrue("$tag luas $ratio", ratio > 0.5 && ratio < 1.0)
+                        val mirrored = KleinOutlineGeometry.polygon(kind, bw, bh, density, rtl = true, silhouette = silhouette)
+                        assertEquals("$tag luas cermin RTL", area(pts), area(mirrored), 0.001 * area(pts) + 0.001)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun siluetKleinSamaDenganBentukLamaDanSiluetLainBerbeda() {
+        for (kind in KleinShapeKind.entries) {
+            val legacy = KleinOutlineGeometry.polygon(kind, 984f, 360f, 3f, rtl = false)
+            val bite = KleinOutlineGeometry.polygon(kind, 984f, 360f, 3f, rtl = false, silhouette = ReliefSilhouette.KLEIN_BITE)
+            assertEquals(legacy.map { it.x to it.y }, bite.map { it.x to it.y })
+            val shapes = ReliefSilhouette.entries.map { s ->
+                KleinOutlineGeometry.polygon(kind, 984f, 360f, 3f, rtl = false, silhouette = s).map { it.x to it.y }
+            }
+            assertEquals("$kind: siluet harus unik", ReliefSilhouette.entries.size, shapes.toSet().size)
+        }
+        for (silhouette in ReliefSilhouette.entries) {
+            for (kind in KleinShapeKind.entries) {
+                val shape = KleinShapes.of(kind, silhouette)
+                assertEquals(kind, shape.kind)
+                assertEquals(silhouette, shape.silhouette)
+            }
+        }
+        assertEquals(KleinShapes.Card, KleinShapes.of(KleinShapeKind.CARD, ReliefSilhouette.KLEIN_BITE))
+        assertEquals(KleinShapes.Plate, KleinShapes.of(KleinShapeKind.PLATE, ReliefSilhouette.KLEIN_BITE))
+    }
+
+    @Test
+    fun jumlahTitikSiluetSesuaiRancangan() {
+        val card = mapOf(
+            ReliefSilhouette.KLEIN_BITE to 7, ReliefSilhouette.DECO_STEP to 12, ReliefSilhouette.GEM_CUT to 8, ReliefSilhouette.FOLDER_TAB to 6
+        )
+        for ((silhouette, count) in card) {
+            assertEquals(silhouette.name, count, KleinOutlineGeometry.polygon(KleinShapeKind.CARD, 984f, 360f, 3f, false, silhouette).size)
+        }
+        assertEquals(12, KleinOutlineGeometry.polygon(KleinShapeKind.PLATE, 984f, 360f, 3f, false, ReliefSilhouette.DECO_STEP).size)
+        assertEquals(8, KleinOutlineGeometry.polygon(KleinShapeKind.PLATE, 984f, 360f, 3f, false, ReliefSilhouette.GEM_CUT).size)
+        assertEquals(5, KleinOutlineGeometry.polygon(KleinShapeKind.PLATE, 984f, 360f, 3f, false, ReliefSilhouette.FOLDER_TAB).size)
+    }
+
+    @Test
+    fun lubangBekistingTetapDiDalamWajahUntukSemuaSiluet() {
+        for (silhouette in ReliefSilhouette.entries) {
+            for (density in densities) {
+                val faceW = 360f * density
+                val faceH = 140f * density
+                val pts = KleinOutlineGeometry.polygon(KleinShapeKind.CARD, faceW, faceH, density, rtl = false, silhouette = silhouette)
+                val ties = KleinTies.rects(faceW, faceH, density)
+                assertEquals(4, ties.size)
+                for (r in ties) {
+                    for ((x, y) in listOf(r.left to r.top, r.right to r.top, r.left to r.bottom, r.right to r.bottom)) {
+                        assertTrue("$silhouette d$density lubang di luar wajah ($x,$y)", inside(pts, x, y))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun skemaWarnaReliefMemakaiPermukaanFondasiKeluarga() {
+        for (f in ReliefFamilies.ALL) {
+            val scheme = reliefColorSchemeFor(f)
+            val d = f.foundation
+            assertEquals("[${f.key}] surface", KleinTone.color(d.raised), scheme.surface)
+            assertEquals("[${f.key}] surfaceVariant", KleinTone.color(d.raisedHigh), scheme.surfaceVariant)
+            assertEquals("[${f.key}] surfaceContainerLow", KleinTone.color(d.recessed), scheme.surfaceContainerLow)
+            assertEquals("[${f.key}] surfaceContainerLowest", KleinTone.color(d.cavity), scheme.surfaceContainerLowest)
+            assertEquals("[${f.key}] surfaceContainerHighest", KleinTone.color(d.rim), scheme.surfaceContainerHighest)
+            assertEquals("[${f.key}] outlineVariant", KleinTone.color(d.bevelLight), scheme.outlineVariant)
+            assertEquals("[${f.key}] onPrimary", KleinTone.color(d.cavity), scheme.onPrimary)
+        }
+        assertEquals(KleinPalette.Slate, reliefColorSchemeFor(ReliefFamilies.KLEIN).surface)
+        assertEquals(KleinPalette.Rim, reliefColorSchemeFor(ReliefFamilies.KLEIN).surfaceContainerHighest)
     }
 
     @Test
@@ -815,7 +927,7 @@ class KleinThemeTest {
         assertTrue("latar Klein dibungkus selalu (struktur sama)", theme.contains("KleinBackdrop(enabled = klein"))
         assertTrue("ikon bar terang saat Klein", theme.contains("!klein"))
         assertTrue("VcCard bercabang ke KleinCard", card.contains("if (vcIsKlein())") && card.contains("KleinCard("))
-        assertTrue("navbar punya palet + badan Klein", nav.contains("KleinNavColors") && nav.contains("kleinNavBody()") && nav.contains("drawKleinNavWell("))
+        assertTrue("navbar punya palet + badan Klein", nav.contains("KleinNavColors") && nav.contains("kleinNavBody(") && nav.contains("drawKleinNavWell("))
     }
 
     @Test
@@ -826,7 +938,7 @@ class KleinThemeTest {
         val body = src.substring(start)
         val slab = body.indexOf(".kleinSlab(")
         val pad = body.indexOf(".absolutePadding(")
-        val clip = body.indexOf(".clip(KleinShapes.Card)")
+        val clip = body.indexOf(".clip(KleinShapes.of(KleinShapeKind.CARD, family.silhouette))")
         assertTrue("urutan: gambar -> padding ekstrusi -> klip wajah", slab in 0 until pad && pad < clip)
         assertTrue("bingkai digambar SETELAH isi", src.indexOf("drawContent()") < src.indexOf("drawKleinSlabFrame(paint, unit)"))
         assertTrue("padding absolut (tak terbalik di RTL)", src.contains("absolutePadding(right"))

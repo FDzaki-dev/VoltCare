@@ -126,43 +126,47 @@ internal object KleinPalette {
  * (`primaryContainer` = FAB) dan oleh pelukis relief (Klein `#1B3B96` terlalu gelap untuk menjadi warna teks).
  *
  * Batch 1.0.84: skema dibangun [reliefColorScheme] dari keluarga warna tema relief ([ReliefFamily]); Klein = [ReliefFamilies.KLEIN]. Nilai skema Klein
- * TIDAK berubah (dikunci `KleinThemeTest`). Varian Burgundy/Emerald/Monokrom memakai bentuk yang sama dengan aksen keluarganya sendiri.
+ * TIDAK berubah (dikunci `KleinThemeTest`). Batch 1.0.85: permukaan netral skema (surface*, outlineVariant, onPrimary dst.) kini dari
+ * [ReliefFamily.foundation], jadi tiap varian punya fondasi sendiri, bukan hanya aksen.
  */
-internal fun reliefColorScheme(family: ReliefFamily): ColorScheme = darkColorScheme(
+internal fun reliefColorScheme(family: ReliefFamily): ColorScheme = reliefColorScheme(family, family.foundation)
+
+/** Skema warna dengan permukaan netral dari [f] (fondasi keluarga, Batch 1.0.85); Klein = [ReliefFoundation.KLEIN] = nilai lama persis. */
+private fun reliefColorScheme(family: ReliefFamily, f: ReliefFoundation): ColorScheme = darkColorScheme(
     primary = KleinTone.color(family.secondary),
-    onPrimary = KleinPalette.Void,
+    onPrimary = KleinTone.color(f.cavity),
     primaryContainer = KleinTone.color(family.accent.accent),
     onPrimaryContainer = KleinPalette.Alabaster,
     inversePrimary = KleinTone.color(family.accent.accent),
     secondary = KleinPalette.Muted,
-    onSecondary = KleinPalette.Void,
+    onSecondary = KleinTone.color(f.cavity),
     secondaryContainer = KleinTone.color(family.inset),
     onSecondaryContainer = KleinTone.color(KleinTone.ON_SECONDARY_CONTAINER),
     tertiary = KleinPalette.Alabaster,
-    onTertiary = KleinPalette.Void,
+    onTertiary = KleinTone.color(f.cavity),
     tertiaryContainer = KleinTone.color(family.accent.wall),
     onTertiaryContainer = KleinTone.color(KleinTone.ON_TERTIARY_CONTAINER),
     background = Color.Transparent,
     onBackground = KleinPalette.Alabaster,
-    surface = KleinPalette.Slate,
+    surface = KleinTone.color(f.raised),
     onSurface = KleinPalette.Alabaster,
-    surfaceVariant = KleinPalette.SlateHigh,
+    surfaceVariant = KleinTone.color(f.raisedHigh),
     onSurfaceVariant = KleinPalette.Muted,
     surfaceTint = Color.Transparent,
     inverseSurface = KleinPalette.Alabaster,
-    inverseOnSurface = KleinPalette.Void,
+    inverseOnSurface = KleinTone.color(f.cavity),
     error = VcRedDark,
     onError = VcOnAccent,
     errorContainer = KleinTone.color(KleinTone.ERROR_CONTAINER),
     onErrorContainer = KleinTone.color(KleinTone.ON_ERROR_CONTAINER),
     outline = KleinPalette.Muted,
-    outlineVariant = KleinPalette.BevelLight,
+    outlineVariant = KleinTone.color(f.bevelLight),
     scrim = Color.Black,
-    surfaceContainerLowest = KleinPalette.Void,
-    surfaceContainerLow = KleinPalette.Recess,
-    surfaceContainer = KleinPalette.Slate,
-    surfaceContainerHigh = KleinPalette.SlateHigh,
-    surfaceContainerHighest = KleinPalette.Rim
+    surfaceContainerLowest = KleinTone.color(f.cavity),
+    surfaceContainerLow = KleinTone.color(f.recessed),
+    surfaceContainer = KleinTone.color(f.raised),
+    surfaceContainerHigh = KleinTone.color(f.raisedHigh),
+    surfaceContainerHighest = KleinTone.color(f.rim)
 )
 
 internal val KleinColorScheme: ColorScheme = reliefColorScheme(ReliefFamilies.KLEIN)
@@ -234,6 +238,11 @@ internal object KleinSpec {
     const val CARD_CUT_DP = 16f
     const val SLAB_CUT_DP = 28f
     const val PLATE_CUT_DP = 6f
+
+    // Siluet keluarga lain (Batch 1.0.85): tab map = kedalaman 8 dp dan lebar 42% sisi; potongan kecil permata = separuh potongan besar.
+    const val FOLDER_TAB_DEPTH_DP = 8f
+    const val FOLDER_TAB_WIDTH_FRACTION = 0.42f
+    const val GEM_SMALL_RATIO = 0.5f
 
     // Sumur: jumlah cincin latar (= ukuran rampa nada), cincin sumur kartu, pembagi sinar per sisi, laju perspektif.
     const val WELL_STEPS = 7
@@ -337,16 +346,65 @@ internal enum class KleinShapeKind { CARD, SLAB, PLATE }
 internal object KleinOutlineGeometry {
     private const val MAX_CUT_FRACTION = 0.4f
 
-    fun polygon(kind: KleinShapeKind, w: Float, h: Float, unit: Float, rtl: Boolean): List<KleinPt> {
+    fun polygon(
+        kind: KleinShapeKind,
+        w: Float,
+        h: Float,
+        unit: Float,
+        rtl: Boolean,
+        silhouette: ReliefSilhouette = ReliefSilhouette.KLEIN_BITE
+    ): List<KleinPt> {
         if (w <= 0f || h <= 0f) return emptyList()
         val limit = min(w, h) * MAX_CUT_FRACTION
-        val points = when (kind) {
-            KleinShapeKind.CARD -> card(w, h, unit, limit)
-            KleinShapeKind.SLAB -> slab(w, h, min(KleinSpec.SLAB_CUT_DP * unit, limit))
-            KleinShapeKind.PLATE -> plate(w, h, min(KleinSpec.PLATE_CUT_DP * unit, limit))
+        val cutDp = when (kind) {
+            KleinShapeKind.CARD -> KleinSpec.CARD_CUT_DP
+            KleinShapeKind.SLAB -> KleinSpec.SLAB_CUT_DP
+            KleinShapeKind.PLATE -> KleinSpec.PLATE_CUT_DP
+        }
+        val cut = min(cutDp * unit, limit)
+        val points = when (silhouette) {
+            ReliefSilhouette.KLEIN_BITE -> when (kind) {
+                KleinShapeKind.CARD -> card(w, h, unit, limit)
+                KleinShapeKind.SLAB -> slab(w, h, cut)
+                KleinShapeKind.PLATE -> plate(w, h, cut)
+            }
+            ReliefSilhouette.DECO_STEP -> decoStep(w, h, cut)
+            ReliefSilhouette.GEM_CUT -> gemCut(w, h, cut)
+            ReliefSilhouette.FOLDER_TAB -> if (kind == KleinShapeKind.CARD) folderTab(w, h, unit, limit) else cornerSnip(w, h, cut)
         }
         return if (rtl) points.map { KleinPt(w - it.x, it.y) } else points
     }
+
+    /** Sudut kanan-atas dan kiri-bawah berundak dua anak tangga (total potongan [cut] per sudut): 12 titik. */
+    private fun decoStep(w: Float, h: Float, cut: Float): List<KleinPt> {
+        val s = cut / 2f
+        val d = cut
+        return listOf(
+            KleinPt(0f, 0f), KleinPt(w - d, 0f), KleinPt(w - d, s), KleinPt(w - s, s), KleinPt(w - s, d), KleinPt(w, d),
+            KleinPt(w, h), KleinPt(d, h), KleinPt(d, h - s), KleinPt(s, h - s), KleinPt(s, h - d), KleinPt(0f, h - d)
+        )
+    }
+
+    /** Delapan sisi: potongan besar [cut] di kiri-atas dan kanan-bawah, kecil ([KleinSpec.GEM_SMALL_RATIO] x) di kanan-atas dan kiri-bawah. */
+    private fun gemCut(w: Float, h: Float, cut: Float): List<KleinPt> {
+        val small = cut * KleinSpec.GEM_SMALL_RATIO
+        return listOf(
+            KleinPt(cut, 0f), KleinPt(w - small, 0f), KleinPt(w, small), KleinPt(w, h - cut),
+            KleinPt(w - cut, h), KleinPt(small, h), KleinPt(0f, h - small), KleinPt(0f, cut)
+        )
+    }
+
+    /** Tab map: tab penuh di kiri-atas, tepi atas sisanya turun [KleinSpec.FOLDER_TAB_DEPTH_DP] lewat lereng 45 derajat; sudut lain persegi: 6 titik. */
+    private fun folderTab(w: Float, h: Float, unit: Float, limit: Float): List<KleinPt> {
+        val depth = min(KleinSpec.FOLDER_TAB_DEPTH_DP * unit, limit)
+        val tab = w * KleinSpec.FOLDER_TAB_WIDTH_FRACTION
+        return listOf(KleinPt(0f, 0f), KleinPt(tab, 0f), KleinPt(tab + depth, depth), KleinPt(w, depth), KleinPt(w, h), KleinPt(0f, h))
+    }
+
+    /** Persegi dengan satu potongan 45 derajat di kanan-atas: 5 titik (plat/lempeng tab map). */
+    private fun cornerSnip(w: Float, h: Float, cut: Float): List<KleinPt> = listOf(
+        KleinPt(0f, 0f), KleinPt(w - cut, 0f), KleinPt(w, cut), KleinPt(w, h), KleinPt(0f, h)
+    )
 
     /** Gigitan persegi di kiri-atas (lebar x dalam) + potongan 45 derajat di kanan-bawah: 7 titik. */
     private fun card(w: Float, h: Float, unit: Float, limit: Float): List<KleinPt> {
@@ -371,10 +429,10 @@ internal object KleinOutlineGeometry {
 }
 
 /** Bentuk Compose dari [KleinOutlineGeometry] (untuk lempeng yang tak bisa diungkap `CornerBasedShape`, mis. gigitan persegi). */
-internal data class KleinShape(val kind: KleinShapeKind) : Shape {
+internal data class KleinShape(val kind: KleinShapeKind, val silhouette: ReliefSilhouette = ReliefSilhouette.KLEIN_BITE) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val points = KleinOutlineGeometry.polygon(
-            kind, size.width, size.height, density.density, layoutDirection == LayoutDirection.Rtl
+            kind, size.width, size.height, density.density, layoutDirection == LayoutDirection.Rtl, silhouette
         )
         return Outline.Generic(kleinPolygonPath(points))
     }
@@ -384,6 +442,13 @@ internal object KleinShapes {
     val Card = KleinShape(KleinShapeKind.CARD)
     val Slab = KleinShape(KleinShapeKind.SLAB)
     val Plate = KleinShape(KleinShapeKind.PLATE)
+
+    private val BY_SILHOUETTE: Map<ReliefSilhouette, Map<KleinShapeKind, KleinShape>> =
+        ReliefSilhouette.entries.associateWith { s -> KleinShapeKind.entries.associateWith { k -> KleinShape(k, s) } }
+
+    /** Bentuk lempeng/plat untuk siluet keluarga tema relief (Batch 1.0.85); [ReliefSilhouette.KLEIN_BITE] = [Card]/[Slab]/[Plate] (nilai sama). */
+    fun of(kind: KleinShapeKind, silhouette: ReliefSilhouette): KleinShape =
+        BY_SILHOUETTE[silhouette]?.get(kind) ?: KleinShape(kind, silhouette)
 }
 
 /**

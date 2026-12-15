@@ -1,6 +1,17 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.85] - 2026-12-15
+### Added
+- Identitas tema relief FASE 1/2: tiap tema relief punya FONDASI netral sendiri (`ReliefFoundation`: tangga luminansi + dialog/bibir/garis kunci/dinding berona tema) dan SILUET sendiri (`ReliefSilhouette`): Klein = gigitan kiri-atas + potong 45 derajat (tetap), Relief Burgundy = sudut berundak art-deco, Relief Emerald = potongan permata 8 sisi, Relief Monokrom = tab map (plat kecil: satu potongan kanan-atas).
+- `ReliefTier.bands/frame(accent, foundation)`, `KleinOutlineGeometry.polygon(..., silhouette)`, `KleinShapes.of(kind, silhouette)`, `reliefNavColors` (navbar per keluarga).
+- Tes: `ReliefThemesTest` (+7: fondasi Klein = konstanta mesin, tangga valid, fondasi dan siluet unik, kontras teks di semua permukaan, garis pemisah, lapis netral per fondasi, kelebihan beban lama), `KleinThemeTest` (+4: siluet di kotak/searah jarum jam/RTL/unik, jumlah titik, lubang bekisting di dalam wajah, skema warna dari fondasi).
+### Changed
+- Kartu, badan navbar, tombol dorong, pecahan latar, kaset/monolit/percikan/alur/lubang bekisting, kanvas latar, bibir jendela sumur, dan skema warna M3 (`surface*`, `outlineVariant`, `onPrimary`) memakai fondasi keluarga aktif; klip kartu memakai siluet keluarga. Pagar teks `KleinThemeTest` diperbarui (`kleinNavBody(`, `KleinShapes.of(`).
+- Aksen sekunder Relief Emerald `#6CD3AA` -> `#66CBA3` (wash 14% di atas lempeng fondasi harus memuat teks sekunder >= 4,5:1).
+### Note
+- Klein, Klasik, Glass Burgundy, Cosmic Orange TIDAK berubah. VERIFIED di sesi: 41 tes JVM murni lulus (kotlinc 2.2.21; fondasi + mesin + geometri siluet). NOT VERIFIED: kompilasi berkas Compose dan tampilan di perangkat. Belum disentuh (FASE 2): ornamen/latar/tipografi per tema, lencana/tombol M3 (`VcComponents`), bentuk M3 dialog/menu (`Theme.kt`), lantai sumur. CI run 84: build hijau, 177 tes, SpotBugs 2 (`KleinPushButton`, sama).
+
 ## [v1.0.58-batch1.0.84] - 2026-12-15
 ### Added
 - Tiga tema relief baru tersambung ke app (FASE 2/2): Relief Burgundy, Relief Emerald, Relief Monokrom muncul di pemilih tema Pengaturan (`VcThemeId.RELIEF_BURGUNDY/RELIEF_EMERALD/RELIEF_MONO`, kunci `relief_burgundy/relief_emerald/relief_mono`, tersimpan di `voltcare_prefs`). Struktur sama dengan Klein (lempeng timbul, ornamen cekung, navbar bersudut potong, tombol dorong taktil), hanya keluarga warna aksen yang berbeda.

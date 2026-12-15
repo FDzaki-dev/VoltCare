@@ -3,7 +3,9 @@ package com.voltcare.app
 import com.voltcare.app.ui.theme.GlassReadability
 import com.voltcare.app.ui.theme.ReliefFamilies
 import com.voltcare.app.ui.theme.ReliefFamily
+import com.voltcare.app.ui.theme.ReliefFoundation
 import com.voltcare.app.ui.theme.ReliefLadder
+import com.voltcare.app.ui.theme.ReliefSilhouette
 import com.voltcare.app.ui.theme.ReliefText
 import com.voltcare.app.ui.theme.ReliefTier
 import com.voltcare.app.ui.theme.ReliefTone
@@ -17,20 +19,26 @@ import java.io.File
 
 /**
  * Tes unit Batch 1.0.83 (murni JVM): keluarga warna tema relief (`ReliefThemes.kt`) untuk mesin kedalaman bersama. Mengunci anggaran
- * kontras tiap tema (Klein, Burgundy, Emerald, Monokrom), urutan luminansi turunan aksen, rampa sumur, metadata unik, dan bahwa rumus
- * netral mesin tidak berubah antar tema (hanya slot aksen yang berbeda).
+ * kontras tiap tema (Klein, Burgundy, Emerald, Monokrom), urutan luminansi turunan aksen, rampa sumur, metadata unik. Batch 1.0.85: tiap tema
+ * punya fondasi netral ([ReliefFoundation]) dan siluet ([ReliefSilhouette]) sendiri; rumus kedalaman mesin tetap satu, hanya warna netral dan
+ * bentuk yang diparameterkan.
  */
 class ReliefThemesTest {
 
     private val legacyKeys = listOf("classic", "glass_burgundy", "cosmic_orange")
     private val alabaster = ReliefText.PRIMARY
     private val muted = ReliefText.MUTED
-    private val tiers = listOf(ReliefTone.RAISED_BG, ReliefText.SURFACE_HIGH, ReliefTone.RIM_SEPARATOR)
+    private val statusColors = listOf(0x34C759, 0xFF9500, 0xFF3B30, 0x30D158, 0xFF9F0A, 0xFF453A) // VcGreen/Amber/Red (terang + gelap)
 
     private fun contrast(a: Int, b: Int): Double = GlassReadability.contrast(a, b)
 
-    private fun wash(rgb: Int): Int =
-        GlassReadability.blend((rgb and 0x00FFFFFF) or (Math.round(ReliefText.WASH * 255f) shl 24), ReliefTone.RAISED_BG)
+    /** Wash aksen 14% di atas lempeng timbul keluarga [f] (wajah kartu sorotan). */
+    private fun wash(rgb: Int, f: ReliefFamily): Int =
+        GlassReadability.blend((rgb and 0x00FFFFFF) or (Math.round(ReliefText.WASH * 255f) shl 24), f.foundation.raised)
+
+    /** Semua permukaan netral tempat teks bisa jatuh: lempeng, dialog/menu, rim, kanvas, cekung. */
+    private fun surfaces(f: ReliefFamily): List<Int> =
+        with(f.foundation) { listOf(raised, raisedHigh, rim, canvas, recessed) }
 
     private fun forEachFamily(check: (ReliefFamily) -> Unit) {
         for (family in ReliefFamilies.ALL) {
@@ -104,12 +112,13 @@ class ReliefThemesTest {
     @Test
     fun turunanAksenBerurutanDariGelapKeTerang() {
         forEachFamily { f ->
+            val cavity = f.foundation.cavity
             val order = listOf(f.border, f.inset, f.etch, f.accent.wall, f.accent.accent, f.hover, f.accent.rim)
-            val lum = order.map { contrast(it, ReliefTone.CAVITY_DEEP) }
+            val lum = order.map { contrast(it, cavity) }
             for (i in 0 until lum.size - 1) {
                 assertTrue("urutan luminansi turunan aksen indeks $i", lum[i] < lum[i + 1])
             }
-            assertTrue("etchDark lebih gelap dari border", contrast(f.etchDark, ReliefTone.CAVITY_DEEP) < contrast(f.border, ReliefTone.CAVITY_DEEP))
+            assertTrue("etchDark lebih gelap dari border", contrast(f.etchDark, cavity) < contrast(f.border, cavity))
         }
     }
 
@@ -120,8 +129,8 @@ class ReliefThemesTest {
             assertEquals(f.accent.wall, f.wellRamp.first())
             assertEquals(f.inset, f.wellRamp[1])
             assertEquals(f.border, f.wellRamp[2])
-            assertEquals(ReliefTone.CAVITY_DEEP, f.wellRamp.last())
-            val lum = f.wellRamp.map { contrast(it, ReliefTone.CAVITY_DEEP) }
+            assertEquals("ujung rampa = rongga terdalam fondasi keluarga", f.foundation.cavity, f.wellRamp.last())
+            val lum = f.wellRamp.map { contrast(it, f.foundation.cavity) }
             for (i in 0 until lum.size - 1) assertTrue("rampa menurun pada indeks $i", lum[i] > lum[i + 1])
         }
     }
@@ -149,17 +158,16 @@ class ReliefThemesTest {
     @Test
     fun aksenSekunderTerbacaAaDiAtasSemuaPermukaanDanMemuatTeksGelap() {
         forEachFamily { f ->
-            val surfaces = tiers + ReliefTone.CANVAS_BG + ReliefTone.RECESSED_BG
-            for (s in surfaces) assertTrue("aksen sekunder di atas %06X".format(s), contrast(f.secondary, s) >= 4.5)
-            assertTrue("teks gelap di atas aksen sekunder (onPrimary)", contrast(ReliefTone.CAVITY_DEEP, f.secondary) >= 4.5)
+            for (s in surfaces(f)) assertTrue("aksen sekunder di atas %06X".format(s), contrast(f.secondary, s) >= 4.5)
+            assertTrue("teks gelap di atas aksen sekunder (onPrimary)", contrast(f.foundation.cavity, f.secondary) >= 4.5)
         }
     }
 
     @Test
     fun washAksenPadaKartuSorotanMenjagaTeksSekunderDanUtama() {
         forEachFamily { f ->
-            for (rgb in listOf(f.secondary, f.accent.rim)) {
-                val w = wash(rgb)
+            for (rgb in listOf(f.secondary, f.accent.rim) + statusColors) {
+                val w = wash(rgb, f)
                 assertTrue("muted di wash %06X".format(rgb), contrast(muted, w) >= 4.5)
                 assertTrue("alabaster di wash %06X".format(rgb), contrast(alabaster, w) >= 4.5)
             }
@@ -169,44 +177,126 @@ class ReliefThemesTest {
     @Test
     fun blokAksenTerbedaDariLempengBayanganDanBibir() {
         forEachFamily { f ->
-            assertTrue("blok vs lempeng grafit", contrast(f.accent.accent, ReliefTone.RAISED_BG) >= 1.4)
+            assertTrue("blok vs lempeng", contrast(f.accent.accent, f.foundation.raised) >= 1.4)
             assertTrue("blok vs dinding aksen", contrast(f.accent.accent, f.accent.wall) >= 1.3)
             assertTrue("bibir vs blok", contrast(f.accent.rim, f.accent.accent) >= 1.5)
             assertTrue("sorot vs blok", contrast(f.hover, f.accent.accent) >= 1.15)
-            assertTrue("dinding aksen vs kanvas", contrast(f.accent.wall, ReliefTone.CANVAS_BG) >= 1.05)
+            assertTrue("dinding aksen vs kanvas", contrast(f.accent.wall, f.foundation.canvas) >= 1.05)
+        }
+    }
+
+    // ---- Fondasi netral per tema (Batch 1.0.85) ----
+
+    @Test
+    fun fondasiKleinSamaPersisDenganKonstantaMesin() {
+        val k = ReliefFamilies.KLEIN.foundation
+        assertEquals(ReliefTone.CAVITY_DEEP, k.cavity)
+        assertEquals(ReliefTone.RECESSED_BG, k.recessed)
+        assertEquals(ReliefTone.CANVAS_BG, k.canvas)
+        assertEquals(ReliefTone.RAISED_BG, k.raised)
+        assertEquals(ReliefText.SURFACE_HIGH, k.raisedHigh)
+        assertEquals(ReliefTone.BEVEL_LIGHT, k.bevelLight)
+        assertEquals(ReliefTone.RIM_SEPARATOR, k.rim)
+        assertEquals(ReliefTone.EXTRUDE_WALL, k.wall)
+        assertEquals(ReliefTone.ETCH_SHADOW, k.etchShadow)
+        assertTrue(ReliefFamilies.KLEIN.foundation === ReliefFoundation.KLEIN)
+        assertEquals(ReliefSilhouette.KLEIN_BITE, ReliefFamilies.KLEIN.silhouette)
+    }
+
+    @Test
+    fun tanggaLuminansiTiapFondasiValidDenganLangkahAntiKamufase() {
+        forEachFamily { f ->
+            val d = f.foundation
+            assertTrue("tangga cekung < kanvas < timbul", ReliefLadder.isValid(d.cavity, d.recessed, d.canvas, d.raised))
+            assertTrue("rongga terdalam paling gelap", ReliefLadder.lightness(d.cavity) < ReliefLadder.lightness(d.recessed))
+            assertTrue("dialog di atas lempeng", ReliefLadder.lightness(d.raisedHigh) > ReliefLadder.lightness(d.raised))
+            assertTrue("cekung 4-6%", ReliefLadder.lightness(d.recessed) in 4f..6f)
+            assertTrue("kanvas 8,5-12%", ReliefLadder.lightness(d.canvas) in 8.5f..12f)
+            assertTrue("timbul 13-18%", ReliefLadder.lightness(d.raised) in 13f..18f)
+        }
+        val k = ReliefFamilies.KLEIN.foundation
+        assertTrue("Klein tetap di pita anjuran spesifikasi", ReliefLadder.inSpecBands(k.recessed, k.canvas, k.raised))
+    }
+
+    @Test
+    fun fondasiTerbedaAntarTemaDanBukanSalinanKlein() {
+        val all = ReliefFamilies.ALL
+        assertEquals(all.size, all.map { it.foundation.canvas }.toSet().size)
+        assertEquals(all.size, all.map { it.foundation.raised }.toSet().size)
+        assertEquals(all.size, all.map { it.foundation.rim }.toSet().size)
+        assertEquals(all.size, all.map { it.foundation.bevelLight }.toSet().size)
+        assertEquals("siluet unik per tema", all.size, all.map { it.silhouette }.toSet().size)
+        for (f in all.drop(1)) {
+            assertNotEquals("[${f.key}] kanvas bukan kanvas Klein", ReliefFoundation.KLEIN.canvas, f.foundation.canvas)
+            assertNotEquals("[${f.key}] siluet bukan siluet Klein", ReliefSilhouette.KLEIN_BITE, f.silhouette)
+        }
+    }
+
+    @Test
+    fun teksUtamaDanSekunderTerbacaDiSemuaPermukaanFondasi() {
+        forEachFamily { f ->
+            for (s in surfaces(f)) {
+                assertTrue("alabaster di %06X".format(s), contrast(alabaster, s) >= 4.5)
+                assertTrue("muted di %06X".format(s), contrast(muted, s) >= 4.5)
+            }
+        }
+    }
+
+    @Test
+    fun garisPemisahDanBibirFondasiTerbacaDiAtasPermukaannya() {
+        forEachFamily { f ->
+            val d = f.foundation
+            assertTrue("garis kunci vs kanvas", contrast(d.rim, d.canvas) >= 1.3)
+            assertTrue("bibir cahaya vs lempeng", contrast(d.bevelLight, d.raised) >= 1.5)
+            assertTrue("dinding ekstrusi vs kanvas", contrast(d.wall, d.canvas) >= 1.1)
+            assertTrue("bayangan pahat paling gelap", ReliefLadder.lightness(d.etchShadow) < ReliefLadder.lightness(d.cavity))
         }
     }
 
     // ---- Integrasi dengan mesin ----
 
     @Test
-    fun rumusNetralTakBerubahAntarTemaHanyaLapisAksenYangBeda() {
-        val klein = ReliefFamilies.KLEIN.accent
-        for (f in ReliefFamilies.ALL) {
+    fun lapisNetralMemakaiFondasiKeluargaDanAksenMemakaiSlotAksen() {
+        forEachFamily { f ->
+            val d = f.foundation
             for (tier in listOf(ReliefTier.SLAB, ReliefTier.PUSH)) {
-                val a = tier.bands(klein).map { it.offsetDp to it.rgb }
-                val b = tier.bands(f.accent).map { it.offsetDp to it.rgb }
-                assertEquals("lapis netral ${tier.name} sama untuk ${f.key}", a, b)
-                val fa = tier.frame(klein)
-                val fb = tier.frame(f.accent)
-                assertEquals(fa.litRgb, fb.litRgb)
-                assertEquals(fa.darkRgb, fb.darkRgb)
+                val bands = tier.bands(f.accent, d)
+                assertEquals("garis kunci ${tier.name}", d.rim, bands[0].rgb)
+                assertEquals("dinding netral ${tier.name}", d.wall, bands[1].rgb)
+                val frame = tier.frame(f.accent, d)
+                assertEquals(d.bevelLight, frame.litRgb)
+                assertEquals(d.cavity, frame.darkRgb)
             }
-        }
-        for (f in ReliefFamilies.ALL.drop(1)) {
             for (tier in listOf(ReliefTier.ACCENT_SLAB, ReliefTier.ACCENT_PUSH)) {
-                val bands = tier.bands(f.accent)
-                assertEquals("kunci luar tetap netral", ReliefTone.RIM_SEPARATOR, bands[0].rgb)
+                val bands = tier.bands(f.accent, d)
+                assertEquals("kunci luar = garis fondasi", d.rim, bands[0].rgb)
                 assertEquals("dinding = slot dinding tema", f.accent.wall, bands[1].rgb)
-                assertNotEquals(tier.bands(klein)[1].rgb, bands[1].rgb)
-                assertEquals(f.accent.rim, tier.frame(f.accent).litRgb)
-                assertEquals(f.accent.wall, tier.frame(f.accent).darkRgb)
+                assertEquals(f.accent.rim, tier.frame(f.accent, d).litRgb)
+                assertEquals(f.accent.wall, tier.frame(f.accent, d).darkRgb)
             }
         }
     }
 
     @Test
-    fun tanggaLuminansiNetralValidDanDipakaiBersama() {
+    fun kelebihanBebanTanpaFondasiTetapKleinUntukPemanggilLama() {
+        val klein = ReliefFoundation.KLEIN
+        for (f in ReliefFamilies.ALL) {
+            for (tier in ReliefTier.entries) {
+                assertEquals(
+                    tier.bands(f.accent, klein).map { it.offsetDp to it.rgb },
+                    tier.bands(f.accent).map { it.offsetDp to it.rgb }
+                )
+                assertEquals(tier.frame(f.accent, klein).litRgb, tier.frame(f.accent).litRgb)
+                assertEquals(tier.frame(f.accent, klein).darkRgb, tier.frame(f.accent).darkRgb)
+            }
+        }
+        val slab = ReliefTier.SLAB.bands(ReliefFamilies.KLEIN.accent)
+        assertEquals(ReliefTone.RIM_SEPARATOR, slab[0].rgb)
+        assertEquals(ReliefTone.EXTRUDE_WALL, slab[1].rgb)
+    }
+
+    @Test
+    fun tanggaLuminansiNetralMesinTetapValid() {
         assertTrue(
             ReliefLadder.isValid(ReliefTone.CAVITY_DEEP, ReliefTone.RECESSED_BG, ReliefTone.CANVAS_BG, ReliefTone.RAISED_BG)
         )
