@@ -120,10 +120,10 @@ internal enum class KleinSlabTier(val relief: ReliefTier) {
      * Lapis ekstrusi dan bingkai untuk slot aksen tema relief APA PUN (Batch 1.0.84); [bands]/[frame] = slot Klein. [foundation] (Batch 1.0.85) memberi
      * garis kunci, dinding, dan bibir netral milik tema; bawaan = fondasi Klein.
      */
-    fun bandsFor(accent: ReliefAccent, foundation: ReliefFoundation = ReliefFoundation.KLEIN): List<ReliefBand> =
+    fun bandsFor(accent: ReliefAccent, foundation: ReliefFoundation = ReliefFoundations.KLEIN): List<ReliefBand> =
         relief.bands(accent, foundation)
 
-    fun frameFor(accent: ReliefAccent, foundation: ReliefFoundation = ReliefFoundation.KLEIN): ReliefFrame =
+    fun frameFor(accent: ReliefAccent, foundation: ReliefFoundation = ReliefFoundations.KLEIN): ReliefFrame =
         relief.frame(accent, foundation)
 }
 
@@ -142,7 +142,7 @@ internal fun kleinSlabPaint(
     faceColor: Color,
     unit: Float,
     accent: ReliefAccent = KleinPalette.Accent,
-    foundation: ReliefFoundation = ReliefFoundation.KLEIN
+    foundation: ReliefFoundation = ReliefFoundations.KLEIN
 ): KleinSlabPaint {
     val bands = tier.bandsFor(accent, foundation).map {
         KleinFill(kleinPolygonsPath(KleinExtrusion.sweep(points, it.offsetDp * unit)), KleinTone.color(it.rgb))
@@ -393,10 +393,13 @@ internal object KleinVariety {
     fun overlaps(a: KleinRect, b: KleinRect, gap: Float): Boolean =
         a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap
 
-    /** Pilih ornamen untuk wajah [faceW] x [faceH] (px) pada [density]. Wajah sempit/pendek -> kosong. */
-    fun pick(seed: Int, faceW: Float, faceH: Float, density: Float): List<KleinMark> {
+    /**
+     * Pilih ornamen untuk wajah [faceW] x [faceH] (px) pada [density]. Wajah sempit/pendek -> kosong. [allowed] (Batch 1.0.86) membatasi jenis ke
+     * himpunan ornamen tema; null = semua jenis (Klein, perilaku lama persis).
+     */
+    fun pick(seed: Int, faceW: Float, faceH: Float, density: Float, allowed: Set<KleinMarkKind>? = null): List<KleinMark> {
         if (faceW < MIN_FACE_WIDTH_DP * density || faceH < MIN_FACE_HEIGHT_DP * density) return emptyList()
-        val eligible = KleinMarkKind.entries.filter { fits(it, faceW, faceH, density) }
+        val eligible = KleinMarkKind.entries.filter { (allowed == null || it in allowed) && fits(it, faceW, faceH, density) }
         if (eligible.isEmpty()) return emptyList()
         val rnd = Random(mix(seed))
         val roll = rnd.nextFloat()
@@ -416,6 +419,10 @@ internal object KleinVariety {
         return out
     }
 }
+
+/** Himpunan jenis ornamen untuk [family]; null bila semua jenis diizinkan (Klein: pemilih lama persis). */
+internal fun kleinMarkKinds(family: ReliefFamily): Set<KleinMarkKind>? =
+    if (family.ornaments.size == ReliefOrnament.entries.size) null else family.ornaments.mapTo(HashSet()) { KleinMarkKind.valueOf(it.name) }
 
 private val ETCH_TEXTS = listOf("26", "38", "03", "07", "14")
 
@@ -572,29 +579,26 @@ internal object KleinBackdropGeometry {
     const val SPECK_MAX = 4000
     const val SPECK_SEED = 2611
 
-    /** Pecahan dalam koordinat satuan (boleh melewati tepi layar): sliver kiri-tengah dan kanan, HANYA di talang (lebar tampak <= 4% layar). */
-    val SHARDS: List<List<KleinPt>> = listOf(
-        listOf(KleinPt(-0.04f, 0.60f), KleinPt(0.04f, 0.585f), KleinPt(0.03f, 0.675f), KleinPt(-0.04f, 0.70f)),
-        listOf(KleinPt(1.04f, 0.33f), KleinPt(0.96f, 0.32f), KleinPt(0.97f, 0.41f), KleinPt(1.04f, 0.435f))
-    )
+    /** Tata letak latar tiap keluarga (Batch 1.0.86); bawaan = Klein (nilai konstanta di atas, dikunci tes). */
+    fun wellRect(w: Float, h: Float, layout: ReliefBackdropLayout = ReliefFamilies.KLEIN.backdrop): KleinRect =
+        KleinRect(0f, 0f, w, h * layout.wellHeightFraction)
 
-    fun wellRect(w: Float, h: Float): KleinRect = KleinRect(0f, 0f, w, h * WELL_HEIGHT_FRACTION)
-
-    fun well(w: Float, h: Float): KleinWell {
-        val rect = wellRect(w, h)
+    fun well(w: Float, h: Float, layout: ReliefBackdropLayout = ReliefFamilies.KLEIN.backdrop): KleinWell {
+        val rect = wellRect(w, h, layout)
         return KleinWellGeometry.build(
-            rect, w * VANISH_X, rect.height * VANISH_Y,
+            rect, w * layout.vanishX, rect.height * layout.vanishY,
             KleinSpec.WELL_STEPS, KleinSpec.WELL_FALLOFF, KleinSpec.WELL_DIVISIONS
         )
     }
 
-    fun shards(w: Float, h: Float): List<List<KleinPt>> = SHARDS.map { shard -> shard.map { KleinPt(it.x * w, it.y * h) } }
+    fun shards(w: Float, h: Float, layout: ReliefBackdropLayout = ReliefFamilies.KLEIN.backdrop): List<List<KleinPt>> =
+        layout.shards.map { shard -> shard.map { KleinPt(it.first * w, it.second * h) } }
 
-    fun crosses(w: Float, h: Float, unit: Float): List<KleinLine> {
+    fun crosses(w: Float, h: Float, unit: Float, layout: ReliefBackdropLayout = ReliefFamilies.KLEIN.backdrop): List<KleinLine> {
         val out = ArrayList<KleinLine>()
         if (w <= 0f || h <= 0f) return out
         val arm = CROSS_ARM_DP * unit
-        val step = GRID_DP * unit
+        val step = layout.gridDp * unit
         var gy = GRID_ORIGIN_DP * unit
         while (gy < h) {
             var gx = GRID_ORIGIN_DP * unit
@@ -629,14 +633,15 @@ internal class KleinBackdropPaint(
 
 internal fun kleinBackdropPaint(w: Float, h: Float, unit: Float, family: ReliefFamily = ReliefFamilies.KLEIN): KleinBackdropPaint {
     val shardFace = KleinTone.color(family.accent.accent)
-    val shards = KleinBackdropGeometry.shards(w, h).map {
+    val layout = family.backdrop
+    val shards = KleinBackdropGeometry.shards(w, h, layout).map {
         kleinSlabPaint(it, KleinSlabTier.SHARD, shardFace, unit, family.accent, family.foundation)
     }
     return KleinBackdropPaint(
-        KleinBackdropGeometry.well(w, h).toPaint(family.wellRamp),
-        KleinBackdropGeometry.wellRect(w, h).bottom,
+        KleinBackdropGeometry.well(w, h, layout).toPaint(family.wellRamp),
+        KleinBackdropGeometry.wellRect(w, h, layout).bottom,
         shards,
-        kleinSegmentsPath(KleinBackdropGeometry.crosses(w, h, unit)),
+        kleinSegmentsPath(KleinBackdropGeometry.crosses(w, h, unit, layout)),
         KleinBackdropGeometry.specks(w, h, unit).map { Offset(it.x, it.y) },
         KleinTone.color(family.accent.rim).copy(alpha = 0.45f),
         KleinTone.color(family.foundation.canvas),

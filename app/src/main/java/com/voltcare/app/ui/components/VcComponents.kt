@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.dp
 import com.voltcare.app.ui.theme.CosmicCard
 import com.voltcare.app.ui.theme.GlassCard
 import com.voltcare.app.ui.theme.KleinCard
+import com.voltcare.app.ui.theme.KleinShapeKind
 import com.voltcare.app.ui.theme.KleinShapes
+import com.voltcare.app.ui.theme.LocalReliefFamily
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
 import com.voltcare.app.ui.theme.VcOnAccent
@@ -170,9 +172,10 @@ fun VcDivider(modifier: Modifier = Modifier) {
     )
 }
 
-/** Bentuk lencana/pil: bulat di tema lain, plat bersudut potong 45 derajat di tema Klein (panduan v4: 0 px radius). */
+/** Bentuk lencana/pil: bulat di tema lain, plat bersiluet keluarga tema relief aktif di tema relief (panduan v4: 0 px radius; Batch 1.0.86). */
 @Composable
-private fun vcBadgeShape(): Shape = if (vcIsKlein()) KleinShapes.Plate else CircleShape
+private fun vcBadgeShape(): Shape =
+    if (vcIsKlein()) KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette) else CircleShape
 
 /** Pil status berwarna (mis. "Baik", "Hangat"). Teks tidak pernah dipatah: satu baris. */
 @Composable
@@ -451,7 +454,7 @@ fun VcInsightCard(
                 Button(
                     onClick = onAction,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = if (vcIsKlein()) KleinShapes.Plate else ButtonDefaults.shape,
+                    shape = if (vcIsKlein()) KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette) else ButtonDefaults.shape,
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = VcOnAccent)
                 ) {
                     Text(actionLabel)

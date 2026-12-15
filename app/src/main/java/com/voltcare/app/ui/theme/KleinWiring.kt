@@ -95,7 +95,7 @@ internal fun Modifier.kleinSlab(accent: Color?, seed: Int, family: ReliefFamily)
             }
             val paint = kleinSlabPaint(points, tier, faceColor, unit, family.accent, family.foundation)
             val ties = KleinTies.rects(faceW, faceH, unit)
-            val painters = KleinVariety.pick(seed, faceW, faceH, unit).map { kleinMarkPainter(it, unit, family) }
+            val painters = KleinVariety.pick(seed, faceW, faceH, unit, kleinMarkKinds(family)).map { kleinMarkPainter(it, unit, family) }
             onDrawWithContent {
                 drawKleinSlabBack(paint)
                 for (painter in painters) painter(this)

@@ -1,6 +1,16 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.86] - 2026-12-15
+### Added
+- Identitas tema relief FASE 2/2: tata letak latar sendiri per tema (`ReliefBackdropLayout`: tinggi dan titik lenyap sumur, jarak silang, pecahan di talang tepi) dan himpunan ornamen kartu sendiri (`ReliefFamily.ornaments`: Burgundy formal tanpa sumur/percikan, Emerald kristalin tanpa kaset/ukiran, Monokrom industrial hanya kaset/ukiran/monolit/alur); Klein tetap persis.
+- Lencana status dan tombol aksi memakai siluet keluarga tema relief aktif (`KleinShapes.of(PLATE, silhouette)`).
+- Tes: `ReliefThemesTest` +3, `KleinThemeTest` +2 (tata letak latar per keluarga, pemilih ornamen menghormati himpunan tema).
+### Fixed
+- CI run 85: tes `KleinThemeTest.skemaWarnaTiapTemaRelief...` masih mengunci permukaan bersama (kini fondasi keluarga); SpotBugs `SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR` pada `ReliefFoundation` (instance Klein dipindah ke `ReliefFoundations.KLEIN`).
+### Note
+- Klein, Klasik, Glass Burgundy, Cosmic Orange TIDAK berubah. VERIFIED di sesi: 46 tes JVM murni lulus (kotlinc 2.2.21). CI run 85: build/detekt/lint hijau, 188 tes (1 gagal, diperbaiki), SpotBugs 3 (1 diperbaiki). NOT VERIFIED: kompilasi berkas Compose dan tampilan di perangkat. Belum disentuh: bentuk M3 dialog/menu (`Theme.kt`), lantai sumur, tipografi per tema.
+
 ## [v1.0.58-batch1.0.85] - 2026-12-15
 ### Added
 - Identitas tema relief FASE 1/2: tiap tema relief punya FONDASI netral sendiri (`ReliefFoundation`: tangga luminansi + dialog/bibir/garis kunci/dinding berona tema) dan SILUET sendiri (`ReliefSilhouette`): Klein = gigitan kiri-atas + potong 45 derajat (tetap), Relief Burgundy = sudut berundak art-deco, Relief Emerald = potongan permata 8 sisi, Relief Monokrom = tab map (plat kecil: satu potongan kanan-atas).

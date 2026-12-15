@@ -131,7 +131,7 @@ internal object KleinPalette {
  */
 internal fun reliefColorScheme(family: ReliefFamily): ColorScheme = reliefColorScheme(family, family.foundation)
 
-/** Skema warna dengan permukaan netral dari [f] (fondasi keluarga, Batch 1.0.85); Klein = [ReliefFoundation.KLEIN] = nilai lama persis. */
+/** Skema warna dengan permukaan netral dari [f] (fondasi keluarga, Batch 1.0.85); Klein = [ReliefFoundations.KLEIN] = nilai lama persis. */
 private fun reliefColorScheme(family: ReliefFamily, f: ReliefFoundation): ColorScheme = darkColorScheme(
     primary = KleinTone.color(family.secondary),
     onPrimary = KleinTone.color(f.cavity),

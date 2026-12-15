@@ -99,3 +99,4 @@ Batch 1.0.82 (diubah): ui/theme/{ReliefEngine,KleinRelief,KleinWiring}.kt, ui/sc
 Batch 1.0.83 (baru): ui/theme/ReliefThemes.kt, test/.../ReliefThemesTest.kt; (diubah): test/.../KleinThemeTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.84 (diubah): ui/theme/KleinRelief.kt, KleinWell.kt, KleinWiring.kt, KleinTheme.kt, Theme.kt, ui/components/DepthNavBar.kt, test/.../KleinThemeTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.85 (diubah): ui/theme/{ReliefEngine,ReliefThemes,KleinTheme,KleinRelief,KleinWiring}.kt, ui/components/DepthNavBar.kt, test/.../{ReliefThemesTest,KleinThemeTest}.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
+Batch 1.0.86 (diubah): ui/theme/{ReliefEngine,ReliefThemes,KleinRelief,KleinWiring}.kt, ui/components/VcComponents.kt, test/.../{ReliefThemesTest,KleinThemeTest}.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt

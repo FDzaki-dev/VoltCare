@@ -4,7 +4,9 @@ import com.voltcare.app.ui.theme.GlassReadability
 import com.voltcare.app.ui.theme.ReliefFamilies
 import com.voltcare.app.ui.theme.ReliefFamily
 import com.voltcare.app.ui.theme.ReliefFoundation
+import com.voltcare.app.ui.theme.ReliefFoundations
 import com.voltcare.app.ui.theme.ReliefLadder
+import com.voltcare.app.ui.theme.ReliefOrnament
 import com.voltcare.app.ui.theme.ReliefSilhouette
 import com.voltcare.app.ui.theme.ReliefText
 import com.voltcare.app.ui.theme.ReliefTier
@@ -199,7 +201,7 @@ class ReliefThemesTest {
         assertEquals(ReliefTone.RIM_SEPARATOR, k.rim)
         assertEquals(ReliefTone.EXTRUDE_WALL, k.wall)
         assertEquals(ReliefTone.ETCH_SHADOW, k.etchShadow)
-        assertTrue(ReliefFamilies.KLEIN.foundation === ReliefFoundation.KLEIN)
+        assertTrue(ReliefFamilies.KLEIN.foundation === ReliefFoundations.KLEIN)
         assertEquals(ReliefSilhouette.KLEIN_BITE, ReliefFamilies.KLEIN.silhouette)
     }
 
@@ -227,7 +229,7 @@ class ReliefThemesTest {
         assertEquals(all.size, all.map { it.foundation.bevelLight }.toSet().size)
         assertEquals("siluet unik per tema", all.size, all.map { it.silhouette }.toSet().size)
         for (f in all.drop(1)) {
-            assertNotEquals("[${f.key}] kanvas bukan kanvas Klein", ReliefFoundation.KLEIN.canvas, f.foundation.canvas)
+            assertNotEquals("[${f.key}] kanvas bukan kanvas Klein", ReliefFoundations.KLEIN.canvas, f.foundation.canvas)
             assertNotEquals("[${f.key}] siluet bukan siluet Klein", ReliefSilhouette.KLEIN_BITE, f.silhouette)
         }
     }
@@ -251,6 +253,53 @@ class ReliefThemesTest {
             assertTrue("dinding ekstrusi vs kanvas", contrast(d.wall, d.canvas) >= 1.1)
             assertTrue("bayangan pahat paling gelap", ReliefLadder.lightness(d.etchShadow) < ReliefLadder.lightness(d.cavity))
         }
+    }
+
+    // ---- Tata letak latar dan ornamen per tema (Batch 1.0.86) ----
+
+    @Test
+    fun tataLetakLatarKleinSamaDenganKonstantaLamaDanTiapTemaBerbeda() {
+        val k = ReliefFamilies.KLEIN.backdrop
+        assertEquals(0.42f, k.wellHeightFraction, 0f)
+        assertEquals(0.70f, k.vanishX, 0f)
+        assertEquals(0.40f, k.vanishY, 0f)
+        assertEquals(96f, k.gridDp, 0f)
+        assertEquals(2, k.shards.size)
+        assertEquals(listOf(-0.04f to 0.60f, 0.04f to 0.585f, 0.03f to 0.675f, -0.04f to 0.70f), k.shards[0])
+        assertEquals(listOf(1.04f to 0.33f, 0.96f to 0.32f, 0.97f to 0.41f, 1.04f to 0.435f), k.shards[1])
+        val all = ReliefFamilies.ALL
+        assertEquals(all.size, all.map { it.backdrop.wellHeightFraction }.toSet().size)
+        assertEquals(all.size, all.map { it.backdrop.vanishX }.toSet().size)
+        assertEquals(all.size, all.map { it.backdrop.gridDp }.toSet().size)
+        assertEquals(all.size, all.map { it.backdrop.shards }.toSet().size)
+    }
+
+    @Test
+    fun tataLetakLatarMenjagaKontenDiTengahLayar() {
+        forEachFamily { f ->
+            val b = f.backdrop
+            assertTrue("[${f.key}] tinggi sumur", b.wellHeightFraction in 0.28f..0.50f)
+            assertTrue("[${f.key}] titik lenyap X", b.vanishX in 0.20f..0.90f)
+            assertTrue("[${f.key}] titik lenyap Y", b.vanishY in 0.30f..0.60f)
+            assertTrue("[${f.key}] jarak silang", b.gridDp in 72f..120f)
+            assertTrue("[${f.key}] ada pecahan", b.shards.isNotEmpty())
+            for (shard in b.shards) {
+                assertEquals(4, shard.size)
+                assertTrue("[${f.key}] pecahan hanya di talang tepi", shard.all { it.first <= 0.045f || it.first >= 0.955f })
+                assertTrue("[${f.key}] pecahan di dalam tinggi layar", shard.all { it.second in 0f..1f })
+            }
+        }
+    }
+
+    @Test
+    fun himpunanOrnamenKleinSemuaDanTemaLainTerpilihSertaMemuatJenisKartuKecil() {
+        assertEquals(ReliefOrnament.entries.toSet(), ReliefFamilies.KLEIN.ornaments)
+        val small = setOf(ReliefOrnament.COFFER, ReliefOrnament.HALFTONE, ReliefOrnament.ETCH)
+        for (f in ReliefFamilies.ALL.drop(1)) {
+            assertTrue("[${f.key}] 3-6 jenis", f.ornaments.size in 3..6)
+            assertTrue("[${f.key}] harus memuat jenis kartu pendek", f.ornaments.any { it in small })
+        }
+        assertEquals(ReliefFamilies.ALL.size, ReliefFamilies.ALL.map { it.ornaments }.toSet().size)
     }
 
     // ---- Integrasi dengan mesin ----
@@ -279,7 +328,7 @@ class ReliefThemesTest {
 
     @Test
     fun kelebihanBebanTanpaFondasiTetapKleinUntukPemanggilLama() {
-        val klein = ReliefFoundation.KLEIN
+        val klein = ReliefFoundations.KLEIN
         for (f in ReliefFamilies.ALL) {
             for (tier in ReliefTier.entries) {
                 assertEquals(

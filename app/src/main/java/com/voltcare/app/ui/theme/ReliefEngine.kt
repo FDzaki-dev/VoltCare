@@ -42,7 +42,7 @@ internal object ReliefTone {
  * Fondasi netral satu tema (Batch 1.0.85, identitas tema FASE 1/2): tangga luminansi + garis pemisah yang sebelumnya konstanta bersama [ReliefTone].
  * Rumus kedalaman tetap SATU ([ReliefTier]); tema hanya memberi rona sendiri pada tangga yang sama: [cavity] < [recessed] < [canvas] < [raised]
  * (diperiksa [ReliefLadder.isValid]), [raisedHigh] = dialog/menu, [bevelLight] = bibir cahaya atas-kiri, [rim] = garis kunci ujung ekstrusi/bibir cekung,
- * [wall] = dinding ekstrusi netral, [etchShadow] = bayangan tipografi pahat. [KLEIN] = nilai [ReliefTone] (bawaan semua pemanggil lama).
+ * [wall] = dinding ekstrusi netral, [etchShadow] = bayangan tipografi pahat. [ReliefFoundations.KLEIN] = nilai [ReliefTone] (bawaan semua pemanggil lama).
  */
 internal class ReliefFoundation(
     val cavity: Int,
@@ -54,13 +54,14 @@ internal class ReliefFoundation(
     val rim: Int,
     val wall: Int,
     val etchShadow: Int
-) {
-    companion object {
-        val KLEIN = ReliefFoundation(
-            ReliefTone.CAVITY_DEEP, ReliefTone.RECESSED_BG, ReliefTone.CANVAS_BG, ReliefTone.RAISED_BG, ReliefText.SURFACE_HIGH,
-            ReliefTone.BEVEL_LIGHT, ReliefTone.RIM_SEPARATOR, ReliefTone.EXTRUDE_WALL, ReliefTone.ETCH_SHADOW
-        )
-    }
+)
+
+/** Fondasi bawaan: [KLEIN] = konstanta [ReliefTone] (dipisah dari kelasnya agar bukan pola singleton bagi SpotBugs). */
+internal object ReliefFoundations {
+    val KLEIN = ReliefFoundation(
+        ReliefTone.CAVITY_DEEP, ReliefTone.RECESSED_BG, ReliefTone.CANVAS_BG, ReliefTone.RAISED_BG, ReliefText.SURFACE_HIGH,
+        ReliefTone.BEVEL_LIGHT, ReliefTone.RIM_SEPARATOR, ReliefTone.EXTRUDE_WALL, ReliefTone.ETCH_SHADOW
+    )
 }
 
 /** Tiga slot aksen tema (RGB opak): [accent] warna utama, [wall] dinding ekstrusi/bayangan dalam, [rim] bibir pantulan cahaya. */
@@ -128,7 +129,7 @@ internal enum class ReliefTier(val extrudeDp: Float, val accentWalls: Boolean) {
     ACCENT_PUSH(ReliefSpec.PUSH_EXTRUDE_DP, true);
 
     /** Lapis ekstrusi jauh -> dekat; offset terjauh = [extrudeDp] (kunci), lapis dinding berhenti 1 dp sebelumnya. Fondasi bawaan = Klein. */
-    fun bands(accent: ReliefAccent): List<ReliefBand> = bands(accent, ReliefFoundation.KLEIN)
+    fun bands(accent: ReliefAccent): List<ReliefBand> = bands(accent, ReliefFoundations.KLEIN)
 
     /** Sama dengan [bands] tetapi garis kunci dan dinding netral diambil dari [foundation] tema (Batch 1.0.85). */
     fun bands(accent: ReliefAccent, foundation: ReliefFoundation): List<ReliefBand> {
@@ -139,7 +140,7 @@ internal enum class ReliefTier(val extrudeDp: Float, val accentWalls: Boolean) {
         )
     }
 
-    fun frame(accent: ReliefAccent): ReliefFrame = frame(accent, ReliefFoundation.KLEIN)
+    fun frame(accent: ReliefAccent): ReliefFrame = frame(accent, ReliefFoundations.KLEIN)
 
     fun frame(accent: ReliefAccent, foundation: ReliefFoundation): ReliefFrame =
         if (accentWalls) {

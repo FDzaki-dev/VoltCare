@@ -34,6 +34,7 @@ import com.voltcare.app.ui.theme.ReliefSilhouette
 import com.voltcare.app.ui.theme.ReliefText
 import com.voltcare.app.ui.theme.ReliefTone
 import com.voltcare.app.ui.theme.VcThemeId
+import com.voltcare.app.ui.theme.kleinMarkKinds
 import com.voltcare.app.ui.theme.reliefColorSchemeFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -895,6 +896,65 @@ class KleinThemeTest {
         assertTrue(KleinBackdropGeometry.crosses(0f, 0f, u).isEmpty())
     }
 
+    // ---- Latar dan ornamen per keluarga tema relief (Batch 1.0.86) ----
+
+    @Test
+    fun tataLetakLatarTiapKeluargaDiDalamLayarDanKleinTakBerubah() {
+        val bw = 1080f
+        val bh = 2400f
+        val u = 3f
+        for (f in ReliefFamilies.ALL) {
+            val layout = f.backdrop
+            val rect = KleinBackdropGeometry.wellRect(bw, bh, layout)
+            assertEquals("[${f.key}] tinggi sumur", bh * layout.wellHeightFraction, rect.height, 0.001f)
+            assertTrue("[${f.key}] kanvas tetap tampak", rect.bottom < bh * 0.6f)
+            val well = KleinBackdropGeometry.well(bw, bh, layout)
+            val vx = bw * layout.vanishX
+            val vy = rect.height * layout.vanishY
+            assertTrue("[${f.key}] titik lenyap di lantai", vx >= well.floor.left && vx <= well.floor.right && vy >= well.floor.top && vy <= well.floor.bottom)
+            assertTrue("[${f.key}] lantai di jendela", well.floor.left >= rect.left && well.floor.right <= rect.right && well.floor.bottom <= rect.bottom)
+            val shards = KleinBackdropGeometry.shards(bw, bh, layout)
+            assertEquals(layout.shards.size, shards.size)
+            assertTrue("[${f.key}] pecahan di talang", shards.all { s -> s.size == 4 && s.all { it.x <= 0.045f * bw || it.x >= 0.955f * bw } })
+            val crosses = KleinBackdropGeometry.crosses(bw, bh, u, layout)
+            assertTrue("[${f.key}] silang", crosses.isNotEmpty() && crosses.size % 2 == 0)
+        }
+        val klein = ReliefFamilies.KLEIN.backdrop
+        assertEquals(KleinBackdropGeometry.WELL_HEIGHT_FRACTION, klein.wellHeightFraction, 0f)
+        assertEquals(KleinBackdropGeometry.VANISH_X, klein.vanishX, 0f)
+        assertEquals(KleinBackdropGeometry.VANISH_Y, klein.vanishY, 0f)
+        assertEquals(KleinBackdropGeometry.GRID_DP, klein.gridDp, 0f)
+        assertEquals(
+            KleinBackdropGeometry.shards(bw, bh).map { s -> s.map { it.x to it.y } },
+            KleinBackdropGeometry.shards(bw, bh, klein).map { s -> s.map { it.x to it.y } }
+        )
+        assertEquals(
+            KleinBackdropGeometry.crosses(bw, bh, u).size,
+            KleinBackdropGeometry.crosses(bw, bh, u, klein).size
+        )
+    }
+
+    @Test
+    fun pemilihOrnamenMenghormatiHimpunanTemaDanKleinTakBerubah() {
+        assertNull(kleinMarkKinds(ReliefFamilies.KLEIN))
+        for (seed in 0 until 60) {
+            val legacy = KleinVariety.pick(seed, 984f, 360f, 3f)
+            val explicit = KleinVariety.pick(seed, 984f, 360f, 3f, null)
+            assertEquals(legacy.map { it.kind to it.rect.left }, explicit.map { it.kind to it.rect.left })
+        }
+        for (f in ReliefFamilies.ALL.drop(1)) {
+            val allowed = kleinMarkKinds(f)
+            assertTrue("[${f.key}] himpunan", allowed != null && allowed.size == f.ornaments.size)
+            val picks = (0 until 400).map { KleinVariety.pick(it, 984f, 360f, 3f, allowed) }
+            assertTrue("[${f.key}] hanya jenis yang diizinkan", picks.all { marks -> marks.all { it.kind in allowed!! } })
+            assertTrue("[${f.key}] sebagian besar kartu berornamen", picks.count { it.isNotEmpty() } > 240)
+            val seen = picks.flatten().map { it.kind }.toSet()
+            assertEquals("[${f.key}] semua jenis izin terpakai", allowed, seen)
+            val d = 3f
+            assertTrue("[${f.key}] kartu pendek tetap berornamen", (0 until 200).any { KleinVariety.pick(it, 328f * d, 80f * d, d, allowed).isNotEmpty() })
+        }
+    }
+
     // ---- Pagar sumber ----
 
     private fun sourceRel(rel: String): String? {
@@ -978,7 +1038,7 @@ class KleinThemeTest {
     }
 
     @Test
-    fun skemaWarnaTiapTemaReliefMemakaiAksenKeluargaDanPermukaanBersama() {
+    fun skemaWarnaTiapTemaReliefMemakaiAksenDanFondasiKeluarga() {
         val primaries = HashSet<Color>()
         for (f in ReliefFamilies.ALL) {
             val s = reliefColorSchemeFor(f)
@@ -987,12 +1047,12 @@ class KleinThemeTest {
             assertEquals(KleinTone.color(f.accent.accent), s.inversePrimary)
             assertEquals(KleinTone.color(f.inset), s.secondaryContainer)
             assertEquals(KleinTone.color(f.accent.wall), s.tertiaryContainer)
-            assertEquals(KleinColorScheme.surface, s.surface)
-            assertEquals(KleinColorScheme.surfaceVariant, s.surfaceVariant)
+            assertEquals(KleinTone.color(f.foundation.raised), s.surface)
+            assertEquals(KleinTone.color(f.foundation.raisedHigh), s.surfaceVariant)
             assertEquals(KleinColorScheme.onSurface, s.onSurface)
             assertEquals(KleinColorScheme.background, s.background)
             assertEquals(KleinColorScheme.error, s.error)
-            assertTrue("[${f.key}] teks primer terbaca di lempeng", contrast(f.secondary, KleinTone.SLATE) >= KleinReadability.AA_MIN_CONTRAST)
+            assertTrue("[${f.key}] teks primer terbaca di lempeng", contrast(f.secondary, f.foundation.raised) >= KleinReadability.AA_MIN_CONTRAST)
             assertTrue("[${f.key}] label di wadah aksen", contrast(KleinTone.TEXT_PRIMARY, f.accent.accent) >= KleinReadability.AA_MIN_CONTRAST)
             primaries += s.primary
         }

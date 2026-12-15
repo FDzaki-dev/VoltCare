@@ -29,10 +29,30 @@ internal object ReliefText {
 internal enum class ReliefSilhouette { KLEIN_BITE, DECO_STEP, GEM_CUT, FOLDER_TAB }
 
 /**
+ * Jenis ornamen kartu yang boleh dipakai satu tema (Batch 1.0.86, identitas tema FASE 2/2). Nama SAMA dengan `KleinMarkKind`
+ * (`KleinRelief.kt`) supaya pemetaan memakai `valueOf`; berkas ini murni sehingga tidak merujuk jenis itu langsung.
+ */
+internal enum class ReliefOrnament { COFFER, MONOLITH, WELL, SPARKLE, HALFTONE, ETCH, GROOVE }
+
+/**
+ * Tata letak latar satu tema relief (pecahan koordinat layar 0..1): [wellHeightFraction] tinggi jendela sumur, ([vanishX], [vanishY]) titik
+ * lenyap (Y relatif tinggi sumur), [gridDp] jarak tanda silang, [shards] = pecahan (empat titik, x/y relatif layar) HANYA di talang tepi
+ * (lebar tampak <= 4,5% layar) agar tak menutup konten. Klein = nilai konstanta `KleinBackdropGeometry` (dikunci tes).
+ */
+internal class ReliefBackdropLayout(
+    val wellHeightFraction: Float,
+    val vanishX: Float,
+    val vanishY: Float,
+    val gridDp: Float,
+    val shards: List<List<Pair<Float, Float>>>
+)
+
+/**
  * Keluarga warna satu tema relief. [accent] = tiga slot mesin (blok, dinding ekstrusi, bibir pantul); [hover] = blok saat disorot;
  * [inset]/[border]/[etch]/[etchDark] = turunan gelap blok untuk cekungan dan ukiran; [secondary] = aksen terang berkontras teks (peran
  * `primary` skema warna); [wellRamp] = 7 nada sumur dari terang (dinding aksen) ke [ReliefFoundation.cavity] keluarga; [swatchArgb] = tiga kotak
- * pratinjau pemilih tema; [foundation] = tangga netral + garis pemisah; [silhouette] = bentuk lempeng/plat/navbar.
+ * pratinjau pemilih tema; [foundation] = tangga netral + garis pemisah; [silhouette] = bentuk lempeng/plat/navbar; [backdrop] = tata letak
+ * latar (sumur + pecahan + jarak silang); [ornaments] = jenis ornamen kartu yang boleh muncul (Batch 1.0.86).
  */
 internal class ReliefFamily(
     val key: String,
@@ -48,7 +68,9 @@ internal class ReliefFamily(
     val wellRamp: List<Int>,
     val swatchArgb: List<Long>,
     val foundation: ReliefFoundation,
-    val silhouette: ReliefSilhouette
+    val silhouette: ReliefSilhouette,
+    val backdrop: ReliefBackdropLayout,
+    val ornaments: Set<ReliefOrnament>
 )
 
 internal object ReliefFamilies {
@@ -71,8 +93,16 @@ internal object ReliefFamilies {
         secondary = 0x67B7DC,
         wellRamp = listOf(0x102463, 0x0E2059, 0x0C1B4D, 0x0A1640, 0x08112F, 0x060B1B, ReliefTone.CAVITY_DEEP),
         swatchArgb = swatch(0x1B3B96, 0x67B7DC),
-        foundation = ReliefFoundation.KLEIN,
-        silhouette = ReliefSilhouette.KLEIN_BITE
+        foundation = ReliefFoundations.KLEIN,
+        silhouette = ReliefSilhouette.KLEIN_BITE,
+        backdrop = ReliefBackdropLayout(
+            wellHeightFraction = 0.42f, vanishX = 0.70f, vanishY = 0.40f, gridDp = 96f,
+            shards = listOf(
+                listOf(-0.04f to 0.60f, 0.04f to 0.585f, 0.03f to 0.675f, -0.04f to 0.70f),
+                listOf(1.04f to 0.33f, 0.96f to 0.32f, 0.97f to 0.41f, 1.04f to 0.435f)
+            )
+        ),
+        ornaments = ReliefOrnament.entries.toSet()
     )
 
     val BURGUNDY = ReliefFamily(
@@ -92,7 +122,18 @@ internal object ReliefFamilies {
             cavity = 0x080405, recessed = 0x15090D, canvas = 0x240F15, raised = 0x33161E, raisedHigh = 0x421C27,
             bevelLight = 0x642B3B, rim = 0x4B202C, wall = 0x0E0608, etchShadow = 0x040202
         ),
-        silhouette = ReliefSilhouette.DECO_STEP
+        silhouette = ReliefSilhouette.DECO_STEP,
+        // Art-deco formal: sumur lebih rendah dan menjauh ke kiri, pecahan dicerminkan, tanpa sumur/percikan di kartu.
+        backdrop = ReliefBackdropLayout(
+            wellHeightFraction = 0.36f, vanishX = 0.28f, vanishY = 0.45f, gridDp = 88f,
+            shards = listOf(
+                listOf(-0.04f to 0.33f, 0.04f to 0.32f, 0.03f to 0.41f, -0.04f to 0.435f),
+                listOf(1.04f to 0.60f, 0.96f to 0.585f, 0.97f to 0.675f, 1.04f to 0.70f)
+            )
+        ),
+        ornaments = setOf(
+            ReliefOrnament.COFFER, ReliefOrnament.ETCH, ReliefOrnament.MONOLITH, ReliefOrnament.GROOVE, ReliefOrnament.HALFTONE
+        )
     )
 
     val EMERALD = ReliefFamily(
@@ -113,7 +154,19 @@ internal object ReliefFamilies {
             cavity = 0x050706, recessed = 0x0A0C0B, canvas = 0x141817, raised = 0x1E2522, raisedHigh = 0x2A3531,
             bevelLight = 0x404F4A, rim = 0x303B38, wall = 0x090B0B, etchShadow = 0x020303
         ),
-        silhouette = ReliefSilhouette.GEM_CUT
+        silhouette = ReliefSilhouette.GEM_CUT,
+        // Kristalin: sumur dalam dan terpusat, tiga pecahan, jarak silang lebar; ornamen percikan/sumur/halftone, tanpa ukiran angka.
+        backdrop = ReliefBackdropLayout(
+            wellHeightFraction = 0.48f, vanishX = 0.50f, vanishY = 0.34f, gridDp = 112f,
+            shards = listOf(
+                listOf(-0.04f to 0.48f, 0.035f to 0.46f, 0.04f to 0.56f, -0.04f to 0.58f),
+                listOf(1.04f to 0.24f, 0.965f to 0.23f, 0.97f to 0.30f, 1.04f to 0.32f),
+                listOf(1.04f to 0.72f, 0.96f to 0.70f, 0.965f to 0.79f, 1.04f to 0.80f)
+            )
+        ),
+        ornaments = setOf(
+            ReliefOrnament.SPARKLE, ReliefOrnament.WELL, ReliefOrnament.HALFTONE, ReliefOrnament.MONOLITH, ReliefOrnament.GROOVE
+        )
     )
 
     val MONOCHROME = ReliefFamily(
@@ -133,7 +186,16 @@ internal object ReliefFamilies {
             cavity = 0x060606, recessed = 0x0D0D0D, canvas = 0x191919, raised = 0x242424, raisedHigh = 0x2F2F2F,
             bevelLight = 0x474747, rim = 0x363636, wall = 0x0A0A0A, etchShadow = 0x030303
         ),
-        silhouette = ReliefSilhouette.FOLDER_TAB
+        silhouette = ReliefSilhouette.FOLDER_TAB,
+        // Industrial: sumur dangkal menjauh ke kanan, pecahan persegi panjang, silang rapat; ornamen kaset/ukiran/monolit/alur saja.
+        backdrop = ReliefBackdropLayout(
+            wellHeightFraction = 0.30f, vanishX = 0.84f, vanishY = 0.50f, gridDp = 80f,
+            shards = listOf(
+                listOf(-0.04f to 0.18f, 0.03f to 0.18f, 0.03f to 0.30f, -0.04f to 0.30f),
+                listOf(1.04f to 0.55f, 0.97f to 0.55f, 0.97f to 0.66f, 1.04f to 0.66f)
+            )
+        ),
+        ornaments = setOf(ReliefOrnament.COFFER, ReliefOrnament.ETCH, ReliefOrnament.MONOLITH, ReliefOrnament.GROOVE)
     )
 
     /** Urutan = urutan tampil di pemilih tema (Klein tetap pertama). */
