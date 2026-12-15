@@ -1,16 +1,21 @@
 package com.voltcare.app
 
 import com.voltcare.app.ui.theme.GlassReadability
+import com.voltcare.app.ui.theme.KleinMarkKind
+import com.voltcare.app.ui.theme.KleinVariety
 import com.voltcare.app.ui.theme.ReliefFamilies
 import com.voltcare.app.ui.theme.ReliefFamily
 import com.voltcare.app.ui.theme.ReliefFoundation
 import com.voltcare.app.ui.theme.ReliefFoundations
 import com.voltcare.app.ui.theme.ReliefLadder
+import com.voltcare.app.ui.theme.ReliefMotif
+import com.voltcare.app.ui.theme.ReliefMotifGeometry
 import com.voltcare.app.ui.theme.ReliefOrnament
 import com.voltcare.app.ui.theme.ReliefSilhouette
 import com.voltcare.app.ui.theme.ReliefText
 import com.voltcare.app.ui.theme.ReliefTier
 import com.voltcare.app.ui.theme.ReliefTone
+import com.voltcare.app.ui.theme.kleinMarkKinds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -293,13 +298,114 @@ class ReliefThemesTest {
 
     @Test
     fun himpunanOrnamenKleinSemuaDanTemaLainTerpilihSertaMemuatJenisKartuKecil() {
-        assertEquals(ReliefOrnament.entries.toSet(), ReliefFamilies.KLEIN.ornaments)
+        assertEquals(ReliefOrnament.SHARED, ReliefFamilies.KLEIN.ornaments)
         val small = setOf(ReliefOrnament.COFFER, ReliefOrnament.HALFTONE, ReliefOrnament.ETCH)
         for (f in ReliefFamilies.ALL.drop(1)) {
             assertTrue("[${f.key}] 3-6 jenis", f.ornaments.size in 3..6)
             assertTrue("[${f.key}] harus memuat jenis kartu pendek", f.ornaments.any { it in small })
         }
         assertEquals(ReliefFamilies.ALL.size, ReliefFamilies.ALL.map { it.ornaments }.toSet().size)
+    }
+
+    // ---- Dekorasi mandiri per tema (Batch 1.0.87, FASE 1/2) ----
+
+    private val phoneW = 1080f
+    private val phoneH = 2400f
+    private val phoneUnit = 2.625f
+
+    @Test
+    fun jenisOrnamenKhasDimilikiSatuTemaSajaDanKleinTetapTujuhBersama() {
+        val exclusive = ReliefOrnament.entries.toSet() - ReliefOrnament.SHARED
+        assertEquals(setOf(ReliefOrnament.DECO_FAN, ReliefOrnament.FACET_GEM, ReliefOrnament.RIVET_PLATE), exclusive)
+        assertEquals(exclusive, KleinMarkKind.entries.filter { it.exclusive }.map { ReliefOrnament.valueOf(it.name) }.toSet())
+        assertTrue("Klein tak memuat jenis khas", ReliefFamilies.KLEIN.ornaments.none { it in exclusive })
+        for (kind in exclusive) {
+            assertEquals("[$kind] tepat satu tema", 1, ReliefFamilies.ALL.count { kind in it.ornaments })
+        }
+        assertTrue(ReliefFamilies.BURGUNDY.ornaments.contains(ReliefOrnament.DECO_FAN))
+        assertTrue(ReliefFamilies.EMERALD.ornaments.contains(ReliefOrnament.FACET_GEM))
+        assertTrue(ReliefFamilies.MONOCHROME.ornaments.contains(ReliefOrnament.RIVET_PLATE))
+    }
+
+    @Test
+    fun pemilihBawaanTakPernahMemilihJenisKhasDanTemaMemilikinyaDiDalamWajah() {
+        for (seed in 0 until 400) {
+            assertTrue("bawaan (Klein) tanpa jenis khas", KleinVariety.pick(seed, 984f, 360f, 3f).none { it.kind.exclusive })
+        }
+        for (f in ReliefFamilies.ALL.drop(1)) {
+            val allowed = kleinMarkKinds(f)!!
+            val own = allowed.filter { it.exclusive }
+            assertEquals("[${f.key}] satu jenis khas", 1, own.size)
+            val marks = (0 until 400).flatMap { KleinVariety.pick(it, 984f, 360f, 3f, allowed) }
+            assertTrue("[${f.key}] jenis khas terpakai", marks.any { it.kind == own.single() })
+            assertTrue("[${f.key}] semua ornamen di dalam wajah", marks.all {
+                it.rect.left >= 0f && it.rect.top >= 0f && it.rect.right <= 984f && it.rect.bottom <= 360f
+            })
+        }
+    }
+
+    @Test
+    fun motifLatarUnikPerTemaDanBerisiGeometri() {
+        assertEquals(ReliefFamilies.ALL.size, ReliefFamilies.ALL.map { it.motif }.toSet().size)
+        assertEquals(ReliefMotif.entries.toSet(), ReliefFamilies.ALL.map { it.motif }.toSet())
+        forEachFamily { f ->
+            val m = ReliefMotifGeometry.build(f.motif, phoneW, phoneH, phoneUnit, f.backdrop)
+            assertTrue("ada garis atau titik", m.lines.isNotEmpty() || m.dots.isNotEmpty())
+            val again = ReliefMotifGeometry.build(f.motif, phoneW, phoneH, phoneUnit, f.backdrop)
+            assertEquals(m.lines.map { it.a.x to it.b.y }, again.lines.map { it.a.x to it.b.y })
+            assertEquals(m.rings.size, again.rings.size)
+            assertEquals(m.dots.size, again.dots.size)
+            val slack = 2f * ReliefMotifGeometry.TRUSS_PERIOD_DP * phoneUnit
+            for (l in m.lines) {
+                for (pt in listOf(l.a, l.b)) {
+                    assertTrue("x di dalam layar", pt.x in -1f..(phoneW + 1f))
+                    assertTrue("y di dalam layar", pt.y in -1f..(phoneH + slack))
+                }
+            }
+            assertTrue("cincin di dalam layar", m.rings.all { it.x in 0f..phoneW && it.y in 0f..phoneH })
+            assertTrue("titik di dalam layar", m.dots.all { it.x in 0f..phoneW && it.y in 0f..phoneH })
+        }
+    }
+
+    @Test
+    fun motifTalangTidakPernahDiBawahTeks() {
+        val gutter = 16f * phoneUnit
+        for (motif in listOf(ReliefMotif.CHEVRON_SPINE, ReliefMotif.FACET_CHAIN, ReliefMotif.RULER_BOLT)) {
+            val f = ReliefFamilies.ALL.first { it.motif == motif }
+            val m = ReliefMotifGeometry.build(motif, phoneW, phoneH, phoneUnit, f.backdrop)
+            val inGutter = { x: Float -> x <= gutter || x >= phoneW - gutter }
+            val gutterLines = m.lines.filter { inGutter(it.a.x) && inGutter(it.b.x) }
+            assertTrue("[$motif] ada garis talang", gutterLines.isNotEmpty())
+            assertTrue("[$motif] titik hanya di talang", m.dots.all { inGutter(it.x) })
+        }
+        val rulerFamily = ReliefFamilies.MONOCHROME
+        val ruler = ReliefMotifGeometry.build(ReliefMotif.RULER_BOLT, phoneW, phoneH, phoneUnit, rulerFamily.backdrop)
+        assertTrue("penggaris + paku seluruhnya di talang", ruler.lines.all { it.a.x <= gutter && it.b.x <= gutter } && ruler.dots.isNotEmpty())
+    }
+
+    @Test
+    fun motifLatarDegeneratKosongDanPusatSelTerbatasLayar() {
+        for (f in ReliefFamilies.ALL) {
+            assertTrue(ReliefMotifGeometry.build(f.motif, 0f, phoneH, phoneUnit, f.backdrop).let { it.lines.isEmpty() && it.dots.isEmpty() && it.rings.isEmpty() })
+            assertTrue(ReliefMotifGeometry.build(f.motif, phoneW, 0f, phoneUnit, f.backdrop).let { it.lines.isEmpty() && it.dots.isEmpty() && it.rings.isEmpty() })
+            assertTrue(ReliefMotifGeometry.build(f.motif, phoneW, phoneH, 0f, f.backdrop).let { it.lines.isEmpty() && it.dots.isEmpty() && it.rings.isEmpty() })
+            val all = ReliefMotifGeometry.cellCenters(phoneW, phoneH, phoneUnit, f.backdrop, checker = false)
+            val half = ReliefMotifGeometry.cellCenters(phoneW, phoneH, phoneUnit, f.backdrop, checker = true)
+            assertTrue("[${f.key}] selang-seling lebih sedikit", half.size < all.size && half.isNotEmpty())
+            assertTrue("[${f.key}] pusat sel di dalam layar", all.all { it.x < phoneW && it.y < phoneH })
+        }
+    }
+
+    @Test
+    fun motifLatarHanyaMenggelapkanSehinggaKontrasTeksTakTurun() {
+        forEachFamily { f ->
+            val shadow = (f.foundation.etchShadow and 0x00FFFFFF) or (Math.round(ReliefMotifGeometry.ALPHA * 255f) shl 24)
+            for (surface in f.wellRamp + f.foundation.canvas) {
+                val under = GlassReadability.blend(shadow, surface)
+                assertTrue("motif lebih gelap dari latar", contrast(muted, under) >= contrast(muted, surface) - 1e-9)
+                assertTrue("teks redup tetap terbaca di bawah motif", contrast(muted, under) >= 4.5)
+            }
+        }
     }
 
     // ---- Integrasi dengan mesin ----

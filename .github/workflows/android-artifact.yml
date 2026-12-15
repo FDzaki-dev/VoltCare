@@ -38,6 +38,8 @@ name: Android CI Artifact for Claude
 #  - Laporan memuat bagian `WAKTU KOMPILASI & CACHE` (detik tiap invocation Gradle, selisih waktu antar header task, jumlah task
 #    jalan/up-to-date/dari-cache, baris Download (tak andal), status cache HIT/MISS, ukuran ~/.gradle/caches, durasi per langkah workflow
 #    lewat API Actions dan langkah workflow saudara `release.yml` pada commit yang sama; bisa belum selesai).
+#  - Batch 1.0.87: laporan juga memuat `WAKTU KOMPILASI RELEASE APK` = isi `build-timing.txt` dari artifact `VLT_waktu-build_run<N>` milik
+#    `release.yml` (commit sama), diunduh lewat API setelah menunggu run itu selesai (maks 240 dtk). Cukup unggah SATU berkas laporan.
 # Versi action (checkout v7, setup-java v6, setup-gradle v6, cache v5, upload-artifact v7) disalin dari workflow Sortify yang hijau di
 # CI-nya; DI VoltCare belum pernah jalan. `release.yml` (Protected) SENGAJA tidak ikut dinaikkan (satu variabel risiko per batch).
 # STATUS: NOT VERIFIED — belum ada run CI setelah adaptasi ini (sandbox tanpa Gradle/SDK/Maven); hanya sintaks YAML dan parser awk
@@ -625,7 +627,36 @@ jobs:
             echo "Langkah workflow ini (API Actions, langkah selesai >= 1 dtk):"
             if [ "$JOB_API_OK" = "0" ] && [ -n "$JOB_LINES" ]; then echo "$JOB_LINES"; else echo "  NOT VERIFIED (API Actions tak terbaca; token/izin/jaringan)"; fi
             SIB_ID=$(timeout 40 gh api "repos/$REPO_FULL/actions/workflows/release.yml/runs?head_sha=$COMMIT_SHA&per_page=1" --jq '.workflow_runs[0].id // empty' 2>/dev/null)
-            echo "Workflow saudara release.yml (commit sama; rilis APK, kompilasi release/R8; bisa BELUM selesai saat laporan dirakit):"
+            # [Batch 1.0.87] Satukan berkas waktu kompilasi rilis (`VLT_waktu-build_run<N>`, dibuat `release.yml`) ke laporan ini: user cukup
+            # mengunggah SATU berkas. Langkah 1: tunggu run `release.yml` commit yang sama selesai (maks 240 dtk, cek tiap 10 dtk; API tak terbaca
+            # = tidak menunggu). Langkah 2: unduh artifact-nya lewat API (butuh `actions: read`, sudah ada) dan ambil `build-timing.txt`.
+            # Semua NON-BLOCKING: gagal -> `NOT VERIFIED`, bukan angka karangan. Artifact `VLT_waktu-build_run*` tetap dibuat `release.yml`
+            # (Protected, tak diubah) sebagai perantara; TIDAK perlu diunduh/diunggah lagi.
+            : > report-reltiming.tmp
+            REL_TIMING_SUMMARY="Waktu rilis APK (release.yml): NOT VERIFIED (run release.yml untuk commit ini tak ditemukan)"
+            if [ -n "$SIB_ID" ]; then
+              SIB_WAIT=0
+              while [ "$SIB_WAIT" -lt 240 ]; do
+                SIB_RUN_STATUS=$(timeout 30 gh api "repos/$REPO_FULL/actions/runs/$SIB_ID" --jq '.status' 2>/dev/null)
+                if [ -z "$SIB_RUN_STATUS" ] || [ "$SIB_RUN_STATUS" = "completed" ]; then break; fi
+                sleep 10
+                SIB_WAIT=$((SIB_WAIT + 10))
+              done
+              REL_ART_ID=$(timeout 40 gh api "repos/$REPO_FULL/actions/runs/$SIB_ID/artifacts" --jq '[.artifacts[] | select(.name | startswith("VLT_waktu-build_run")) | select(.expired | not)] | .[0].id // empty' 2>/dev/null)
+              if [ -n "$REL_ART_ID" ] \
+                && timeout 60 gh api "repos/$REPO_FULL/actions/artifacts/$REL_ART_ID/zip" > release-timing.zip 2>/dev/null \
+                && unzip -p release-timing.zip build-timing.txt > report-reltiming.tmp 2>/dev/null \
+                && [ -s report-reltiming.tmp ]; then
+                REL_RESULT=$(sed -n 's/^Hasil: //p' report-reltiming.tmp | head -n 1)
+                REL_WALL=$(sed -n 's/^Gradle assembleRelease (wall-clock): //p' report-reltiming.tmp | head -n 1)
+                REL_CACHE=$(sed -n 's/^Cache Gradle: \(HIT persis\|HIT prefix\|MISS\|NOT VERIFIED\).*/\1/p' report-reltiming.tmp | head -n 1)
+                REL_TIMING_SUMMARY="Waktu rilis APK (release.yml run $SIB_ID, ditunggu ${SIB_WAIT}s): ${REL_RESULT:-n/a} · assembleRelease ${REL_WALL:-n/a} · cache ${REL_CACHE:-n/a} (rincian: bagian WAKTU KOMPILASI RELEASE APK)"
+              else
+                : > report-reltiming.tmp
+                REL_TIMING_SUMMARY="Waktu rilis APK (release.yml run $SIB_ID): NOT VERIFIED (artifact VLT_waktu-build_run* belum ada / gagal diunduh setelah menunggu ${SIB_WAIT}s)"
+              fi
+            fi
+            echo "Workflow saudara release.yml (commit sama; rilis APK, kompilasi release/R8; ditunggu maks 240 dtk, sesudahnya bisa tetap BELUM selesai):"
             if [ -n "$SIB_ID" ]; then
               if SIB_LINES=$(steps_report "$SIB_ID") && [ -n "$SIB_LINES" ]; then echo "$SIB_LINES"; else echo "  NOT VERIFIED (run $SIB_ID ada tetapi langkahnya tak terbaca)"; fi
             else
@@ -706,11 +737,15 @@ jobs:
             echo "$TEST_SUMMARY"
             echo "$KWARN_SUMMARY"
             echo "$TIMING_SUMMARY"
+            echo "$REL_TIMING_SUMMARY"
             echo "$SIB_SUMMARY"
             echo "Catatan: NOT VERIFIED = alat tidak jalan / laporan tidak ada; BUKAN berarti bersih."
             echo ""
             echo "--- WAKTU KOMPILASI & CACHE ---"
             cat report-timing.tmp
+            echo ""
+            echo "--- WAKTU KOMPILASI RELEASE APK (release.yml; digabung dari artifact VLT_waktu-build_run*, Batch 1.0.87) ---"
+            if [ -s report-reltiming.tmp ]; then cat report-reltiming.tmp; else echo "NOT VERIFIED (berkas waktu rilis tak terbaca; lihat baris ringkasan di atas)"; fi
             if [ -s report-sibling.tmp ]; then
               echo ""
               echo "--- LOG GAGAL release.yml (KUTIPAN) ---"
@@ -761,6 +796,7 @@ jobs:
             echo "- $TEST_SUMMARY"
             echo "- $KWARN_SUMMARY"
             echo "- $TIMING_SUMMARY"
+            echo "- $REL_TIMING_SUMMARY"
             echo "- $SIB_SUMMARY"
             echo "- Artifact: \`VLT_laporan-untuk-claude_run${RUN_NUMBER}\`"
           } >> "$GITHUB_STEP_SUMMARY"

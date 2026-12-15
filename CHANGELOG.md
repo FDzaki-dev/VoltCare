@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.87] - 2026-12-15
+### Added
+- Dekorasi mandiri tema relief FASE 1/2: motif latar khas per tema (`ReliefMotif`: Klein tanda registrasi cincin+bidik, Burgundy zig-zag chevron + belah ketupat, Emerald rangka segitiga + segi enam, Monokrom penggaris + deretan paku) berwarna bayangan pahat gelap yang hanya menggelapkan latar (kontras teks tak turun).
+- Ornamen kartu khas: kipas art-deco (Burgundy), permata bersisi (Emerald), pelat paku keling (Monokrom); Klein tetap tujuh jenis bersama dan pemilih lamanya tak berubah.
+- Laporan CI `laporan-untuk-claude.txt` kini memuat waktu kompilasi rilis APK (bagian `WAKTU KOMPILASI RELEASE APK` + baris ringkasan): satu berkas untuk diunggah, tak perlu lagi `VLT_waktu-build_run*` terpisah.
+- Tes: `ReliefThemesTest` +6 (jenis khas satu tema, pemilih bawaan tanpa jenis khas, motif unik dan di dalam layar, motif talang di luar teks, degenerat, kontras tak turun).
+### Note
+- `release.yml` tidak diubah. Klein (kartu/latar lama), Klasik, Glass Burgundy, Cosmic Orange TIDAK berubah. NOT VERIFIED: kompilasi/tes Batch 1.0.87, unduhan artifact via API di CI, tampilan di perangkat. FASE 2/2 (Glass Burgundy + Cosmic Orange) menunggu instruksi.
+
 ## [v1.0.58-batch1.0.86] - 2026-12-15
 ### Added
 - Identitas tema relief FASE 2/2: tata letak latar sendiri per tema (`ReliefBackdropLayout`: tinggi dan titik lenyap sumur, jarak silang, pecahan di talang tepi) dan himpunan ornamen kartu sendiri (`ReliefFamily.ornaments`: Burgundy formal tanpa sumur/percikan, Emerald kristalin tanpa kaset/ukiran, Monokrom industrial hanya kaset/ukiran/monolit/alur); Klein tetap persis.

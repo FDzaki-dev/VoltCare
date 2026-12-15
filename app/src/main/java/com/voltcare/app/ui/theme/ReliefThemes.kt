@@ -6,7 +6,9 @@ package com.voltcare.app.ui.theme
  * diuji di JVM (`ReliefThemesTest`). Warna teks ([ReliefText]) DIBAGI semua tema. Batch 1.0.85 (identitas tema FASE 1/2): tiap keluarga
  * ([ReliefFamily]) kini punya fondasi netral sendiri ([ReliefFoundation]: tangga luminansi + garis pemisah berona tema) dan siluet sendiri
  * ([ReliefSilhouette]: tata bahasa potongan sudut lempeng), selain tiga slot aksen ([ReliefAccent]) + turunan (hover, inset, border,
- * ukiran, aksen sekunder berkontras teks, rampa sumur). Klein tetap = nilai lama. Tema lama (Klasik, Glass Burgundy, Cosmic Orange) TIDAK memakai berkas ini.
+ * ukiran, aksen sekunder berkontras teks, rampa sumur). Klein tetap = nilai lama. Batch 1.0.87 (dekorasi mandiri per tema, FASE 1/2): tiap tema relief punya motif latar
+ * sendiri ([ReliefMotif]) dan, kecuali Klein, satu jenis ornamen kartu khas ([ReliefOrnament.DECO_FAN]/[ReliefOrnament.FACET_GEM]/
+ * [ReliefOrnament.RIVET_PLATE]). Tema lama (Klasik, Glass Burgundy, Cosmic Orange) TIDAK memakai berkas ini.
  *
  * Aturan angka (diverifikasi tes): blok aksen memuat teks utama [ReliefText.PRIMARY] >= 4,5:1 dan teks sekunder [ReliefText.MUTED] >= 3:1;
  * dinding aksen memuat teks sekunder >= 4,5:1 (titik halftone/dinding sumur); aksen sekunder dan bibir aksen yang dijadikan wash kartu
@@ -32,7 +34,27 @@ internal enum class ReliefSilhouette { KLEIN_BITE, DECO_STEP, GEM_CUT, FOLDER_TA
  * Jenis ornamen kartu yang boleh dipakai satu tema (Batch 1.0.86, identitas tema FASE 2/2). Nama SAMA dengan `KleinMarkKind`
  * (`KleinRelief.kt`) supaya pemetaan memakai `valueOf`; berkas ini murni sehingga tidak merujuk jenis itu langsung.
  */
-internal enum class ReliefOrnament { COFFER, MONOLITH, WELL, SPARKLE, HALFTONE, ETCH, GROOVE }
+internal enum class ReliefOrnament {
+    COFFER, MONOLITH, WELL, SPARKLE, HALFTONE, ETCH, GROOVE,
+
+    /** Batch 1.0.87: tiga jenis KHAS satu tema (kipas art-deco = Burgundy, permata bersisi = Emerald, pelat paku keling = Monokrom). */
+    DECO_FAN, FACET_GEM, RIVET_PLATE;
+
+    companion object {
+        /** Tujuh jenis bersama (perilaku pemilih lama; Klein memakai semuanya); tiga jenis khas tema TIDAK termasuk. */
+        val SHARED: Set<ReliefOrnament> = setOf(COFFER, MONOLITH, WELL, SPARKLE, HALFTONE, ETCH, GROOVE)
+    }
+}
+
+/**
+ * Motif latar khas satu tema relief (Batch 1.0.87, dekorasi mandiri per tema): lapisan garis/titik datar tipis di talang tepi dan pusat
+ * sel kisi latar, digambar di bawah kartu. Geometrinya di `ReliefMotifGeometry` (`KleinRelief.kt`).
+ *  - [REGISTRATION]: tanda registrasi cincin + bidik silang di pusat sel selang-seling (Klein, cetak brutalis).
+ *  - [CHEVRON_SPINE]: tulang punggung zig-zag chevron di kedua talang + belah ketupat di pusat sel selang-seling (Burgundy, art-deco).
+ *  - [FACET_CHAIN]: rangka segitiga (dua rel + penyilang) di kedua talang + segi enam di pusat sel selang-seling (Emerald, kristal).
+ *  - [RULER_BOLT]: skala penggaris di talang kiri + deretan paku di talang kanan (Monokrom, industrial).
+ */
+internal enum class ReliefMotif { REGISTRATION, CHEVRON_SPINE, FACET_CHAIN, RULER_BOLT }
 
 /**
  * Tata letak latar satu tema relief (pecahan koordinat layar 0..1): [wellHeightFraction] tinggi jendela sumur, ([vanishX], [vanishY]) titik
@@ -52,7 +74,8 @@ internal class ReliefBackdropLayout(
  * [inset]/[border]/[etch]/[etchDark] = turunan gelap blok untuk cekungan dan ukiran; [secondary] = aksen terang berkontras teks (peran
  * `primary` skema warna); [wellRamp] = 7 nada sumur dari terang (dinding aksen) ke [ReliefFoundation.cavity] keluarga; [swatchArgb] = tiga kotak
  * pratinjau pemilih tema; [foundation] = tangga netral + garis pemisah; [silhouette] = bentuk lempeng/plat/navbar; [backdrop] = tata letak
- * latar (sumur + pecahan + jarak silang); [ornaments] = jenis ornamen kartu yang boleh muncul (Batch 1.0.86).
+ * latar (sumur + pecahan + jarak silang); [ornaments] = jenis ornamen kartu yang boleh muncul (Batch 1.0.86; Batch 1.0.87: Burgundy,
+ * Emerald, dan Monokrom masing-masing menambah SATU jenis khas yang tak dimiliki tema lain); [motif] = motif latar khas tema (Batch 1.0.87).
  */
 internal class ReliefFamily(
     val key: String,
@@ -70,7 +93,8 @@ internal class ReliefFamily(
     val foundation: ReliefFoundation,
     val silhouette: ReliefSilhouette,
     val backdrop: ReliefBackdropLayout,
-    val ornaments: Set<ReliefOrnament>
+    val ornaments: Set<ReliefOrnament>,
+    val motif: ReliefMotif
 )
 
 internal object ReliefFamilies {
@@ -102,7 +126,9 @@ internal object ReliefFamilies {
                 listOf(1.04f to 0.33f, 0.96f to 0.32f, 0.97f to 0.41f, 1.04f to 0.435f)
             )
         ),
-        ornaments = ReliefOrnament.entries.toSet()
+        // Klein = tujuh jenis bersama (pemilih lama persis); dekorasi khas Klein ada di motif latar, bukan di kartu.
+        ornaments = ReliefOrnament.SHARED,
+        motif = ReliefMotif.REGISTRATION
     )
 
     val BURGUNDY = ReliefFamily(
@@ -132,8 +158,10 @@ internal object ReliefFamilies {
             )
         ),
         ornaments = setOf(
-            ReliefOrnament.COFFER, ReliefOrnament.ETCH, ReliefOrnament.MONOLITH, ReliefOrnament.GROOVE, ReliefOrnament.HALFTONE
-        )
+            ReliefOrnament.COFFER, ReliefOrnament.ETCH, ReliefOrnament.MONOLITH, ReliefOrnament.GROOVE, ReliefOrnament.HALFTONE,
+            ReliefOrnament.DECO_FAN
+        ),
+        motif = ReliefMotif.CHEVRON_SPINE
     )
 
     val EMERALD = ReliefFamily(
@@ -165,8 +193,10 @@ internal object ReliefFamilies {
             )
         ),
         ornaments = setOf(
-            ReliefOrnament.SPARKLE, ReliefOrnament.WELL, ReliefOrnament.HALFTONE, ReliefOrnament.MONOLITH, ReliefOrnament.GROOVE
-        )
+            ReliefOrnament.SPARKLE, ReliefOrnament.WELL, ReliefOrnament.HALFTONE, ReliefOrnament.MONOLITH, ReliefOrnament.GROOVE,
+            ReliefOrnament.FACET_GEM
+        ),
+        motif = ReliefMotif.FACET_CHAIN
     )
 
     val MONOCHROME = ReliefFamily(
@@ -195,7 +225,10 @@ internal object ReliefFamilies {
                 listOf(1.04f to 0.55f, 0.97f to 0.55f, 0.97f to 0.66f, 1.04f to 0.66f)
             )
         ),
-        ornaments = setOf(ReliefOrnament.COFFER, ReliefOrnament.ETCH, ReliefOrnament.MONOLITH, ReliefOrnament.GROOVE)
+        ornaments = setOf(
+            ReliefOrnament.COFFER, ReliefOrnament.ETCH, ReliefOrnament.MONOLITH, ReliefOrnament.GROOVE, ReliefOrnament.RIVET_PLATE
+        ),
+        motif = ReliefMotif.RULER_BOLT
     )
 
     /** Urutan = urutan tampil di pemilih tema (Klein tetap pertama). */

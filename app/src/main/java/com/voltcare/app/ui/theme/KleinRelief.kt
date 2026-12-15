@@ -10,7 +10,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -295,15 +298,27 @@ internal object KleinSegments {
     }
 }
 
-/** Tujuh jenis ornamen kartu (ukuran dp; GROOVE selebar lempeng). [minFaceHeightDp] = tinggi wajah minimum agar muat dengan margin. */
-internal enum class KleinMarkKind(val widthDp: Float, val heightDp: Float, val minFaceHeightDp: Float) {
+/**
+ * Sepuluh jenis ornamen kartu (ukuran dp; GROOVE selebar lempeng). [minFaceHeightDp] = tinggi wajah minimum agar muat dengan margin.
+ * [exclusive] (Batch 1.0.87) = jenis KHAS satu tema: tak pernah dipilih pemilih bawaan (`allowed == null`, perilaku Klein lama) dan hanya
+ * muncul bila himpunan tema ([kleinMarkKinds]) mengizinkannya. Nama tiga jenis khas = nama `ReliefOrnament` yang sama.
+ */
+internal enum class KleinMarkKind(
+    val widthDp: Float,
+    val heightDp: Float,
+    val minFaceHeightDp: Float,
+    val exclusive: Boolean = false
+) {
     COFFER(64f, 40f, 64f),
     MONOLITH(64f, 44f, 72f),
     WELL(72f, 72f, 96f),
     SPARKLE(44f, 44f, 72f),
     HALFTONE(60f, 36f, 64f),
     ETCH(48f, 28f, 64f),
-    GROOVE(0f, 6f, 72f)
+    GROOVE(0f, 6f, 72f),
+    DECO_FAN(56f, 34f, 64f, exclusive = true),
+    FACET_GEM(40f, 40f, 72f, exclusive = true),
+    RIVET_PLATE(52f, 30f, 64f, exclusive = true)
 }
 
 /** Satu ornamen pada wajah lempeng: [rect] dalam px relatif pojok kiri-atas wajah; [variant] = bit acak untuk detail (titik lenyap, angka). */
@@ -395,11 +410,11 @@ internal object KleinVariety {
 
     /**
      * Pilih ornamen untuk wajah [faceW] x [faceH] (px) pada [density]. Wajah sempit/pendek -> kosong. [allowed] (Batch 1.0.86) membatasi jenis ke
-     * himpunan ornamen tema; null = semua jenis (Klein, perilaku lama persis).
+     * himpunan ornamen tema; null = tujuh jenis bersama (Klein, perilaku lama persis; jenis khas tema tak ikut).
      */
     fun pick(seed: Int, faceW: Float, faceH: Float, density: Float, allowed: Set<KleinMarkKind>? = null): List<KleinMark> {
         if (faceW < MIN_FACE_WIDTH_DP * density || faceH < MIN_FACE_HEIGHT_DP * density) return emptyList()
-        val eligible = KleinMarkKind.entries.filter { (allowed == null || it in allowed) && fits(it, faceW, faceH, density) }
+        val eligible = KleinMarkKind.entries.filter { (allowed?.contains(it) ?: !it.exclusive) && fits(it, faceW, faceH, density) }
         if (eligible.isEmpty()) return emptyList()
         val rnd = Random(mix(seed))
         val roll = rnd.nextFloat()
@@ -420,9 +435,9 @@ internal object KleinVariety {
     }
 }
 
-/** Himpunan jenis ornamen untuk [family]; null bila semua jenis diizinkan (Klein: pemilih lama persis). */
+/** Himpunan jenis ornamen untuk [family]; null bila hanya tujuh jenis bersama (Klein: pemilih lama persis). */
 internal fun kleinMarkKinds(family: ReliefFamily): Set<KleinMarkKind>? =
-    if (family.ornaments.size == ReliefOrnament.entries.size) null else family.ornaments.mapTo(HashSet()) { KleinMarkKind.valueOf(it.name) }
+    if (family.ornaments == ReliefOrnament.SHARED) null else family.ornaments.mapTo(HashSet()) { KleinMarkKind.valueOf(it.name) }
 
 private val ETCH_TEXTS = listOf("26", "38", "03", "07", "14")
 
@@ -460,6 +475,9 @@ internal fun kleinMarkPainter(
     KleinMarkKind.HALFTONE -> halftonePainter(mark.rect, unit, family)
     KleinMarkKind.ETCH -> etchPainter(mark, unit, family)
     KleinMarkKind.GROOVE -> groovePainter(mark.rect, unit, family)
+    KleinMarkKind.DECO_FAN -> decoFanPainter(mark.rect, unit, family)
+    KleinMarkKind.FACET_GEM -> facetGemPainter(mark.rect, unit, family)
+    KleinMarkKind.RIVET_PLATE -> rivetPlatePainter(mark.rect, unit, family)
 }
 
 private fun cofferPainter(r: KleinRect, unit: Float, family: ReliefFamily): DrawScope.() -> Unit {
@@ -563,6 +581,132 @@ private fun groovePainter(r: KleinRect, unit: Float, family: ReliefFamily): Draw
     return draw
 }
 
+private const val FAN_RAYS = 9
+private const val FAN_START = 0.06
+private const val FAN_SPAN = 0.88
+private const val FAN_INNER_FRACTION = 0.28f
+
+/** Kipas art-deco (Burgundy): sembilan sinar dari pusat dasar + garis dasar; ([dx], [dy]) = geser untuk lapisan bibir terang/bayangan gelap. */
+private fun fanPath(r: KleinRect, unit: Float, dx: Float, dy: Float): Path {
+    val path = Path()
+    val cx = (r.left + r.right) / 2f + dx
+    val baseY = r.bottom - 3f * unit + dy
+    val outer = min(r.width / 2f - 2f * unit, r.height - 5f * unit)
+    val inner = outer * FAN_INNER_FRACTION
+    for (i in 0 until FAN_RAYS) {
+        val a = PI * (FAN_START + FAN_SPAN * i / (FAN_RAYS - 1))
+        val ca = cos(a).toFloat()
+        val sa = sin(a).toFloat()
+        path.moveTo(cx + ca * inner, baseY - sa * inner)
+        path.lineTo(cx + ca * outer, baseY - sa * outer)
+    }
+    path.moveTo(r.left + dx, baseY)
+    path.lineTo(r.right + dx, baseY)
+    return path
+}
+
+private fun decoFanPainter(r: KleinRect, unit: Float, family: ReliefFamily): DrawScope.() -> Unit {
+    val lit = fanPath(r, unit, unit, unit)
+    val dark = fanPath(r, unit, -unit, -unit)
+    val face = fanPath(r, unit, 0f, 0f)
+    val rim = KleinTone.color(family.accent.rim)
+    val shade = KleinTone.color(family.etchDark)
+    val top = KleinTone.color(family.etch)
+    val stroke = Stroke(width = 1.6f * unit)
+    val draw: DrawScope.() -> Unit = {
+        drawPath(lit, rim, style = stroke)
+        drawPath(dark, shade, style = stroke)
+        drawPath(face, top, style = stroke)
+    }
+    return draw
+}
+
+private const val GEM_TABLE_INSET = 0.26f
+private const val GEM_GIRDLE = 0.34f
+private const val GEM_FACET_X = 0.36f
+
+/** Garis luar permata (meja datar, ikat pinggang, ujung paviliun); ([dx], [dy]) = geser lapisan. */
+private fun gemOutline(r: KleinRect, dx: Float, dy: Float): Path {
+    val girdleY = r.top + r.height * GEM_GIRDLE
+    val path = Path()
+    path.moveTo(r.left + r.width * GEM_TABLE_INSET + dx, r.top + dy)
+    path.lineTo(r.right - r.width * GEM_TABLE_INSET + dx, r.top + dy)
+    path.lineTo(r.right + dx, girdleY + dy)
+    path.lineTo((r.left + r.right) / 2f + dx, r.bottom + dy)
+    path.lineTo(r.left + dx, girdleY + dy)
+    path.close()
+    return path
+}
+
+/** Sisi permata: ikat pinggang, dua sisi mahkota, dua sisi paviliun. */
+private fun gemFacets(r: KleinRect, dx: Float, dy: Float): Path {
+    val girdleY = r.top + r.height * GEM_GIRDLE
+    val cx = (r.left + r.right) / 2f
+    val p1x = r.left + r.width * GEM_FACET_X
+    val p2x = r.right - r.width * GEM_FACET_X
+    val path = Path()
+    path.moveTo(r.left + dx, girdleY + dy)
+    path.lineTo(r.right + dx, girdleY + dy)
+    path.moveTo(r.left + r.width * GEM_TABLE_INSET + dx, r.top + dy)
+    path.lineTo(p1x + dx, girdleY + dy)
+    path.moveTo(r.right - r.width * GEM_TABLE_INSET + dx, r.top + dy)
+    path.lineTo(p2x + dx, girdleY + dy)
+    path.moveTo(p1x + dx, girdleY + dy)
+    path.lineTo(cx + dx, r.bottom + dy)
+    path.moveTo(p2x + dx, girdleY + dy)
+    path.lineTo(cx + dx, r.bottom + dy)
+    return path
+}
+
+private fun facetGemPainter(r: KleinRect, unit: Float, family: ReliefFamily): DrawScope.() -> Unit {
+    val body = gemOutline(r, 0f, 0f)
+    val lit = gemFacets(r, unit, unit)
+    val dark = gemFacets(r, -unit, -unit)
+    val face = gemFacets(r, 0f, 0f)
+    val fill = KleinTone.color(family.inset)
+    val edge = KleinTone.color(family.accent.rim)
+    val rim = KleinTone.color(family.foundation.rim)
+    val shade = KleinTone.color(family.etchDark)
+    val glint = KleinTone.color(family.secondary).copy(alpha = 0.45f)
+    val stroke = Stroke(width = 1.4f * unit)
+    val draw: DrawScope.() -> Unit = {
+        drawPath(body, fill)
+        drawPath(lit, rim, style = stroke)
+        drawPath(dark, shade, style = stroke)
+        drawPath(face, glint, style = stroke)
+        drawPath(body, edge, style = stroke)
+    }
+    return draw
+}
+
+private fun rivetPlatePainter(r: KleinRect, unit: Float, family: ReliefFamily): DrawScope.() -> Unit {
+    val f = family.foundation
+    val base = KleinTone.color(f.recessed)
+    val void = KleinTone.color(f.cavity)
+    val rim = KleinTone.color(f.rim)
+    val head = KleinTone.color(f.raisedHigh)
+    val glint = KleinTone.color(f.bevelLight)
+    val pad = 6f * unit
+    val heads = listOf(
+        Offset(r.left + pad, r.top + pad), Offset(r.right - pad, r.top + pad),
+        Offset(r.left + pad, r.bottom - pad), Offset(r.right - pad, r.bottom - pad)
+    )
+    val shadows = heads.map { Offset(it.x + unit, it.y + unit) }
+    val glints = heads.map { Offset(it.x - 0.8f * unit, it.y - 0.8f * unit) }
+    val slotLeft = r.left + pad * 2.2f
+    val slotWidth = r.width - pad * 4.4f
+    val slotY = (r.top + r.bottom) / 2f
+    val draw: DrawScope.() -> Unit = {
+        drawKleinRecess(r, base, void, rim, 4f * unit, 1.5f * unit)
+        drawPoints(shadows, PointMode.Points, void, strokeWidth = 6f * unit, cap = StrokeCap.Round)
+        drawPoints(heads, PointMode.Points, head, strokeWidth = 5f * unit, cap = StrokeCap.Round)
+        drawPoints(glints, PointMode.Points, glint, strokeWidth = 1.8f * unit, cap = StrokeCap.Round)
+        fillRect(void, slotLeft, slotY - unit, slotWidth, 2f * unit)
+        fillRect(rim, slotLeft, slotY + unit, slotWidth, unit)
+    }
+    return draw
+}
+
 /**
  * Tata letak latar (murni): kanvas basalt datar (50%) + SATU jendela sumur kawat titik-lenyap asimetris di zona atas (panel cekung
  * berbibir rim di tepi bawah), pecahan ultramarine di talang tepi, tanda silang grid, bintik berpasir. Sumur TIDAK menutup seluruh layar
@@ -620,6 +764,175 @@ internal object KleinBackdropGeometry {
     }
 }
 
+/**
+ * Hasil motif latar satu tema (Batch 1.0.87), semuanya px layar: [lines] ruas garis, [dots] titik bulat (paku), [rings] pusat cincin
+ * berjari-jari [ringRadius]. Datar dan tipis; digambar satu kali rekam bersama latar.
+ */
+internal class KleinMotif(
+    val lines: List<KleinLine>,
+    val dots: List<KleinPt>,
+    val rings: List<KleinPt>,
+    val ringRadius: Float
+)
+
+/**
+ * Geometri MURNI motif latar khas tiap tema relief ([ReliefMotif]); diuji JVM. Dua zona: TALANG (garis vertikal di x = [GUTTER_DP] dari tepi
+ * kiri/kanan, lebih sempit dari bantalan layar 16 dp sehingga tak pernah di bawah teks) dan PUSAT SEL kisi latar (sel selebar `gridDp`
+ * tema, selang-seling seperti papan catur agar tak menumpuk dengan tanda silang di simpul kisi).
+ */
+internal object ReliefMotifGeometry {
+    const val GUTTER_DP = 8f
+    const val CHEVRON_PERIOD_DP = 16f
+    const val CHEVRON_AMPLITUDE_DP = 3.5f
+    const val TRUSS_PERIOD_DP = 20f
+    const val TRUSS_AMPLITUDE_DP = 3f
+    const val RULER_STEP_DP = 8f
+    const val RULER_SHORT_DP = 4f
+    const val RULER_LONG_DP = 8f
+    const val RULER_LONG_EVERY = 5
+    const val RULER_EDGE_DP = 2f
+    const val BOLT_STEP_DP = 48f
+    const val BOLT_FIRST_DP = 24f
+    const val RING_RADIUS_DP = 5f
+    const val RING_TICK_DP = 8f
+    const val DIAMOND_ARM_DP = 5f
+    const val HEX_RADIUS_DP = 6f
+    /**
+     * Alpha motif. Warna motif = bayangan pahat tema ([ReliefFoundation.etchShadow], gelap): motif hanya MENGGELAPKAN kanvas/dinding sumur
+     * (tampak seperti alur pahatan), sehingga kontras teks terang di atasnya tidak pernah turun (dikunci `ReliefThemesTest`). Warna terang
+     * dicoba dan ditolak: pada dinding sumur Emerald alpha 0,05 saja sudah menurunkan teks redup di bawah 4,5:1.
+     */
+    const val ALPHA = 0.7f
+    private const val HEX_SIDES = 6
+    private const val HALF = 0.5f
+
+    private val EMPTY = KleinMotif(emptyList(), emptyList(), emptyList(), 0f)
+
+    fun build(motif: ReliefMotif, w: Float, h: Float, unit: Float, layout: ReliefBackdropLayout): KleinMotif {
+        if (w <= 0f || h <= 0f || unit <= 0f) return EMPTY
+        return when (motif) {
+            ReliefMotif.REGISTRATION -> registration(w, h, unit, layout)
+            ReliefMotif.CHEVRON_SPINE -> chevronSpine(w, h, unit, layout)
+            ReliefMotif.FACET_CHAIN -> facetChain(w, h, unit, layout)
+            ReliefMotif.RULER_BOLT -> rulerBolt(w, h, unit)
+        }
+    }
+
+    /** Pusat sel kisi latar; [checker] = hanya sel ber-(kolom+baris) genap. */
+    fun cellCenters(w: Float, h: Float, unit: Float, layout: ReliefBackdropLayout, checker: Boolean): List<KleinPt> {
+        val step = layout.gridDp * unit
+        val out = ArrayList<KleinPt>()
+        if (w <= 0f || h <= 0f || step <= 0f) return out
+        val origin = KleinBackdropGeometry.GRID_ORIGIN_DP * unit
+        var iy = 0
+        var gy = origin + step * HALF
+        while (gy < h) {
+            var ix = 0
+            var gx = origin + step * HALF
+            while (gx < w) {
+                if (!checker || (ix + iy) % 2 == 0) out += KleinPt(gx, gy)
+                gx += step
+                ix++
+            }
+            gy += step
+            iy++
+        }
+        return out
+    }
+
+    private fun registration(w: Float, h: Float, unit: Float, layout: ReliefBackdropLayout): KleinMotif {
+        val centers = cellCenters(w, h, unit, layout, checker = true)
+        val tick = RING_TICK_DP * unit
+        val lines = ArrayList<KleinLine>(centers.size * 2)
+        for (c in centers) {
+            lines += KleinLine(KleinPt(c.x - tick, c.y), KleinPt(c.x + tick, c.y))
+            lines += KleinLine(KleinPt(c.x, c.y - tick), KleinPt(c.x, c.y + tick))
+        }
+        return KleinMotif(lines, emptyList(), centers, RING_RADIUS_DP * unit)
+    }
+
+    private fun zigzag(x: Float, h: Float, period: Float, amplitude: Float, out: MutableList<KleinLine>) {
+        var y = 0f
+        var side = -1f
+        var prev = KleinPt(x + side * amplitude, y)
+        while (y < h) {
+            y += period * HALF
+            side = -side
+            val next = KleinPt(x + side * amplitude, y)
+            out += KleinLine(prev, next)
+            prev = next
+        }
+    }
+
+    private fun diamond(c: KleinPt, arm: Float, out: MutableList<KleinLine>) {
+        val top = KleinPt(c.x, c.y - arm)
+        val right = KleinPt(c.x + arm, c.y)
+        val bottom = KleinPt(c.x, c.y + arm)
+        val left = KleinPt(c.x - arm, c.y)
+        out += KleinLine(top, right)
+        out += KleinLine(right, bottom)
+        out += KleinLine(bottom, left)
+        out += KleinLine(left, top)
+    }
+
+    private fun chevronSpine(w: Float, h: Float, unit: Float, layout: ReliefBackdropLayout): KleinMotif {
+        val lines = ArrayList<KleinLine>()
+        val period = CHEVRON_PERIOD_DP * unit
+        val amplitude = CHEVRON_AMPLITUDE_DP * unit
+        zigzag(GUTTER_DP * unit, h, period, amplitude, lines)
+        zigzag(w - GUTTER_DP * unit, h, period, amplitude, lines)
+        val arm = DIAMOND_ARM_DP * unit
+        for (c in cellCenters(w, h, unit, layout, checker = true)) diamond(c, arm, lines)
+        return KleinMotif(lines, emptyList(), emptyList(), 0f)
+    }
+
+    private fun hexagon(c: KleinPt, radius: Float, out: MutableList<KleinLine>) {
+        var prev = KleinPt(c.x + radius, c.y)
+        for (i in 1..HEX_SIDES) {
+            val a = 2.0 * PI * i / HEX_SIDES
+            val next = KleinPt(c.x + radius * cos(a).toFloat(), c.y + radius * sin(a).toFloat())
+            out += KleinLine(prev, next)
+            prev = next
+        }
+    }
+
+    private fun facetChain(w: Float, h: Float, unit: Float, layout: ReliefBackdropLayout): KleinMotif {
+        val lines = ArrayList<KleinLine>()
+        val period = TRUSS_PERIOD_DP * unit
+        val amplitude = TRUSS_AMPLITUDE_DP * unit
+        for (x in listOf(GUTTER_DP * unit, w - GUTTER_DP * unit)) {
+            lines += KleinLine(KleinPt(x - amplitude, 0f), KleinPt(x - amplitude, h))
+            lines += KleinLine(KleinPt(x + amplitude, 0f), KleinPt(x + amplitude, h))
+            zigzag(x, h, period, amplitude, lines)
+        }
+        val radius = HEX_RADIUS_DP * unit
+        for (c in cellCenters(w, h, unit, layout, checker = true)) hexagon(c, radius, lines)
+        return KleinMotif(lines, emptyList(), emptyList(), 0f)
+    }
+
+    private fun rulerBolt(w: Float, h: Float, unit: Float): KleinMotif {
+        val lines = ArrayList<KleinLine>()
+        val step = RULER_STEP_DP * unit
+        val edge = RULER_EDGE_DP * unit
+        var y = step
+        var index = 1
+        while (y < h) {
+            val length = (if (index % RULER_LONG_EVERY == 0) RULER_LONG_DP else RULER_SHORT_DP) * unit
+            lines += KleinLine(KleinPt(edge, y), KleinPt(edge + length, y))
+            y += step
+            index++
+        }
+        val dots = ArrayList<KleinPt>()
+        val boltStep = BOLT_STEP_DP * unit
+        var by = BOLT_FIRST_DP * unit
+        while (by < h) {
+            dots += KleinPt(w - GUTTER_DP * unit, by)
+            by += boltStep
+        }
+        return KleinMotif(lines, dots, emptyList(), 0f)
+    }
+}
+
 internal class KleinBackdropPaint(
     val well: KleinWellPaint,
     val wellBottom: Float,
@@ -628,12 +941,18 @@ internal class KleinBackdropPaint(
     val specks: List<Offset>,
     val wellLine: Color,
     val canvas: Color = KleinPalette.Basalt,
-    val lip: Color = KleinPalette.Rim
+    val lip: Color = KleinPalette.Rim,
+    val motifLines: Path = Path(),
+    val motifDots: List<Offset> = emptyList(),
+    val motifRings: List<Offset> = emptyList(),
+    val motifRingRadius: Float = 0f,
+    val motifColor: Color = Color.Transparent
 )
 
 internal fun kleinBackdropPaint(w: Float, h: Float, unit: Float, family: ReliefFamily = ReliefFamilies.KLEIN): KleinBackdropPaint {
     val shardFace = KleinTone.color(family.accent.accent)
     val layout = family.backdrop
+    val motif = ReliefMotifGeometry.build(family.motif, w, h, unit, layout)
     val shards = KleinBackdropGeometry.shards(w, h, layout).map {
         kleinSlabPaint(it, KleinSlabTier.SHARD, shardFace, unit, family.accent, family.foundation)
     }
@@ -645,7 +964,12 @@ internal fun kleinBackdropPaint(w: Float, h: Float, unit: Float, family: ReliefF
         KleinBackdropGeometry.specks(w, h, unit).map { Offset(it.x, it.y) },
         KleinTone.color(family.accent.rim).copy(alpha = 0.45f),
         KleinTone.color(family.foundation.canvas),
-        KleinTone.color(family.foundation.rim)
+        KleinTone.color(family.foundation.rim),
+        kleinSegmentsPath(motif.lines),
+        motif.dots.map { Offset(it.x, it.y) },
+        motif.rings.map { Offset(it.x, it.y) },
+        motif.ringRadius,
+        KleinTone.color(family.foundation.etchShadow).copy(alpha = ReliefMotifGeometry.ALPHA)
     )
 }
 
@@ -656,6 +980,11 @@ internal fun DrawScope.drawKleinBackdrop(paint: KleinBackdropPaint, unit: Float)
     // Bibir bawah jendela cekung = rim light (panduan v5 3.B.3): pemisah tepi agar cekungan terbaca di atas kanvas.
     val lip = ReliefSpec.RECESS_BORDER_RIM_DP * unit
     fillRect(paint.lip, 0f, paint.wellBottom - lip, size.width, lip)
+    drawPath(paint.motifLines, paint.motifColor, style = Stroke(width = unit))
+    for (ring in paint.motifRings) drawCircle(paint.motifColor, paint.motifRingRadius, ring, style = Stroke(width = unit))
+    if (paint.motifDots.isNotEmpty()) {
+        drawPoints(paint.motifDots, PointMode.Points, paint.motifColor, strokeWidth = 3f * unit, cap = StrokeCap.Round)
+    }
     for (shard in paint.shards) drawKleinShard(shard, unit)
     drawPath(paint.crosses, KleinPalette.Alabaster.copy(alpha = 0.16f), style = Stroke(width = unit))
     drawPoints(paint.specks, PointMode.Points, KleinPalette.Alabaster.copy(alpha = 0.05f), strokeWidth = 1.5f * unit, cap = StrokeCap.Round)
