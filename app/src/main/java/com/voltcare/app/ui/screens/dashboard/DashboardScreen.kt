@@ -67,12 +67,15 @@ import com.voltcare.app.ui.components.VcScreenHeader
 import com.voltcare.app.ui.components.VcStatusChip
 import com.voltcare.app.ui.components.vcStatusColor
 import com.voltcare.app.ui.theme.KleinPushButton
+import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
 import com.voltcare.app.ui.theme.VcRed
 import com.voltcare.app.ui.theme.vcIsCosmic
 import com.voltcare.app.ui.theme.vcIsGlass
 import com.voltcare.app.ui.theme.vcIsKlein
+import com.voltcare.app.ui.theme.vcIsPhosphor
+import com.voltcare.app.ui.theme.phosphorDisplay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -266,7 +269,7 @@ private fun HeroCard(state: DashboardUiState) {
     val ringColor = levelColor(state.percent, state.isCharging)
     val surface = MaterialTheme.colorScheme.surface
     // Tema Glass/Cosmic/Klein: wash translusen (bukan kartu buram) agar ornamen latar/lempeng tetap terlihat di balik hero.
-    val translucent = vcIsGlass() || vcIsCosmic() || vcIsKlein()
+    val translucent = vcIsGlass() || vcIsCosmic() || vcIsKlein() || vcIsPhosphor()
     val brush = remember(ringColor, surface, translucent) {
         if (translucent) {
             Brush.linearGradient(listOf(ringColor.copy(alpha = 0.20f), Color.Transparent))
@@ -432,7 +435,7 @@ private fun BatteryRing(percent: Int, color: Color) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = if (percent >= 0) "$percent" else "--",
-                style = MaterialTheme.typography.displayMedium,
+                style = phosphorDisplay(MaterialTheme.typography.displayMedium),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
@@ -602,7 +605,7 @@ private fun VitalCell(
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleLarge,
+                style = phosphorDisplay(MaterialTheme.typography.titleLarge),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
@@ -706,9 +709,13 @@ private fun ActionTile(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 minLines = 2
             )
-            // Batch 1.0.82: tema Klein = tombol dorong taktil (timbul -> ditekan cekung); tema lain tetap Button M3.
+            // Batch 1.0.82: tema Klein = tombol dorong taktil (timbul -> ditekan cekung); Batch 1.0.91: Phosphor = tombol mekanis siku; tema lain tetap Button M3.
             if (vcIsKlein()) {
                 KleinPushButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                    Text(buttonText, maxLines = 1)
+                }
+            } else if (vcIsPhosphor()) {
+                PhosphorButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                     Text(buttonText, maxLines = 1)
                 }
             } else {

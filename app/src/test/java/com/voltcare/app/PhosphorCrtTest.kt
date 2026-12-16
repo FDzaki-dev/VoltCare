@@ -9,14 +9,18 @@ import com.voltcare.app.ui.theme.PhosphorSpec
 import com.voltcare.app.ui.theme.PhosphorStatus
 import com.voltcare.app.ui.theme.PhosphorTone
 import com.voltcare.app.ui.theme.PhosphorVignette
+import com.voltcare.app.ui.theme.VcThemeId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * Tes unit Batch 1.0.90 (murni JVM): tema Phosphor CRT FASE 1/2 (`PhosphorCrt.kt` + `PhosphorTheme.kt`). Mengunci token panduan
+ * Tes unit Batch 1.0.90-1.0.91 (murni JVM): tema Phosphor CRT FASE 1/2 (`PhosphorCrt.kt` + `PhosphorTheme.kt`) dan FASE 2/2 (wiring:
+ * `VcThemeId.PHOSPHOR_CRT`, `PhosphorWiring.kt`, pagar sumber titik sambung). Pelukis `DrawScope` butuh Compose runtime sehingga hanya
+ * dipagari lewat teks sumber. Mengunci token panduan
  * `phosphor-crt-agnostic-system.txt`, anggaran kontras (teks >= 4,5:1, ikon/garis aktif >= 3:1), peran skema M3, geometri scanline
  * dan vignette (hanya menggelapkan, memori tile kecil), katalog komponen, serta pagar sumber (berkas murni, tanpa efek berat).
  */
@@ -27,9 +31,11 @@ class PhosphorCrtTest {
 
     private fun contrast(a: Int, b: Int): Double = GlassReadability.contrast(a, b)
 
-    private fun source(name: String): String? {
+    private fun source(name: String): String? = sourceRel("ui/theme/$name")
+
+    private fun sourceRel(rel: String): String? {
         val module = listOf(File("."), File("app")).firstOrNull { File(it, "src/main/java").isDirectory } ?: return null
-        val file = File(module, "src/main/java/com/voltcare/app/ui/theme/$name")
+        val file = File(module, "src/main/java/com/voltcare/app/$rel")
         return if (file.isFile) file.readText() else null
     }
 
@@ -308,9 +314,48 @@ class PhosphorCrtTest {
         }
     }
 
+    // ---- Fase 2: wiring ----
+
     @Test
-    fun faseSatuBelumTersambungKeUi() {
+    fun temaPhosphorTerdaftarDiVcThemeIdTanpaMenyentuhTemaLama() {
+        assertEquals(8, VcThemeId.entries.size)
+        assertEquals(PhosphorSpec.KEY, VcThemeId.PHOSPHOR_CRT.key)
+        assertEquals(VcThemeId.PHOSPHOR_CRT, VcThemeId.fromKey(PhosphorSpec.KEY))
+        assertEquals(1, VcThemeId.entries.count { it.key == PhosphorSpec.KEY })
+        assertEquals(PhosphorSpec.LABEL, VcThemeId.PHOSPHOR_CRT.label)
+        assertEquals(PhosphorSpec.TAGLINE, VcThemeId.PHOSPHOR_CRT.tagline)
+        assertEquals(PhosphorSpec.SWATCH_ARGB, VcThemeId.PHOSPHOR_CRT.swatchArgb)
+        assertNull("Phosphor bukan tema relief", VcThemeId.PHOSPHOR_CRT.reliefFamily)
+        for (key in legacyKeys) assertTrue("tema lama utuh: $key", VcThemeId.fromKey(key).key == key)
+        assertEquals(VcThemeId.CLASSIC, VcThemeId.fromKey("phosphor_hilang"))
+    }
+
+    @Test
+    fun wiringPhosphorTersambungKeTemaKartuNavbarDanDashboard() {
         val theme = source("Theme.kt") ?: return
-        assertFalse("Theme.kt belum boleh memakai skema Phosphor (fase 2)", theme.contains("Phosphor"))
+        val card = sourceRel("ui/components/VcComponents.kt") ?: return
+        val nav = sourceRel("ui/components/DepthNavBar.kt") ?: return
+        val dash = sourceRel("ui/screens/dashboard/DashboardScreen.kt") ?: return
+        assertTrue("entri tema", theme.contains("PHOSPHOR_CRT(PhosphorSpec.KEY"))
+        assertTrue("vcIsPhosphor ada", theme.contains("fun vcIsPhosphor()"))
+        assertTrue("skema/tipografi/bentuk Phosphor dipilih", theme.contains("phosphor -> PhosphorColorScheme") && theme.contains("PhosphorTypography") && theme.contains("PhosphorM3Shapes"))
+        assertTrue("tile scanline hanya dibake saat aktif", theme.contains("if (phosphor) remember(density)") && theme.contains("LocalPhosphorScan provides scan"))
+        assertTrue("ikon bar terang saat Phosphor", theme.contains("!phosphor"))
+        assertTrue("VcCard bercabang ke PhosphorCard", card.contains("if (vcIsPhosphor())") && card.contains("PhosphorCard("))
+        assertTrue("navbar punya palet + badan + sumur Phosphor", nav.contains("PhosphorNavColors") && nav.contains("phosphorNavBody(") && nav.contains("drawPhosphorNavWell("))
+        assertTrue("Dashboard: tombol + angka layar + wash hero translusen", dash.contains("PhosphorButton(") && dash.contains("phosphorDisplay(") && dash.contains("|| vcIsPhosphor()"))
+    }
+
+    @Test
+    fun berkasWiringTanpaEfekBeratDanSatuOperasiScanlinePerPanel() {
+        val text = source("PhosphorWiring.kt") ?: return
+        for (word in listOf("RenderEffect", "BlurMaskFilter", "Modifier.blur(", ".shadow(", "0xFFFFFFFF", "Color.White")) {
+            assertFalse("PhosphorWiring.kt tak boleh memuat $word", text.contains(word))
+        }
+        assertEquals("tile scanline = SATU operasi gambar per panel", 1, Regex("""drawRect\(brush = scan\)""").findAll(text).count())
+        assertTrue("tile diulang di dua sumbu", text.contains("TileMode.Repeated, TileMode.Repeated"))
+        assertEquals("glow teks hanya lewat phosphorDisplay", 1, Regex("""\bShadow\(""").findAll(text).count())
+        assertEquals("scanline dibake lewat satu fungsi", 1, Regex("""fun phosphorScanBrush\(""").findAll(text).count())
+        assertTrue("memakai tile/vignette dari spesifikasi murni", text.contains("PhosphorScan.tileRows(") && text.contains("PhosphorVignette.STOPS"))
     }
 }

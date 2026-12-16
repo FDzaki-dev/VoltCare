@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -147,7 +148,10 @@ enum class VcThemeId(val key: String, val label: String, val tagline: String, va
         ReliefFamilies.MONOCHROME.label,
         ReliefFamilies.MONOCHROME.tagline,
         ReliefFamilies.MONOCHROME.swatchArgb
-    );
+    ),
+
+    // Batch 1.0.91: tema Phosphor CRT (token/skema di `PhosphorCrt.kt` + `PhosphorTheme.kt`, pelukis di `PhosphorWiring.kt`); muncul otomatis di pemilih tema Pengaturan.
+    PHOSPHOR_CRT(PhosphorSpec.KEY, PhosphorSpec.LABEL, PhosphorSpec.TAGLINE, PhosphorSpec.SWATCH_ARGB);
 
     /** Keluarga warna tema relief untuk tema ini; `null` = tema non-relief (Klasik, Glass Burgundy, Cosmic Orange). */
     internal val reliefFamily: ReliefFamily? get() = ReliefFamilies.byKey(key)
@@ -191,6 +195,10 @@ fun vcIsCosmic(): Boolean = LocalVcThemeController.current.id == VcThemeId.COSMI
 @Composable
 fun vcIsKlein(): Boolean = LocalVcThemeController.current.id.reliefFamily != null
 
+/** True bila tema Phosphor CRT aktif (Batch 1.0.91): panel cekung berscanline + vignette, bar/badge/tombol bersudut 2-4 dp, angka layar berpendar. */
+@Composable
+fun vcIsPhosphor(): Boolean = LocalVcThemeController.current.id == VcThemeId.PHOSPHOR_CRT
+
 @Composable
 fun VoltCareTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -210,23 +218,37 @@ fun VoltCareTheme(
     val cosmic = controller.id == VcThemeId.COSMIC_ORANGE
     val family = controller.id.reliefFamily
     val klein = family != null
+    val phosphor = controller.id == VcThemeId.PHOSPHOR_CRT
     val colors = when {
         glass -> GlassColorScheme
         cosmic -> CosmicColorScheme
+        phosphor -> PhosphorColorScheme
         family != null -> reliefColorSchemeFor(family)
         darkTheme -> DarkColors
         else -> LightColors
     }
-    // Ikon status/navigasi bar: tema Glass, Cosmic, dan Klein selalu gelap (ikon terang); Klasik mengikuti mode sistem seperti enableEdgeToEdge().
-    SystemBarIcons(darkIcons = !klein && !glass && !cosmic && !darkTheme)
+    // Ikon status/navigasi bar: tema Glass, Cosmic, Klein, dan Phosphor selalu gelap (ikon terang); Klasik mengikuti mode sistem seperti enableEdgeToEdge().
+    SystemBarIcons(darkIcons = !klein && !glass && !cosmic && !phosphor && !darkTheme)
+    // Batch 1.0.91: tile scanline Phosphor dibake SEKALI per densitas (byte-an) dan hanya saat tema itu aktif.
+    val density = LocalDensity.current.density
+    val scan = if (phosphor) remember(density) { phosphorScanBrush(density) } else null
     CompositionLocalProvider(
         LocalVcThemeController provides controller,
-        LocalReliefFamily provides (family ?: ReliefFamilies.KLEIN)
+        LocalReliefFamily provides (family ?: ReliefFamilies.KLEIN),
+        LocalPhosphorScan provides scan
     ) {
         MaterialTheme(
             colorScheme = colors,
-            typography = if (klein) KleinTypography else VcTypography,
-            shapes = if (klein) KleinM3Shapes else VcShapes,
+            typography = when {
+                klein -> KleinTypography
+                phosphor -> PhosphorTypography
+                else -> VcTypography
+            },
+            shapes = when {
+                klein -> KleinM3Shapes
+                phosphor -> PhosphorM3Shapes
+                else -> VcShapes
+            },
             // Tiga pembungkus selalu ada (hanya yang aktif menggambar): struktur komposisi sama di semua tema.
             content = {
                 GlassBackdrop(enabled = glass) {

@@ -56,14 +56,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.voltcare.app.ui.theme.KleinTone
 import com.voltcare.app.ui.theme.LocalReliefFamily
+import com.voltcare.app.ui.theme.PhosphorPalette
 import com.voltcare.app.ui.theme.ReliefFamilies
 import com.voltcare.app.ui.theme.ReliefFamily
 import com.voltcare.app.ui.theme.ReliefText
 import com.voltcare.app.ui.theme.drawKleinNavWell
+import com.voltcare.app.ui.theme.drawPhosphorNavWell
 import com.voltcare.app.ui.theme.kleinNavBody
+import com.voltcare.app.ui.theme.phosphorNavBody
 import com.voltcare.app.ui.theme.vcIsCosmic
 import com.voltcare.app.ui.theme.vcIsGlass
 import com.voltcare.app.ui.theme.vcIsKlein
+import com.voltcare.app.ui.theme.vcIsPhosphor
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -171,6 +175,21 @@ private val KleinNavColors = DepthNavColors(
     active = Color(0xFFCBD5E1)
 )
 
+// Batch 1.0.91 (tema Phosphor CRT): badan/sumur digambar `phosphorNavBody`/`drawPhosphorNavWell`; yang dibaca di sini hanya warna tab (diam = tinta fosfor >= 7,5:1, aktif = tinta terang di atas sumur cekung).
+private val PhosphorNavColors = DepthNavColors(
+    bodyStart = PhosphorPalette.Elevated,
+    bodyEnd = PhosphorPalette.Elevated,
+    rimDark = PhosphorPalette.Recessed,
+    rimLight = PhosphorPalette.BorderStrong,
+    wellTop = PhosphorPalette.Recessed,
+    wellBottom = PhosphorPalette.Recessed,
+    wellShadow = PhosphorPalette.Recessed,
+    wellRing = PhosphorPalette.BorderStrong,
+    wellLip = PhosphorPalette.Phosphor,
+    idle = PhosphorPalette.InkPrimary,
+    active = PhosphorPalette.InkBright
+)
+
 /**
  * Batch 1.0.85: palet navbar tiap keluarga relief dari fondasi + slot aksennya (badan = lempeng timbul keluarga, rim = bibir/rongga keluarga, sumur = aksen
  * keluarga). Klein memakai [KleinNavColors] persis seperti sebelumnya.
@@ -233,11 +252,13 @@ fun DepthNavBar(
     val count = items.size
     if (count == 0) return
     val klein = vcIsKlein()
+    val phosphor = vcIsPhosphor()
     val reliefFamily = LocalReliefFamily.current
     val colors = when {
         vcIsGlass() -> GlassNavColors
         vcIsCosmic() -> CosmicNavColors
         klein -> ReliefNavPalettes[reliefFamily] ?: KleinNavColors
+        phosphor -> PhosphorNavColors
         else -> SlateNavColors
     }
 
@@ -292,6 +313,8 @@ fun DepthNavBar(
             .then(
                 if (klein) {
                     Modifier.kleinNavBody(reliefFamily)
+                } else if (phosphor) {
+                    Modifier.phosphorNavBody()
                 } else {
                     Modifier.shadow(8.dp, RoundedCornerShape(50), ambientColor = Color.Black, spotColor = Color.Black)
                 }
@@ -299,6 +322,8 @@ fun DepthNavBar(
             .drawBehind {
                 if (klein) {
                     drawKleinNavWell(wellLeft.value, wellRight.value, WELL_INSET_Y.toPx(), density, reliefFamily)
+                } else if (phosphor) {
+                    drawPhosphorNavWell(wellLeft.value, wellRight.value, WELL_INSET_Y.toPx())
                 } else {
                     drawNavBody(colors, pressAnim.value)
                     drawDepthWell(colors, wellLeft.value, wellRight.value)

@@ -2,6 +2,7 @@ package com.voltcare.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,9 @@ import com.voltcare.app.ui.theme.KleinCard
 import com.voltcare.app.ui.theme.KleinShapeKind
 import com.voltcare.app.ui.theme.KleinShapes
 import com.voltcare.app.ui.theme.LocalReliefFamily
+import com.voltcare.app.ui.theme.PhosphorCard
+import com.voltcare.app.ui.theme.PhosphorPalette
+import com.voltcare.app.ui.theme.PhosphorShapes
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
 import com.voltcare.app.ui.theme.VcOnAccent
@@ -54,6 +58,7 @@ import com.voltcare.app.ui.theme.VcRed
 import com.voltcare.app.ui.theme.vcIsCosmic
 import com.voltcare.app.ui.theme.vcIsGlass
 import com.voltcare.app.ui.theme.vcIsKlein
+import com.voltcare.app.ui.theme.vcIsPhosphor
 
 /**
  * Komponen kartu bersama (Batch 1.0.23, refactor UI/UX). Satu bahasa visual untuk semua layar utama:
@@ -96,6 +101,11 @@ fun VcCard(
     // Batch 1.0.78: tema Neo-Brutalist Klein = lempeng beton timbul berekstrusi keras + ornamen cekung bervariasi (panduan v4).
     if (vcIsKlein()) {
         KleinCard(modifier = modifier, accent = accent, onClick = onClick, content = content)
+        return
+    }
+    // Batch 1.0.91: tema Phosphor CRT = panel cekung berscanline + vignette + bevel (panduan Phosphor, katalog PANEL).
+    if (vcIsPhosphor()) {
+        PhosphorCard(modifier = modifier, accent = accent, onClick = onClick, content = content)
         return
     }
     val surface = MaterialTheme.colorScheme.surface
@@ -174,17 +184,33 @@ fun VcDivider(modifier: Modifier = Modifier) {
 
 /** Bentuk lencana/pil: bulat di tema lain, plat bersiluet keluarga tema relief aktif di tema relief (panduan v4: 0 px radius; Batch 1.0.86). */
 @Composable
-private fun vcBadgeShape(): Shape =
-    if (vcIsKlein()) KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette) else CircleShape
+private fun vcBadgeShape(): Shape = when {
+    vcIsKlein() -> KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette)
+    vcIsPhosphor() -> PhosphorShapes.Control
+    else -> CircleShape
+}
+
+/** Bentuk tombol aksi: plat relief di tema relief, sudut 2 dp di Phosphor, bawaan M3 (pil) di tema lain. */
+@Composable
+internal fun vcButtonShape(): Shape = when {
+    vcIsKlein() -> KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette)
+    vcIsPhosphor() -> PhosphorShapes.Control
+    else -> ButtonDefaults.shape
+}
 
 /** Pil status berwarna (mis. "Baik", "Hangat"). Teks tidak pernah dipatah: satu baris. */
 @Composable
 fun VcStatusChip(text: String, color: Color, modifier: Modifier = Modifier) {
+    val shape = vcBadgeShape()
+    // Batch 1.0.91: lencana Phosphor (`.crt-badge`) = kotak cekung BG_RECESSED + garis kuat, isi = warna status; tema lain tetap wash 16%.
+    val base = if (vcIsPhosphor()) {
+        modifier.clip(shape).background(PhosphorPalette.Recessed).border(1.dp, PhosphorPalette.BorderStrong, shape)
+    } else {
+        modifier.clip(shape).background(color.copy(alpha = 0.16f))
+    }
     Text(
         text = text,
-        modifier = modifier
-            .clip(vcBadgeShape())
-            .background(color.copy(alpha = 0.16f))
+        modifier = base
             .padding(horizontal = 8.dp, vertical = 2.dp),
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.SemiBold,
@@ -454,7 +480,7 @@ fun VcInsightCard(
                 Button(
                     onClick = onAction,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = if (vcIsKlein()) KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette) else ButtonDefaults.shape,
+                    shape = vcButtonShape(),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = VcOnAccent)
                 ) {
                     Text(actionLabel)

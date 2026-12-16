@@ -1,6 +1,16 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.91] - 2026-12-16
+### Added
+- Tema Phosphor CRT FASE 2/2 (wiring): pilihan "Phosphor CRT" muncul di Pengaturan > Tampilan. Panel/kartu bercekung dengan scanline halus (satu tile berulang) + vignette hitam di tepi + bevel cekung; navbar persegi dengan sumur tab cekung; lencana status kotak cekung; tombol mekanis bersudut 2 dp (ditekan = wash fosfor); angka besar Dashboard berpendar fosfor; tipografi mono tebal untuk angka/label.
+- `PhosphorWiring.kt` (pelukis), `vcIsPhosphor()`, `vcButtonShape()`; skema/tipografi/bentuk M3 Phosphor dipilih di `VoltCareTheme`.
+### Changed
+- `VcCard`, `VcStatusChip`, `DepthNavBar`, tombol Aksi Cepat Dashboard, chip/tombol Riwayat bercabang ke Phosphor; tema lain TIDAK berubah.
+- Tes: `PhosphorCrtTest` 21 (pagar wiring menggantikan pagar fase 1), `KleinThemeTest` jumlah tema 7 -> 8.
+### Note
+- VERIFIED di sesi: `PhosphorWiring.kt` terkompilasi terhadap stub Compose minimal (kotlinc 2.2.21, 0 error); 21 tes Phosphor JVM lulus. NOT VERIFIED: kompilasi terhadap Compose/M3 asli, CI run 91, tampilan di perangkat. `release.yml`, versionName (1.0.58), `PhosphorCrt.kt`, `PhosphorTheme.kt` tidak diubah.
+
 ## [v1.0.58-batch1.0.90] - 2026-12-16
 ### Added
 - Tema Phosphor CRT FASE 1/2 (instrumentasi, belum tersambung ke UI): token panduan `phosphor-crt-agnostic-system.txt` (permukaan, tinta fosfor, aksen amber, garis, radius 2/4 dp), skema warna M3 gelap + palet Compose, katalog 8 komponen (panel, bar, badge, display, tombol, LED, fader, daftar), status GOOD/WARN/CRITICAL, geometri scanline (satu tile mungil berulang) dan vignette tepi kaca, bevel cekung, serta anggaran keterbacaan (teks >= 4,5:1, ikon/garis aktif >= 3:1, glow hanya di permukaan gelap).

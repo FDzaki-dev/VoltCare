@@ -1062,7 +1062,7 @@ class KleinThemeTest {
     @Test
     fun temaReliefBaruTerdaftarDiVcThemeIdTanpaMenyentuhTemaLama() {
         val relief = listOf(VcThemeId.KLEIN, VcThemeId.RELIEF_BURGUNDY, VcThemeId.RELIEF_EMERALD, VcThemeId.RELIEF_MONO)
-        assertEquals(7, VcThemeId.entries.size)
+        assertEquals(8, VcThemeId.entries.size)
         assertEquals(ReliefFamilies.ALL.map { it.key }, relief.map { it.key })
         for ((i, id) in relief.withIndex()) {
             val f = ReliefFamilies.ALL[i]

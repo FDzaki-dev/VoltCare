@@ -74,7 +74,9 @@ import com.voltcare.app.ui.components.vcTextTint
 import com.voltcare.app.ui.theme.KleinShapeKind
 import com.voltcare.app.ui.theme.KleinShapes
 import com.voltcare.app.ui.theme.LocalReliefFamily
+import com.voltcare.app.ui.theme.PhosphorShapes
 import com.voltcare.app.ui.theme.vcIsKlein
+import com.voltcare.app.ui.theme.vcIsPhosphor
 
 /**
  * Tab Riwayat (Batch 1.0.89, refactor "padat + bisa ditindaklanjuti"; sebelumnya Batch 83 / 1.0.23):
@@ -152,12 +154,18 @@ private fun HistoryContent(
 }
 
 @Composable
-private fun historyChipShape(): Shape =
-    if (vcIsKlein()) KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette) else RoundedCornerShape(50)
+private fun historyChipShape(): Shape = when {
+    vcIsKlein() -> KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette)
+    vcIsPhosphor() -> PhosphorShapes.Control
+    else -> RoundedCornerShape(50)
+}
 
 @Composable
-private fun historyButtonShape(): Shape =
-    if (vcIsKlein()) KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette) else ButtonDefaults.shape
+private fun historyButtonShape(): Shape = when {
+    vcIsKlein() -> KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette)
+    vcIsPhosphor() -> PhosphorShapes.Control
+    else -> ButtonDefaults.shape
+}
 
 /**
  * Pilihan satu-dari-banyak (pil sejajar, lebar sama). Seluruh pil bisa disentuh (tinggi >= 44 dp), TalkBack membaca
