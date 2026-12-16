@@ -347,7 +347,7 @@ class ReliefThemesTest {
     @Test
     fun motifLatarUnikPerTemaDanBerisiGeometri() {
         assertEquals(ReliefFamilies.ALL.size, ReliefFamilies.ALL.map { it.motif }.toSet().size)
-        assertEquals(ReliefMotif.entries.toSet(), ReliefFamilies.ALL.map { it.motif }.toSet())
+        assertEquals(ReliefMotif.entries.filter { it != ReliefMotif.NONE }.toSet(), ReliefFamilies.ALL.map { it.motif }.toSet())
         forEachFamily { f ->
             val m = ReliefMotifGeometry.build(f.motif, phoneW, phoneH, phoneUnit, f.backdrop)
             assertTrue("ada garis atau titik", m.lines.isNotEmpty() || m.dots.isNotEmpty())

@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.97] - 2026-12-17
+### Changed
+- Tema Phosphor CRT dipasang ulang ke mesin depth 3D, FASE 1/2 (belum tersambung ke UI): `PhosphorRelief.kt` baru = keluarga relief Phosphor murni (tangga luminansi rona fosfor langkah >= 4 poin, aksen hijau fosfor, TANPA ornamen dan TANPA motif bawaan, siluet baru `TERMINAL_SNIP`, tata letak latar sendiri); bukan anggota `ReliefFamilies.ALL`. Kontrak mesin: `ReliefSilhouette.TERMINAL_SNIP` (satu potongan 45 derajat kiri-atas, 5 titik) + `ReliefMotif.NONE` (geometri kosong). Tes: `PhosphorReliefTest` baru (19), `ReliefThemesTest` 1 baris.
+### Note
+- Permintaan user: mesin depth 3D untuk Phosphor, dekorasi panduan tetap lapisan terpisah (tanpa ornamen/motif keluarga relief). Fase 2/2 (wiring) menunggu CI hijau. NOT VERIFIED: kompilasi + tes baru di CI.
+
 ## [v1.0.58-batch1.0.96] - 2026-12-17
 ### Changed
 - Tema Phosphor CRT: tombol aksi `VcInsightCard` (Dashboard/Riwayat/Aturan/Penguras) memakai `PhosphorButton` (`.crt-btn`: bevel timbul, ditekan = wash fosfor + lampu menyala); tema lain tidak berubah. `PhosphorCrtTest`: +1 asersi pagar sumber.

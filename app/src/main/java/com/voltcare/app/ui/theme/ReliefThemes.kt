@@ -27,8 +27,9 @@ internal object ReliefText {
  *  - [DECO_STEP]: sudut kanan-atas dan kiri-bawah berundak dua anak tangga (art-deco).
  *  - [GEM_CUT]: delapan sisi, keempat sudut dipotong (potongan besar kiri-atas/kanan-bawah, kecil di dua sudut lain).
  *  - [FOLDER_TAB]: tab map di kiri-atas, sisanya turun; plat kecil = satu potongan kanan-atas.
+ *  - [TERMINAL_SNIP] (Batch 1.0.97, Phosphor CRT): panel terminal nyaris persegi; SATU potongan 45 derajat kecil di kiri-atas, 5 titik untuk semua jenis bentuk.
  */
-internal enum class ReliefSilhouette { KLEIN_BITE, DECO_STEP, GEM_CUT, FOLDER_TAB }
+internal enum class ReliefSilhouette { KLEIN_BITE, DECO_STEP, GEM_CUT, FOLDER_TAB, TERMINAL_SNIP }
 
 /**
  * Jenis ornamen kartu yang boleh dipakai satu tema (Batch 1.0.86, identitas tema FASE 2/2). Nama SAMA dengan `KleinMarkKind`
@@ -53,8 +54,9 @@ internal enum class ReliefOrnament {
  *  - [CHEVRON_SPINE]: tulang punggung zig-zag chevron di kedua talang + belah ketupat di pusat sel selang-seling (Burgundy, art-deco).
  *  - [FACET_CHAIN]: rangka segitiga (dua rel + penyilang) di kedua talang + segi enam di pusat sel selang-seling (Emerald, kristal).
  *  - [RULER_BOLT]: skala penggaris di talang kiri + deretan paku di talang kanan (Monokrom, industrial).
+ *  - [NONE] (Batch 1.0.97, Phosphor CRT): tanpa motif; geometrinya kosong. Dekorasi tema itu = lapisan terpisah di atas mesin, bukan bagian keluarga relief.
  */
-internal enum class ReliefMotif { REGISTRATION, CHEVRON_SPINE, FACET_CHAIN, RULER_BOLT }
+internal enum class ReliefMotif { REGISTRATION, CHEVRON_SPINE, FACET_CHAIN, RULER_BOLT, NONE }
 
 /**
  * Tata letak latar satu tema relief (pecahan koordinat layar 0..1): [wellHeightFraction] tinggi jendela sumur, ([vanishX], [vanishY]) titik
