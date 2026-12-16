@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.98] - 2026-12-17
+### Changed
+- Tema Phosphor CRT dipasang ulang ke mesin depth 3D BERSAMA, FASE 1/2 (belum tersambung ke UI): `PhosphorDepth.kt` baru = adaptor Phosphor yang memakai tipe `ReliefEngine.kt` langsung (`PhosphorDepth.ACCENT`/`FOUNDATION` tangga netral rona fosfor langkah >= 4 poin, `PhosphorDepthTier` PANEL/HERO/NAV/ACTION -> `ReliefTier`, `recess()`, `PhosphorPanelGeometry` panel 5 titik); tanpa ornamen/motif bawaan. `PhosphorDepthTest` baru (16 tes, termasuk pagar sumber).
+### Fixed
+- KOREKSI Batch 1.0.97 (teguran user: mesin depth 3D agnostik/bersama, bukan milik keluarga Klein): `PhosphorRelief`/keluarga relief Phosphor, `ReliefSilhouette.TERMINAL_SNIP`, `ReliefMotif.NONE` dibatalkan; `ReliefThemes.kt`/`KleinTheme.kt`/`KleinRelief.kt`/`ReliefThemesTest.kt` kembali identik dengan Batch 1.0.94.
+### Note
+- Fase 2/2 (wiring) menunggu CI hijau. NOT VERIFIED: kompilasi + tes baru di CI.
+
 ## [v1.0.58-batch1.0.97] - 2026-12-17
 ### Changed
 - Tema Phosphor CRT dipasang ulang ke mesin depth 3D, FASE 1/2 (belum tersambung ke UI): `PhosphorRelief.kt` baru = keluarga relief Phosphor murni (tangga luminansi rona fosfor langkah >= 4 poin, aksen hijau fosfor, TANPA ornamen dan TANPA motif bawaan, siluet baru `TERMINAL_SNIP`, tata letak latar sendiri); bukan anggota `ReliefFamilies.ALL`. Kontrak mesin: `ReliefSilhouette.TERMINAL_SNIP` (satu potongan 45 derajat kiri-atas, 5 titik) + `ReliefMotif.NONE` (geometri kosong). Tes: `PhosphorReliefTest` baru (19), `ReliefThemesTest` 1 baris.

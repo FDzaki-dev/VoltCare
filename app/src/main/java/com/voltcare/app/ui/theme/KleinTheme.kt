@@ -242,9 +242,6 @@ internal object KleinSpec {
     // Siluet keluarga lain (Batch 1.0.85): tab map = kedalaman 8 dp dan lebar 42% sisi; potongan kecil permata = separuh potongan besar.
     const val FOLDER_TAB_DEPTH_DP = 8f
     const val FOLDER_TAB_WIDTH_FRACTION = 0.42f
-
-    /** Potongan sudut kiri-atas siluet [ReliefSilhouette.TERMINAL_SNIP] = rasio ini x potongan bentuk (kartu 8 dp, lempeng 14 dp, plat 3 dp). */
-    const val TERMINAL_SNIP_RATIO = 0.5f
     const val GEM_SMALL_RATIO = 0.5f
 
     // Sumur: jumlah cincin latar (= ukuran rampa nada), cincin sumur kartu, pembagi sinar per sisi, laju perspektif.
@@ -374,7 +371,6 @@ internal object KleinOutlineGeometry {
             ReliefSilhouette.DECO_STEP -> decoStep(w, h, cut)
             ReliefSilhouette.GEM_CUT -> gemCut(w, h, cut)
             ReliefSilhouette.FOLDER_TAB -> if (kind == KleinShapeKind.CARD) folderTab(w, h, unit, limit) else cornerSnip(w, h, cut)
-            ReliefSilhouette.TERMINAL_SNIP -> terminalSnip(w, h, cut * KleinSpec.TERMINAL_SNIP_RATIO)
         }
         return if (rtl) points.map { KleinPt(w - it.x, it.y) } else points
     }
@@ -404,11 +400,6 @@ internal object KleinOutlineGeometry {
         val tab = w * KleinSpec.FOLDER_TAB_WIDTH_FRACTION
         return listOf(KleinPt(0f, 0f), KleinPt(tab, 0f), KleinPt(tab + depth, depth), KleinPt(w, depth), KleinPt(w, h), KleinPt(0f, h))
     }
-
-    /** Persegi dengan satu potongan 45 derajat kecil di kiri-atas: 5 titik (panel terminal Phosphor). */
-    private fun terminalSnip(w: Float, h: Float, cut: Float): List<KleinPt> = listOf(
-        KleinPt(cut, 0f), KleinPt(w, 0f), KleinPt(w, h), KleinPt(0f, h), KleinPt(0f, cut)
-    )
 
     /** Persegi dengan satu potongan 45 derajat di kanan-atas: 5 titik (plat/lempeng tab map). */
     private fun cornerSnip(w: Float, h: Float, cut: Float): List<KleinPt> = listOf(

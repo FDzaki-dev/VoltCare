@@ -815,7 +815,6 @@ internal object ReliefMotifGeometry {
             ReliefMotif.CHEVRON_SPINE -> chevronSpine(w, h, unit, layout)
             ReliefMotif.FACET_CHAIN -> facetChain(w, h, unit, layout)
             ReliefMotif.RULER_BOLT -> rulerBolt(w, h, unit)
-            ReliefMotif.NONE -> EMPTY
         }
     }
 
