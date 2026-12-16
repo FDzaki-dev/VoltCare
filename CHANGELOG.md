@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.95] - 2026-12-17
+### Fixed
+- Lint `UseKtx` di `GlassOrnaments.kt:520` (`paintShaft`): pola `canvas.save()/translate()/rotate()/drawRect()/restore()` diganti `canvas.withTranslation(cx, cy) { rotate(...); drawRect(...) }` (`androidx.core.graphics`). Perilaku gambar identik; dilukis sekali saat bake latar.
+### Note
+- CI run 94 (VERIFIED): build + release hijau, SpotBugs 0 (filter Batch 1.0.94 efektif), detekt 0, ArchUnit 10/0, 253 tes lulus. NOT VERIFIED: lint 10 -> 9.
+
 ## [v1.0.58-batch1.0.94] - 2026-12-17
 ### Fixed
 - SpotBugs run 93 (4 temuan `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di `KleinPushButton` dan `PhosphorButton`, baris `remember`/`collectIsPressedAsState` buatan Compose compiler): satu blok filter sempit di `config/spotbugs/exclude.xml` (dua fasad + dua metode). 0 kode app.

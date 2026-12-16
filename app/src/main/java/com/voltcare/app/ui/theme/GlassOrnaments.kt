@@ -14,6 +14,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withTranslation
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -517,11 +518,10 @@ internal object GlassBackdropRenderer {
             intArrayOf(withAlpha(rgb, 0f), withAlpha(rgb, shaft.alpha), withAlpha(rgb, 0f)),
             floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
         )
-        canvas.save()
-        canvas.translate(shaft.cx, shaft.cy)
-        canvas.rotate(shaft.angleDeg)
-        canvas.drawRect(-reach, -shaft.halfWidth, reach, shaft.halfWidth, paint)
-        canvas.restore()
+        canvas.withTranslation(shaft.cx, shaft.cy) {
+            rotate(shaft.angleDeg)
+            drawRect(-reach, -shaft.halfWidth, reach, shaft.halfWidth, paint)
+        }
     }
 
     /**
