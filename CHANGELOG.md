@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.90] - 2026-12-16
+### Added
+- Tema Phosphor CRT FASE 1/2 (instrumentasi, belum tersambung ke UI): token panduan `phosphor-crt-agnostic-system.txt` (permukaan, tinta fosfor, aksen amber, garis, radius 2/4 dp), skema warna M3 gelap + palet Compose, katalog 8 komponen (panel, bar, badge, display, tombol, LED, fader, daftar), status GOOD/WARN/CRITICAL, geometri scanline (satu tile mungil berulang) dan vignette tepi kaca, bevel cekung, serta anggaran keterbacaan (teks >= 4,5:1, ikon/garis aktif >= 3:1, glow hanya di permukaan gelap).
+- Tes: `PhosphorCrtTest` 19 (token persis panduan, kontras, skema M3, scanline/vignette, katalog, pagar sumber).
+### Note
+- Tampilan app TIDAK berubah (tema belum muncul di pemilih tema; wiring = FASE 2/2). `Theme.kt`, `VcThemeId`, `release.yml`, versionName (1.0.58) tidak diubah. VERIFIED di sesi: kotlinc 2.2.21 dengan stub Compose/JUnit (0 error, 0 peringatan di berkas Phosphor) + 19 tes JVM lulus. NOT VERIFIED: kompilasi terhadap Compose/M3 asli, CI run 88-90.
+
 ## [v1.0.58-batch1.0.89] - 2026-12-16
 ### Changed
 - Tab Riwayat dirombak agar padat dan bisa ditindaklanjuti: pilihan periode 24 Jam / 7 Hari / 30 Hari di atas; satu kartu ringkasan (cincin kesehatan, suhu, siklus charge, jumlah catatan), satu kartu kesimpulan, satu kartu tren dengan sakelar Kesehatan/Suhu + arah tren + terendah/rata-rata/tertinggi (sebelumnya 7 kartu bertumpuk).

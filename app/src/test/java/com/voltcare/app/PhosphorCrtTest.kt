@@ -1,0 +1,316 @@
+package com.voltcare.app
+
+import com.voltcare.app.ui.theme.GlassReadability
+import com.voltcare.app.ui.theme.PhosphorComponent
+import com.voltcare.app.ui.theme.PhosphorReadability
+import com.voltcare.app.ui.theme.PhosphorScan
+import com.voltcare.app.ui.theme.PhosphorSchemeRoles
+import com.voltcare.app.ui.theme.PhosphorSpec
+import com.voltcare.app.ui.theme.PhosphorStatus
+import com.voltcare.app.ui.theme.PhosphorTone
+import com.voltcare.app.ui.theme.PhosphorVignette
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Tes unit Batch 1.0.90 (murni JVM): tema Phosphor CRT FASE 1/2 (`PhosphorCrt.kt` + `PhosphorTheme.kt`). Mengunci token panduan
+ * `phosphor-crt-agnostic-system.txt`, anggaran kontras (teks >= 4,5:1, ikon/garis aktif >= 3:1), peran skema M3, geometri scanline
+ * dan vignette (hanya menggelapkan, memori tile kecil), katalog komponen, serta pagar sumber (berkas murni, tanpa efek berat).
+ */
+class PhosphorCrtTest {
+
+    private val densities = listOf(1f, 1.5f, 2f, 2.625f, 3f, 3.5f, 4f)
+    private val legacyKeys = listOf("classic", "glass_burgundy", "cosmic_orange", "klein", "relief_burgundy", "relief_emerald", "relief_mono")
+
+    private fun contrast(a: Int, b: Int): Double = GlassReadability.contrast(a, b)
+
+    private fun source(name: String): String? {
+        val module = listOf(File("."), File("app")).firstOrNull { File(it, "src/main/java").isDirectory } ?: return null
+        val file = File(module, "src/main/java/com/voltcare/app/ui/theme/$name")
+        return if (file.isFile) file.readText() else null
+    }
+
+    // ---- Token panduan ----
+
+    @Test
+    fun tokenPersisSamaDenganPanduan() {
+        assertEquals(0x0B0F0E, PhosphorTone.BG_CANVAS)
+        assertEquals(0x131917, PhosphorTone.BG_SURFACE)
+        assertEquals(0x1A221F, PhosphorTone.BG_ELEVATED)
+        assertEquals(0x070A09, PhosphorTone.BG_RECESSED)
+        assertEquals(0xCBE8DB, PhosphorTone.INK_BRIGHT)
+        assertEquals(0x84BCA2, PhosphorTone.INK_PRIMARY)
+        assertEquals(0x567367, PhosphorTone.INK_SECONDARY)
+        assertEquals(0x34473F, PhosphorTone.INK_MUTED)
+        assertEquals(0x84BCA2, PhosphorTone.ACCENT_PHOSPHOR)
+        assertEquals(0xC99A63, PhosphorTone.ACCENT_AMBER)
+        assertEquals(0x1F2925, PhosphorTone.BORDER_SUBTLE)
+        assertEquals(0x31423B, PhosphorTone.BORDER_STRONG)
+        assertEquals(0.22f, PhosphorTone.GLOW_ALPHA, 0f)
+        assertEquals(2f, PhosphorTone.RADIUS_SM_DP, 0f)
+        assertEquals(4f, PhosphorTone.RADIUS_MD_DP, 0f)
+        assertEquals(0xFF453A, PhosphorTone.ERROR) // = VcRedDark
+    }
+
+    @Test
+    fun turunanTokenSesuaiRumus() {
+        fun wash(rgb: Int, alpha: Float): Int = GlassReadability.blend((rgb and 0xFFFFFF) or (Math.round(alpha * 255f) shl 24), PhosphorTone.BG_ELEVATED)
+        assertEquals(wash(PhosphorTone.ACCENT_PHOSPHOR, 0.14f), PhosphorTone.PHOSPHOR_WASH)
+        assertEquals(wash(PhosphorTone.ACCENT_AMBER, 0.14f), PhosphorTone.AMBER_WASH)
+        assertEquals(wash(PhosphorTone.ERROR, 0.22f), PhosphorTone.ERROR_WASH)
+        fun deep(shift: Int): Int = Math.round(((PhosphorTone.ACCENT_PHOSPHOR shr shift) and 0xFF) * 0.45f)
+        assertEquals((deep(16) shl 16) or (deep(8) shl 8) or deep(0), PhosphorTone.PHOSPHOR_DEEP)
+    }
+
+    @Test
+    fun tanggaPermukaanDanTintaTerurutLuminansi() {
+        // Kontras terhadap tinta terang makin kecil seiring permukaan makin terang: recessed < canvas < surface < elevated.
+        val ink = PhosphorTone.INK_BRIGHT
+        val ladder = listOf(PhosphorTone.BG_RECESSED, PhosphorTone.BG_CANVAS, PhosphorTone.BG_SURFACE, PhosphorTone.BG_ELEVATED)
+        for (i in 1 until ladder.size) assertTrue("tangga permukaan harus naik", contrast(ink, ladder[i - 1]) > contrast(ink, ladder[i]))
+        // Tinta makin redup: bright > primary > secondary > muted (di atas kanvas).
+        val inks = listOf(PhosphorTone.INK_BRIGHT, PhosphorTone.INK_PRIMARY, PhosphorTone.INK_SECONDARY, PhosphorTone.INK_MUTED)
+        for (i in 1 until inks.size) {
+            assertTrue("tangga tinta harus turun", contrast(inks[i - 1], PhosphorTone.BG_CANVAS) > contrast(inks[i], PhosphorTone.BG_CANVAS))
+        }
+    }
+
+    // ---- Anggaran kontras ----
+
+    @Test
+    fun teksUtamaDanSekunderAppMemenuhiAaDiSemuaPermukaan() {
+        for (surface in PhosphorReadability.NEUTRALS) {
+            for (ink in listOf(PhosphorTone.INK_BRIGHT, PhosphorTone.INK_PRIMARY, PhosphorTone.ACCENT_AMBER, PhosphorTone.ERROR)) {
+                assertTrue(
+                    "teks ${Integer.toHexString(ink)} di ${Integer.toHexString(surface)} >= 4,5:1 (${contrast(ink, surface)})",
+                    contrast(ink, surface) >= PhosphorReadability.AA_MIN_CONTRAST
+                )
+            }
+        }
+    }
+
+    @Test
+    fun tintaSekunderHanyaUntukUiBukanTeksDanMutedDekoratif() {
+        for (surface in PhosphorReadability.NEUTRALS) {
+            assertTrue("ikon/garis aktif >= 3:1", contrast(PhosphorTone.INK_SECONDARY, surface) >= PhosphorReadability.UI_MIN_CONTRAST)
+            assertTrue("INK_SECONDARY memang di bawah AA teks (jangan dijadikan teks)", contrast(PhosphorTone.INK_SECONDARY, surface) < PhosphorReadability.AA_MIN_CONTRAST)
+            assertTrue("INK_MUTED dekoratif < 3:1", contrast(PhosphorTone.INK_MUTED, surface) < PhosphorReadability.UI_MIN_CONTRAST)
+        }
+        assertFalse("teks sekunder app bukan INK_SECONDARY", PhosphorSchemeRoles.ON_SURFACE_VARIANT == PhosphorTone.INK_SECONDARY)
+        assertFalse("teks sekunder app bukan INK_MUTED", PhosphorSchemeRoles.ON_SURFACE_VARIANT == PhosphorTone.INK_MUTED)
+        for (c in PhosphorComponent.entries) assertFalse("${c.name}: isi bukan INK_MUTED", c.contentRgb == PhosphorTone.INK_MUTED)
+    }
+
+    @Test
+    fun glowMenjagaKontrasDiPermukaanYangDiizinkan() {
+        assertEquals(3, PhosphorSpec.GLOW_SURFACES.size)
+        assertFalse("elevasi tinggi tak boleh ber-glow", PhosphorTone.BG_ELEVATED in PhosphorSpec.GLOW_SURFACES)
+        for (surface in PhosphorSpec.GLOW_SURFACES) {
+            val phosphorGlow = PhosphorReadability.glowSurface(PhosphorTone.ACCENT_PHOSPHOR, surface)
+            val amberGlow = PhosphorReadability.glowSurface(PhosphorTone.ACCENT_AMBER, surface)
+            assertTrue("INK_PRIMARY di glow fosfor", contrast(PhosphorTone.INK_PRIMARY, phosphorGlow) >= PhosphorReadability.AA_MIN_CONTRAST)
+            assertTrue("INK_BRIGHT di glow fosfor", contrast(PhosphorTone.INK_BRIGHT, phosphorGlow) >= PhosphorReadability.AA_MIN_CONTRAST)
+            assertTrue("amber di glow amber", contrast(PhosphorTone.ACCENT_AMBER, amberGlow) >= PhosphorReadability.AA_MIN_CONTRAST)
+            assertTrue("INK_BRIGHT di glow amber", contrast(PhosphorTone.INK_BRIGHT, amberGlow) >= PhosphorReadability.AA_MIN_CONTRAST)
+        }
+        // Alasan elevasi tinggi dilarang: amber di glow amber di atas BG_ELEVATED gagal AA.
+        val amberOnElevated = PhosphorReadability.glowSurface(PhosphorTone.ACCENT_AMBER, PhosphorTone.BG_ELEVATED)
+        assertTrue(contrast(PhosphorTone.ACCENT_AMBER, amberOnElevated) < PhosphorReadability.AA_MIN_CONTRAST)
+    }
+
+    @Test
+    fun katalogKomponenIsiTerbacaDiPermukaanSendiri() {
+        assertEquals(8, PhosphorComponent.entries.size)
+        for (c in PhosphorComponent.entries) {
+            val min = if (c == PhosphorComponent.SLIDER || c == PhosphorComponent.LED) PhosphorReadability.UI_MIN_CONTRAST else PhosphorReadability.AA_MIN_CONTRAST
+            assertTrue("${c.name} isi vs permukaan >= $min", contrast(c.contentRgb, c.surfaceRgb) >= min)
+            assertTrue("${c.name} radius <= RADIUS_MD", c.radiusDp <= PhosphorTone.RADIUS_MD_DP)
+        }
+        assertEquals("hanya layar dan lampu yang ber-glow", setOf(PhosphorComponent.DISPLAY, PhosphorComponent.LED), PhosphorComponent.entries.filter { it.glows }.toSet())
+        for (c in PhosphorComponent.entries.filter { it.glows }) assertTrue("${c.name} di permukaan glow", c.surfaceRgb in PhosphorSpec.GLOW_SURFACES)
+    }
+
+    @Test
+    fun tombolAktifTetapTerbaca() {
+        val active = PhosphorTone.PHOSPHOR_WASH
+        assertTrue(contrast(PhosphorTone.INK_BRIGHT, active) >= PhosphorReadability.AA_MIN_CONTRAST)
+        assertTrue(contrast(PhosphorTone.INK_PRIMARY, active) >= PhosphorReadability.AA_MIN_CONTRAST)
+        assertTrue(contrast(PhosphorTone.ACCENT_AMBER, PhosphorTone.AMBER_WASH) >= PhosphorReadability.AA_MIN_CONTRAST)
+    }
+
+    @Test
+    fun statusMenjagaMaknaWarnaDanKontras() {
+        assertEquals(PhosphorTone.ACCENT_PHOSPHOR, PhosphorStatus.GOOD.lampRgb)
+        assertEquals(PhosphorTone.ACCENT_AMBER, PhosphorStatus.WARN.lampRgb)
+        assertEquals(PhosphorTone.ERROR, PhosphorStatus.CRITICAL.lampRgb)
+        assertEquals(PhosphorStatus.entries.size, PhosphorStatus.entries.map { it.lampRgb }.toSet().size)
+        for (s in PhosphorStatus.entries) {
+            for (surface in PhosphorReadability.NEUTRALS) {
+                assertTrue("${s.name} di ${Integer.toHexString(surface)}", contrast(s.lampRgb, surface) >= PhosphorReadability.AA_MIN_CONTRAST)
+            }
+        }
+        assertEquals(PhosphorTone.INK_MUTED, PhosphorStatus.LAMP_OFF_RGB)
+    }
+
+    @Test
+    fun pasanganSkemaM3MemenuhiAa() {
+        val pairs = listOf(
+            "onPrimary" to (PhosphorSchemeRoles.ON_PRIMARY to PhosphorSchemeRoles.PRIMARY),
+            "onPrimaryContainer" to (PhosphorSchemeRoles.ON_PRIMARY_CONTAINER to PhosphorSchemeRoles.PRIMARY_CONTAINER),
+            "onSecondary" to (PhosphorSchemeRoles.ON_SECONDARY to PhosphorSchemeRoles.SECONDARY),
+            "onSecondaryContainer" to (PhosphorSchemeRoles.ON_SECONDARY_CONTAINER to PhosphorSchemeRoles.SECONDARY_CONTAINER),
+            "onTertiary" to (PhosphorSchemeRoles.ON_TERTIARY to PhosphorSchemeRoles.TERTIARY),
+            "onTertiaryContainer" to (PhosphorSchemeRoles.ON_TERTIARY_CONTAINER to PhosphorSchemeRoles.TERTIARY_CONTAINER),
+            "onBackground" to (PhosphorSchemeRoles.ON_BACKGROUND to PhosphorSchemeRoles.BACKGROUND),
+            "onSurface" to (PhosphorSchemeRoles.ON_SURFACE to PhosphorSchemeRoles.SURFACE),
+            "onSurfaceVariant" to (PhosphorSchemeRoles.ON_SURFACE_VARIANT to PhosphorSchemeRoles.SURFACE_VARIANT),
+            "inverseOnSurface" to (PhosphorSchemeRoles.INVERSE_ON_SURFACE to PhosphorSchemeRoles.INVERSE_SURFACE),
+            "inversePrimary" to (PhosphorSchemeRoles.INVERSE_PRIMARY to PhosphorSchemeRoles.INVERSE_SURFACE),
+            "onError" to (PhosphorSchemeRoles.ON_ERROR to PhosphorSchemeRoles.ERROR),
+            "onErrorContainer" to (PhosphorSchemeRoles.ON_ERROR_CONTAINER to PhosphorSchemeRoles.ERROR_CONTAINER)
+        )
+        for ((name, pair) in pairs) {
+            assertTrue("$name >= 4,5:1 (${contrast(pair.first, pair.second)})", contrast(pair.first, pair.second) >= PhosphorReadability.AA_MIN_CONTRAST)
+        }
+        val containers = listOf(
+            PhosphorSchemeRoles.CONTAINER_LOWEST, PhosphorSchemeRoles.CONTAINER_LOW, PhosphorSchemeRoles.CONTAINER,
+            PhosphorSchemeRoles.CONTAINER_HIGH, PhosphorSchemeRoles.CONTAINER_HIGHEST
+        )
+        for (surface in containers) {
+            for (ink in listOf(PhosphorSchemeRoles.ON_SURFACE, PhosphorSchemeRoles.ON_SURFACE_VARIANT, PhosphorSchemeRoles.PRIMARY, PhosphorSchemeRoles.SECONDARY, PhosphorSchemeRoles.ERROR)) {
+                assertTrue("peran teks ${Integer.toHexString(ink)} di wadah ${Integer.toHexString(surface)}", contrast(ink, surface) >= PhosphorReadability.AA_MIN_CONTRAST)
+            }
+            assertTrue("outline kontrol >= 3:1", contrast(PhosphorSchemeRoles.OUTLINE, surface) >= PhosphorReadability.UI_MIN_CONTRAST)
+        }
+        assertFalse("pemisah dekoratif bukan outline kontrol", PhosphorSchemeRoles.OUTLINE_VARIANT == PhosphorSchemeRoles.OUTLINE)
+    }
+
+    @Test
+    fun bevelCekungGelapDiAtasKiriTerangDiBawahKanan() {
+        val surface = PhosphorTone.BG_SURFACE
+        assertTrue("bevel gelap lebih gelap dari permukaan", contrast(PhosphorTone.INK_BRIGHT, PhosphorSpec.BEVEL_DARK_RGB) > contrast(PhosphorTone.INK_BRIGHT, surface))
+        assertTrue("bevel terang lebih terang dari permukaan", contrast(PhosphorTone.INK_BRIGHT, PhosphorSpec.BEVEL_LIGHT_RGB) < contrast(PhosphorTone.INK_BRIGHT, surface))
+        assertTrue(PhosphorSpec.BEVEL_DEPTH_DP in 1f..2f)
+        assertTrue(PhosphorSpec.BEVEL_DARK_ALPHA in 0f..1f && PhosphorSpec.BEVEL_LIGHT_ALPHA in 0f..1f)
+        assertTrue(PhosphorSpec.BEVEL_DARK_RGB != PhosphorSpec.BEVEL_LIGHT_RGB)
+    }
+
+    // ---- Scanline ----
+
+    @Test
+    fun scanlineTileValidDiSemuaDensitas() {
+        for (d in densities) {
+            val pitch = PhosphorScan.pitchPx(d)
+            val thick = PhosphorScan.thicknessPx(d)
+            assertTrue("pitch >= 2 px", pitch >= 2)
+            assertTrue("1 <= tebal < pitch @$d", thick >= 1 && thick < pitch)
+            val rows = PhosphorScan.tileRows(d)
+            assertEquals(pitch, rows.size)
+            assertEquals("baris gelap = ketebalan", thick, rows.count { it == 255 })
+            assertTrue("mask hanya 0/255", rows.all { it == 0 || it == 255 })
+            assertEquals("baris gelap = baris terakhir tile", 255, rows.last())
+            assertEquals(0, rows.first())
+            assertTrue("tile <= anggaran @$d", PhosphorScan.tileBytes(d) <= PhosphorScan.TILE_BYTES_BUDGET)
+            assertEquals(pitch.toLong() * PhosphorScan.TILE_WIDTH_PX * 4, PhosphorScan.tileBytes(d))
+        }
+    }
+
+    @Test
+    fun scanlineNonIntrusifDanPitchMengikutiDensitas() {
+        for (d in densities) {
+            assertTrue("rata-rata penggelapan <= batas @$d", PhosphorScan.meanDarken(d) <= PhosphorScan.MAX_MEAN_DARKEN)
+            assertTrue(PhosphorScan.meanDarken(d) > 0f)
+        }
+        for (i in 1 until densities.size) assertTrue("pitch tak menyusut saat densitas naik", PhosphorScan.pitchPx(densities[i]) >= PhosphorScan.pitchPx(densities[i - 1]))
+        assertEquals(9, PhosphorScan.pitchPx(3f))
+        assertEquals(3, PhosphorScan.thicknessPx(3f))
+        assertEquals(0, PhosphorScan.lineCount(-5, 2f))
+        assertEquals(0, PhosphorScan.lineCount(0, 2f))
+        assertEquals(1, PhosphorScan.lineCount(1, 2f))
+        assertEquals(2, PhosphorScan.lineCount(7, 2f)) // pitch 6 px
+        assertTrue("layar penuh tanpa tile tetap < 1000 garis", PhosphorScan.lineCount(2400, 2.625f) < 1000)
+    }
+
+    // ---- Vignette ----
+
+    @Test
+    fun vignetteMonotonHanyaMenggelapkanDanTengahJernih() {
+        val stops = PhosphorVignette.STOPS
+        assertEquals(0f, stops.first().first, 0f)
+        assertEquals(1f, stops.last().first, 0f)
+        for (i in 1 until stops.size) {
+            assertTrue("fraksi naik", stops[i].first > stops[i - 1].first)
+            assertTrue("alfa tak turun", stops[i].second >= stops[i - 1].second)
+        }
+        assertEquals(0f, PhosphorVignette.alphaAt(0f), 0f)
+        assertEquals(0f, PhosphorVignette.alphaAt(PhosphorVignette.CLEAR_UNTIL), 0f)
+        assertEquals(PhosphorVignette.EDGE_ALPHA, PhosphorVignette.alphaAt(1f), 1e-6f)
+        assertEquals("di luar rentang dijepit", PhosphorVignette.alphaAt(5f), PhosphorVignette.alphaAt(1f), 0f)
+        assertEquals(0f, PhosphorVignette.alphaAt(-1f), 0f)
+        assertTrue(PhosphorVignette.EDGE_ALPHA <= PhosphorVignette.MAX_ALPHA)
+        var previous = -1f
+        for (step in 0..100) {
+            val a = PhosphorVignette.alphaAt(step / 100f)
+            assertTrue("alfa dalam 0..MAX", a >= 0f && a <= PhosphorVignette.MAX_ALPHA)
+            assertTrue("tanpa lonjakan turun", a >= previous)
+            previous = a
+        }
+    }
+
+    @Test
+    fun fraksiVignetteSudutSatuDanTepiTengahLebihTerang() {
+        val w = 360f
+        val h = 120f
+        assertEquals(0f, PhosphorVignette.fractionOf(0f, 0f, w, h), 0f)
+        assertEquals(1f, PhosphorVignette.fractionOf(w / 2f, h / 2f, w, h), 1e-5f)
+        assertEquals(0f, PhosphorVignette.fractionOf(5f, 5f, 0f, 0f), 0f)
+        val corner = PhosphorVignette.alphaAt(PhosphorVignette.fractionOf(w / 2f, h / 2f, w, h))
+        val topMid = PhosphorVignette.alphaAt(PhosphorVignette.fractionOf(0f, h / 2f, w, h))
+        assertTrue("tengah sisi pendek lebih jernih dari sudut", topMid < corner)
+    }
+
+    // ---- Identitas ----
+
+    @Test
+    fun identitasUnikDanFontGenerik() {
+        assertEquals("phosphor_crt", PhosphorSpec.KEY)
+        assertFalse(PhosphorSpec.KEY in legacyKeys)
+        assertTrue(PhosphorSpec.LABEL.isNotBlank() && PhosphorSpec.TAGLINE.isNotBlank())
+        assertEquals(3, PhosphorSpec.SWATCH_ARGB.size)
+        for (c in PhosphorSpec.SWATCH_ARGB) assertEquals("kotak pratinjau opak", 0xFFL, (c shr 24) and 0xFF)
+        assertEquals("monospace", PhosphorSpec.MONO_FAMILY)
+        assertEquals("sans-serif", PhosphorSpec.SANS_FAMILY)
+    }
+
+    // ---- Pagar sumber ----
+
+    @Test
+    fun berkasTokenMurniTanpaComposeDanEfekBerat() {
+        val text = source("PhosphorCrt.kt") ?: return
+        val forbidden = listOf("androidx", "import android.", "RenderEffect", "BlurMaskFilter", ".shadow(", "Brush.", "Shader", "0xFFFFFFFF", "Color.White")
+        for (word in forbidden) assertFalse("PhosphorCrt.kt tak boleh memuat $word", text.contains(word))
+    }
+
+    @Test
+    fun berkasTemaTanpaEfekBeratDanHanyaSatuDeklarasiTingkatAtasSkema() {
+        val text = source("PhosphorTheme.kt") ?: return
+        for (word in listOf("RenderEffect", "BlurMaskFilter", "Modifier.blur(", "Shader", ".shadow(")) {
+            assertFalse("PhosphorTheme.kt tak boleh memuat $word", text.contains(word))
+        }
+        val topLevel = text.lines().filter { it.startsWith("internal val ") || it.startsWith("val ") || it.startsWith("fun ") || it.startsWith("internal fun ") || it.startsWith("private fun ") }
+        assertEquals("hanya skema yang tingkat atas (hindari sirkularitas statis)", 1, topLevel.size)
+        assertTrue(topLevel.single().startsWith("internal val PhosphorColorScheme"))
+        for (name in listOf("primary", "onPrimary", "surface", "onSurface", "onSurfaceVariant", "outline", "error", "surfaceContainerHighest")) {
+            assertTrue("skema harus mengisi $name", text.contains("$name = Color("))
+        }
+    }
+
+    @Test
+    fun faseSatuBelumTersambungKeUi() {
+        val theme = source("Theme.kt") ?: return
+        assertFalse("Theme.kt belum boleh memakai skema Phosphor (fase 2)", theme.contains("Phosphor"))
+    }
+}
