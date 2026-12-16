@@ -67,7 +67,6 @@ import com.voltcare.app.ui.components.VcScreenHeader
 import com.voltcare.app.ui.components.VcStatusChip
 import com.voltcare.app.ui.components.vcStatusColor
 import com.voltcare.app.ui.theme.KleinPushButton
-import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
 import com.voltcare.app.ui.theme.VcRed
@@ -709,13 +708,9 @@ private fun ActionTile(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 minLines = 2
             )
-            // Batch 1.0.82: tema Klein = tombol dorong taktil (timbul -> ditekan cekung); Batch 1.0.91: Phosphor = tombol mekanis siku; tema lain tetap Button M3.
-            if (vcIsKlein()) {
+            // Batch 1.0.82: tema Klein = tombol dorong taktil (timbul -> ditekan cekung); Batch 1.0.92: Phosphor memakai tombol dorong yang sama (keluarga Phosphor); tema lain tetap Button M3.
+            if (vcIsKlein() || vcIsPhosphor()) {
                 KleinPushButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                    Text(buttonText, maxLines = 1)
-                }
-            } else if (vcIsPhosphor()) {
-                PhosphorButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                     Text(buttonText, maxLines = 1)
                 }
             } else {

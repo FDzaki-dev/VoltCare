@@ -1,6 +1,15 @@
 package com.voltcare.app
 
 import com.voltcare.app.ui.theme.GlassReadability
+import com.voltcare.app.ui.theme.PhosphorDecor
+import com.voltcare.app.ui.theme.PhosphorLedState
+import com.voltcare.app.ui.theme.PhosphorOutline
+import com.voltcare.app.ui.theme.PhosphorRelief
+import com.voltcare.app.ui.theme.ReliefFamilies
+import com.voltcare.app.ui.theme.ReliefLadder
+import com.voltcare.app.ui.theme.ReliefOrnament
+import com.voltcare.app.ui.theme.ReliefText
+import com.voltcare.app.ui.theme.ReliefTier
 import com.voltcare.app.ui.theme.PhosphorComponent
 import com.voltcare.app.ui.theme.PhosphorReadability
 import com.voltcare.app.ui.theme.PhosphorScan
@@ -343,7 +352,7 @@ class PhosphorCrtTest {
         assertTrue("ikon bar terang saat Phosphor", theme.contains("!phosphor"))
         assertTrue("VcCard bercabang ke PhosphorCard", card.contains("if (vcIsPhosphor())") && card.contains("PhosphorCard("))
         assertTrue("navbar punya palet + badan + sumur Phosphor", nav.contains("PhosphorNavColors") && nav.contains("phosphorNavBody(") && nav.contains("drawPhosphorNavWell("))
-        assertTrue("Dashboard: tombol + angka layar + wash hero translusen", dash.contains("PhosphorButton(") && dash.contains("phosphorDisplay(") && dash.contains("|| vcIsPhosphor()"))
+        assertTrue("Dashboard: tombol dorong bersama + angka layar + wash hero translusen", dash.contains("vcIsKlein() || vcIsPhosphor()") && dash.contains("phosphorDisplay(") && dash.contains("|| vcIsPhosphor()"))
     }
 
     @Test
@@ -352,10 +361,155 @@ class PhosphorCrtTest {
         for (word in listOf("RenderEffect", "BlurMaskFilter", "Modifier.blur(", ".shadow(", "0xFFFFFFFF", "Color.White")) {
             assertFalse("PhosphorWiring.kt tak boleh memuat $word", text.contains(word))
         }
-        assertEquals("tile scanline = SATU operasi gambar per panel", 1, Regex("""drawRect\(brush = scan\)""").findAll(text).count())
+        assertEquals("scanline = SATU operasi gambar per lempeng + SATU untuk latar layar", 2, Regex("""drawRect\(brush = scan\)""").findAll(text).count())
         assertTrue("tile diulang di dua sumbu", text.contains("TileMode.Repeated, TileMode.Repeated"))
         assertEquals("glow teks hanya lewat phosphorDisplay", 1, Regex("""\bShadow\(""").findAll(text).count())
         assertEquals("scanline dibake lewat satu fungsi", 1, Regex("""fun phosphorScanBrush\(""").findAll(text).count())
         assertTrue("memakai tile/vignette dari spesifikasi murni", text.contains("PhosphorScan.tileRows(") && text.contains("PhosphorVignette.STOPS"))
+    }
+
+    // ---- Batch 1.0.92: mesin kedalaman bersama + dekorasi ----
+
+    private fun lightness(rgb: Int): Float = ReliefLadder.lightness(rgb)
+
+    @Test
+    fun fondasiReliefMemetakanTokenPanduanDanTanggaTerurut() {
+        val f = PhosphorRelief.FOUNDATION
+        assertEquals(PhosphorTone.BG_SURFACE, f.raised)
+        assertEquals(PhosphorTone.BG_CANVAS, f.canvas)
+        assertEquals(PhosphorTone.BG_RECESSED, f.recessed)
+        assertEquals(PhosphorTone.BG_ELEVATED, f.raisedHigh)
+        assertEquals(PhosphorTone.BORDER_STRONG, f.rim)
+        assertTrue(lightness(f.cavity) < lightness(f.recessed))
+        assertTrue(lightness(f.recessed) < lightness(f.canvas))
+        assertTrue(lightness(f.canvas) < lightness(f.raised))
+        assertTrue(lightness(f.raised) < lightness(f.raisedHigh))
+    }
+
+    @Test
+    fun antiKamufaseBibirGarisKunciDanDindingTerbaca() {
+        val f = PhosphorRelief.FOUNDATION
+        assertTrue("bibir cahaya terang dari wajah >= 10 poin", lightness(f.bevelLight) - lightness(f.raised) >= 10f)
+        assertTrue("garis kunci terang dari kanvas >= 10 poin", lightness(f.rim) - lightness(f.canvas) >= 10f)
+        assertTrue("dinding ekstrusi lebih gelap dari kanvas", lightness(f.wall) < lightness(f.canvas))
+        val bands = ReliefTier.SLAB.bands(PhosphorRelief.ACCENT, f)
+        assertEquals(f.rim, bands[0].rgb)
+        assertEquals(f.wall, bands[1].rgb)
+        assertEquals(5f, bands[0].offsetDp, 0f)
+    }
+
+    @Test
+    fun blokAksenMemuatTeksAlabasterDanTintaTerang() {
+        val a = PhosphorRelief.ACCENT
+        assertTrue("alabaster di blok aksen >= 4,5", contrast(ReliefText.PRIMARY, a.accent) >= 4.5)
+        assertTrue("muted di blok aksen >= 3", contrast(ReliefText.MUTED, a.accent) >= 3.0)
+        assertTrue("tinta terang di sumur navbar >= 4,5", contrast(PhosphorTone.INK_BRIGHT, a.accent) >= 4.5)
+        assertTrue("tinta fosfor (tab diam) di badan navbar >= 4,5", contrast(PhosphorTone.INK_PRIMARY, PhosphorRelief.FOUNDATION.raised) >= 4.5)
+        assertTrue("blok aksen jauh lebih terang dari wajah", lightness(a.accent) - lightness(PhosphorRelief.FOUNDATION.raised) >= 10f)
+    }
+
+    @Test
+    fun keluargaPhosphorDiLuarDaftarReliefDanLengkap() {
+        val f = PhosphorRelief.FAMILY
+        assertEquals(PhosphorSpec.KEY, f.key)
+        assertNull("bukan anggota ALL", ReliefFamilies.byKey(f.key))
+        assertTrue(ReliefFamilies.ALL.none { it.key == f.key || it.label == f.label })
+        assertEquals(PhosphorSpec.SWATCH_ARGB, f.swatchArgb)
+        assertEquals(7, f.wellRamp.size)
+        assertEquals(PhosphorRelief.CAVITY, f.wellRamp.last())
+        for (i in 1 until f.wellRamp.size) assertTrue("rampa sumur menggelap", lightness(f.wellRamp[i]) <= lightness(f.wellRamp[i - 1]))
+        assertTrue("ornamen hanya jenis bersama", ReliefOrnament.SHARED.containsAll(f.ornaments))
+        assertTrue(f.ornaments.size >= 5)
+        for (shard in f.backdrop.shards) {
+            val xs = shard.map { it.first }
+            assertTrue("pecahan hanya di talang tepi", xs.all { it <= 0.05f } || xs.all { it >= 0.95f })
+        }
+        assertTrue(f.backdrop.wellHeightFraction in 0.2f..0.6f)
+    }
+
+    @Test
+    fun bentukBezelDelapanTitikDiDalamKotakSearahJarumJam() {
+        for (density in densities) {
+            for ((w, h) in listOf(984f to 360f, 400f to 120f, 60f to 30f, 24f to 24f)) {
+                val pts = PhosphorOutline.polygon(w * density / 3f, h * density / 3f, density)
+                val bw = w * density / 3f
+                val bh = h * density / 3f
+                assertEquals(8, pts.size)
+                assertTrue(pts.all { it.first in 0f..bw && it.second in 0f..bh })
+                var area = 0.0
+                for (i in pts.indices) {
+                    val a = pts[i]
+                    val b = pts[(i + 1) % pts.size]
+                    assertFalse("titik kembar", a == b)
+                    area += a.first.toDouble() * b.second - b.first.toDouble() * a.second
+                }
+                area /= 2.0
+                assertTrue("searah jarum jam", area > 0.0)
+                assertTrue("luas 50-100% kotak", area / (bw.toDouble() * bh) in 0.5..1.0)
+            }
+        }
+        assertTrue(PhosphorOutline.polygon(0f, 10f, 1f).isEmpty())
+        // lubang bekisting 6 dp pada inset 10 dp tetap di dalam wajah (sudut dekat potongan 5 dp)
+        val pts = PhosphorOutline.polygon(360f * 3f, 140f * 3f, 3f)
+        assertEquals(15f, pts[0].first, 1e-3f)
+        assertTrue(10f * 3f + 10f * 3f > PhosphorOutline.CHAMFER_DP * 3f)
+    }
+
+    @Test
+    fun hiasanSkalaDanLampuDeterministikDanTidakMenabrakLubangBekisting() {
+        assertFalse(PhosphorDecor.visible(120f, 100f))
+        assertFalse(PhosphorDecor.visible(300f, 40f))
+        assertTrue(PhosphorDecor.visible(160f, 64f))
+        for (w in listOf(160f, 200f, 360f, 411f)) {
+            val ticks = PhosphorDecor.ticks(w)
+            assertTrue("[$w] ada skala", ticks.isNotEmpty())
+            assertTrue(ticks.all { it.xDp >= PhosphorDecor.TICK_START_DP && it.xDp <= w - PhosphorDecor.TICK_END_MARGIN_DP })
+            assertEquals(PhosphorDecor.TICK_LONG_DP, ticks[0].lengthDp, 0f)
+            assertTrue(ticks.withIndex().all { (i, t) -> t.lengthDp == if (i % PhosphorDecor.TICK_LONG_EVERY == 0) PhosphorDecor.TICK_LONG_DP else PhosphorDecor.TICK_SHORT_DP })
+            val leds = PhosphorDecor.leds(12345, w)
+            assertEquals(PhosphorDecor.LED_COUNT, leds.size)
+            for (led in leds) {
+                assertTrue("lampu tak menimpa skala", led.xDp - PhosphorDecor.LED_RADIUS_DP > w - PhosphorDecor.TICK_END_MARGIN_DP - 8f)
+                // lubang bekisting kanan-atas: x >= w - 16, y 10..16
+                assertTrue("lampu tak menimpa lubang", led.xDp + PhosphorDecor.LED_RADIUS_DP < w - 16f || led.yDp + PhosphorDecor.LED_RADIUS_DP < 10f)
+                // ornamen mesin mulai y >= 12 dp
+                assertTrue(led.yDp + PhosphorDecor.LED_RADIUS_DP < 12f)
+            }
+        }
+        assertEquals(PhosphorDecor.leds(7, 300f).map { it.state }, PhosphorDecor.leds(7, 300f).map { it.state })
+        val variety = (0 until 200).map { PhosphorDecor.leds(it * 7919, 300f).map { l -> l.state } }.toSet()
+        assertTrue("status lampu bervariasi antarkartu", variety.size >= 8)
+        assertTrue("kedua warna menyala muncul", variety.flatten().containsAll(listOf(PhosphorLedState.LIT_PHOSPHOR, PhosphorLedState.LIT_AMBER, PhosphorLedState.OFF)))
+    }
+
+    @Test
+    fun wiringPhosphorMemakaiMesinKedalamanBersama() {
+        val wiring = source("PhosphorWiring.kt") ?: return
+        for (api in listOf("kleinSlabPaint(", "drawKleinSlabBack(", "drawKleinSlabFrame(", "KleinVariety.pick(", "kleinMarkPainter(", "drawKleinTies(", "kleinBackdropPaint(", "drawKleinBackdrop(", "drawKleinNavWell(", "PhosphorRelief.FAMILY")) {
+            assertTrue("PhosphorWiring.kt harus memakai $api", wiring.contains(api))
+        }
+        val start = wiring.indexOf("onDrawWithContent {", wiring.indexOf("internal fun Modifier.phosphorSlab("))
+        val body = wiring.substring(start, wiring.indexOf("internal fun PhosphorCard", start).let { if (it < 0) wiring.length else it })
+        val back = body.indexOf("drawKleinSlabBack(")
+        val decor = body.indexOf("decor(this)")
+        val glass = body.indexOf("drawRect(brush = scan)")
+        val vignette = body.indexOf("drawRect(brush = vignette)")
+        val content = body.indexOf("drawContent()")
+        val frame = body.indexOf("drawKleinSlabFrame(")
+        assertTrue("urutan: dinding+wajah < hiasan < kaca (scanline, vignette) < isi < bingkai", back in 0 until decor && decor < glass && glass < vignette && vignette < content && content < frame)
+        assertTrue("kaca dipotong wajah lempeng", body.contains("clipPath(paint.face.path)"))
+        val card = wiring.substring(wiring.indexOf("internal fun PhosphorCard("))
+        assertTrue("urutan modifier kartu: lempeng < padding ekstrusi < klip bezel", card.indexOf(".phosphorSlab(") in 0 until card.indexOf(".absolutePadding(") && card.indexOf(".absolutePadding(") < card.indexOf(".clip(PhosphorShape)"))
+        assertTrue("tanpa PhosphorButton lama", !wiring.contains("fun PhosphorButton("))
+        assertTrue("bahasa KTX", wiring.contains("createBitmap(") && !wiring.contains(".setPixel("))
+    }
+
+    @Test
+    fun wiringPhosphorTersambungKeKeluargaDanLatar() {
+        val theme = source("Theme.kt") ?: return
+        val scheme = source("PhosphorTheme.kt") ?: return
+        assertTrue("tema menyediakan keluarga Phosphor ke pelukis", theme.contains("PhosphorRelief.FAMILY") && theme.contains("LocalReliefFamily provides"))
+        assertTrue("latar Phosphor dibungkus selalu", theme.contains("PhosphorBackdrop(enabled = phosphor)"))
+        assertTrue("skema Phosphor: background transparan agar latar tampak", scheme.contains("background = Color.Transparent"))
     }
 }

@@ -1,37 +1,33 @@
 package com.voltcare.app.ui.theme
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -41,28 +37,30 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.set
 import kotlin.math.hypot
 import kotlin.math.max
 
 /**
- * Batch 1.0.91 (tema Phosphor CRT, FASE 2/2 = wiring): menyambungkan instrumentasi murni `PhosphorCrt.kt` + `PhosphorTheme.kt` ke UI.
- * Satu sumber angka tetap `PhosphorTone`/`PhosphorSpec`/`PhosphorComponent`/`PhosphorScan`/`PhosphorVignette`; berkas ini hanya
- * menggambar. Peta katalog -> app: panel = [PhosphorCard] (isi `VcCard`), bar = [phosphorNavBody] + [drawPhosphorNavWell] (navbar),
- * badge = `VcStatusChip` (cabang Phosphor), display = [phosphorDisplay] (angka layar berpendar), tombol = [PhosphorButton],
- * LED/fader/daftar = skema M3 Phosphor (Switch/Slider/baris memakai peran warna; tanpa pelukis sendiri).
- *
- * Urutan gambar panel (efek HANYA menggelapkan dan di BELAKANG konten, jadi kontras teks tak turun, keputusan fase 1): wajah ->
- * scanline (SATU tile 1 px x pitch yang diulang oleh shader gambar; tile dibuat sekali per densitas di [phosphorScanBrush]) ->
- * vignette (gradien radial hitam, dibangun sekali per ukuran di `drawWithCache`) -> isi -> bevel cekung + garis tepi. Per panel
- * hanya beberapa perintah gambar datar; tanpa blur, tanpa bayangan Compose, tanpa animasi.
+ * Batch 1.0.91 (tema Phosphor CRT, FASE 2/2 = wiring) + Batch 1.0.92 (perbaikan: dekorasi hampa + efek kedalaman 3D bersama).
+ * Phosphor kini memakai MESIN KEDALAMAN BERSAMA yang sama dengan tema relief (`ReliefEngine.kt` lewat pelukis `Klein*` di
+ * `KleinRelief.kt`/`KleinWiring.kt`) dengan keluarga [PhosphorRelief.FAMILY]: lempeng timbul berekstrusi + bevel + garis kunci,
+ * ornamen cekung bervariasi (ventilasi, angka tujuh-segmen, kisi speaker, tabung, alur, balok), lubang bekisting, latar sumur
+ * titik-lenyap + tanda registrasi (kalibrasi CRT) + blok bezel, sumur aktif navbar, dan tombol dorong taktil (`KleinPushButton`
+ * dipakai Dashboard). Yang khas Phosphor di berkas ini: bentuk bezel ([PhosphorOutline]), hiasan skala + lampu indikator
+ * ([PhosphorDecor]), dan KACA CRT (scanline satu tile berulang + vignette radial) yang hanya MENGGELAPKAN dan digambar di belakang isi
+ * (kontras teks tak turun), baik di setiap lempeng maupun di latar layar. Tanpa blur, tanpa bayangan Compose, tanpa animasi.
  */
 
 /** Kuas scanline yang dibake sekali (diisi `VoltCareTheme` hanya saat Phosphor aktif); `null` = tanpa scanline. */
 internal val LocalPhosphorScan = staticCompositionLocalOf<ShaderBrush?> { null }
 
-/** Bentuk tema: panel 4 dp, kontrol (tombol/badge/sumur) 2 dp (panduan: sudut nyaris persegi). */
+/** Bentuk tema: panel 4 dp, kontrol (badge/sumur) 2 dp (panduan: sudut nyaris persegi). */
 internal object PhosphorShapes {
     val Panel = RoundedCornerShape(PhosphorTone.RADIUS_MD_DP.dp)
     val Control = RoundedCornerShape(PhosphorTone.RADIUS_SM_DP.dp)
@@ -91,11 +89,8 @@ internal val PhosphorM3Shapes = Shapes(
 /** RGB opak -> [Color]. Fungsi privat (dipanggil hanya saat menggambar, bukan saat inisialisasi statis). */
 private fun rgb(value: Int): Color = Color(0xFF000000.toInt() or value)
 
-/** Alfa wash aksen kartu sorotan dan garis tepinya (sama makna dengan kartu sorotan tema lain). */
-private const val ACCENT_WASH = 0.14f
-private const val ACCENT_BORDER = 0.45f
-private const val BORDER_DP = 1f
 private const val BYTE_MAX = 255f
+private const val LED_HALO_FACTOR = 2.4f
 
 /**
  * Tile scanline (panduan: garis tipis rapat): bitmap 1 px lebar x pitch tinggi, baris gelap = hitam [PhosphorScan.DARKEN_ALPHA];
@@ -105,15 +100,15 @@ private const val BYTE_MAX = 255f
 internal fun phosphorScanBrush(density: Float): ShaderBrush {
     val rows = PhosphorScan.tileRows(density)
     val alpha = Math.round(PhosphorScan.DARKEN_ALPHA * BYTE_MAX)
-    val bitmap = Bitmap.createBitmap(PhosphorScan.TILE_WIDTH_PX, rows.size, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(PhosphorScan.TILE_WIDTH_PX, rows.size, Bitmap.Config.ARGB_8888)
     for (y in rows.indices) {
         val a = rows[y] * alpha / 255
-        bitmap.setPixel(0, y, a shl 24)
+        bitmap[0, y] = a shl 24
     }
     return ShaderBrush(ImageShader(bitmap.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
 }
 
-/** Vignette panel: gradien radial hitam, pusat jernih ke sudut tergelap ([PhosphorVignette.STOPS]); jari-jari = setengah diagonal. */
+/** Vignette kaca: gradien radial hitam, pusat jernih ke sudut tergelap ([PhosphorVignette.STOPS]); jari-jari = setengah diagonal. */
 private fun phosphorVignetteBrush(width: Float, height: Float): Brush {
     val stops = PhosphorVignette.STOPS.map { (fraction, alpha) -> fraction to Color.Black.copy(alpha = alpha) }.toTypedArray()
     return Brush.radialGradient(
@@ -123,56 +118,101 @@ private fun phosphorVignetteBrush(width: Float, height: Float): Brush {
     )
 }
 
+/** Titik bentuk bezel Phosphor ([PhosphorOutline]) sebagai poligon mesin relief. */
+private fun phosphorOutlinePoints(w: Float, h: Float, unit: Float): List<KleinPt> =
+    PhosphorOutline.polygon(w, h, unit).map { KleinPt(it.first, it.second) }
+
+/** Bentuk Compose bezel Phosphor (klip isi + riak kartu). */
+internal object PhosphorShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Generic(kleinPolygonPath(phosphorOutlinePoints(size.width, size.height, density.density)))
+}
+
 /**
- * Panel cekung `.crt-panel` ([PhosphorComponent.PANEL]): wajah permukaan, scanline, vignette (semua di belakang isi, terpotong sudut),
- * lalu isi, lalu bevel cekung (atas-kiri gelap, bawah-kanan terang) dan garis tepi. [accent] != null = kartu sorotan (wash aksen + garis
- * aksen). Fungsi Modifier BIASA (bukan `@Composable`): `drawWithCache` di dalam fungsi komposabel memicu SpotBugs (pelajaran Batch 1.0.78).
+ * Hiasan khas Phosphor satu kartu: deret skala (graticule) di tepi atas + tiga lampu indikator (halo datar 22% + inti; mati = sumur cekung
+ * bergaris). Semua hasil dihitung SEKARANG (sekali per ukuran); lambda hanya memutar ulang gambar. Kartu kecil -> tanpa hiasan.
  */
-internal fun Modifier.phosphorPanel(scan: ShaderBrush?, accent: Color?): Modifier = drawWithCache {
-    val width = size.width
-    val height = size.height
-    if (width <= 0f || height <= 0f) {
-        onDrawBehind {}
-    } else {
+private fun phosphorDecorPainter(faceW: Float, faceH: Float, unit: Float, seed: Int): DrawScope.() -> Unit {
+    if (!PhosphorDecor.visible(faceW / unit, faceH / unit)) {
+        val none: DrawScope.() -> Unit = {}
+        return none
+    }
+    val ticks = Path()
+    for (tick in PhosphorDecor.ticks(faceW / unit)) {
+        ticks.moveTo(tick.xDp * unit, PhosphorDecor.TICK_TOP_DP * unit)
+        ticks.lineTo(tick.xDp * unit, (PhosphorDecor.TICK_TOP_DP + tick.lengthDp) * unit)
+    }
+    val leds = PhosphorDecor.leds(seed, faceW / unit)
+    val tickColor = rgb(PhosphorTone.INK_MUTED)
+    val phosphor = rgb(PhosphorTone.ACCENT_PHOSPHOR)
+    val amber = rgb(PhosphorTone.ACCENT_AMBER)
+    val off = rgb(PhosphorTone.BG_RECESSED)
+    val offRing = rgb(PhosphorTone.BORDER_STRONG)
+    val radius = PhosphorDecor.LED_RADIUS_DP * unit
+    val draw: DrawScope.() -> Unit = {
+        drawPath(ticks, tickColor, style = Stroke(width = unit))
+        for (led in leds) {
+            val center = Offset(led.xDp * unit, led.yDp * unit)
+            val lit = when (led.state) {
+                PhosphorLedState.LIT_PHOSPHOR -> phosphor
+                PhosphorLedState.LIT_AMBER -> amber
+                PhosphorLedState.OFF -> null
+            }
+            if (lit != null) {
+                drawCircle(lit.copy(alpha = PhosphorTone.GLOW_ALPHA), radius * LED_HALO_FACTOR, center)
+                drawCircle(lit, radius, center)
+            } else {
+                drawCircle(off, radius, center)
+                drawCircle(offRing, radius, center, style = Stroke(width = unit))
+            }
+        }
+    }
+    return draw
+}
+
+/**
+ * Lempeng Phosphor di belakang isi kartu (mesin kedalaman bersama): dinding ekstrusi + wajah permukaan berbentuk bezel, ornamen cekung
+ * bervariasi (0-2 dari benih), lubang bekisting, hiasan skala/lampu, lalu KACA CRT (scanline + vignette, terpotong wajah, di belakang isi),
+ * isi, dan bingkai bevel DI ATAS isi. [accent] != null = kartu sorotan (ekstrusi 4 dp, bingkai aksen, wash aksen 14%). Ukuran node = wajah +
+ * ekstrusi (pemanggil memberi padding akhir/bawah). Fungsi Modifier BIASA (bukan `@Composable`): `drawWithCache` di dalam fungsi
+ * komposabel memicu SpotBugs (pelajaran Batch 1.0.78).
+ */
+internal fun Modifier.phosphorSlab(accent: Color?, seed: Int, scan: ShaderBrush?): Modifier {
+    val family = PhosphorRelief.FAMILY
+    val tier = if (accent != null) KleinSlabTier.HERO else KleinSlabTier.PLAIN
+    return drawWithCache {
         val unit = density
-        val radius = PhosphorComponent.PANEL.radiusDp * unit
-        val corner = CornerRadius(radius, radius)
-        val surface = rgb(PhosphorComponent.PANEL.surfaceRgb)
-        val face = if (accent != null) accent.copy(alpha = ACCENT_WASH).compositeOver(surface) else surface
-        val border = if (accent != null) accent.copy(alpha = ACCENT_BORDER) else rgb(PhosphorComponent.PANEL.borderRgb)
-        val clipShape = Path().apply { addRoundRect(RoundRect(0f, 0f, width, height, corner)) }
-        val vignette = phosphorVignetteBrush(width, height)
-        val depth = PhosphorSpec.BEVEL_DEPTH_DP * unit
-        val dark = rgb(PhosphorSpec.BEVEL_DARK_RGB).copy(alpha = PhosphorSpec.BEVEL_DARK_ALPHA)
-        val light = rgb(PhosphorSpec.BEVEL_LIGHT_RGB).copy(alpha = PhosphorSpec.BEVEL_LIGHT_ALPHA)
-        val stroke = BORDER_DP * unit
-        val half = stroke / 2f
-        val inner = max(0f, radius - half)
-        onDrawWithContent {
-            clipPath(clipShape) {
-                drawRect(color = face)
-                if (scan != null) drawRect(brush = scan)
-                drawRect(brush = vignette)
+        val extrude = tier.extrudeDp.dp.roundToPx().toFloat()
+        val faceW = size.width - extrude
+        val faceH = size.height - extrude
+        if (faceW <= 0f || faceH <= 0f) {
+            onDrawBehind {}
+        } else {
+            val points = phosphorOutlinePoints(faceW, faceH, unit)
+            val surface = KleinTone.color(family.foundation.raised)
+            val faceColor = if (accent != null) accent.copy(alpha = KleinReadability.ACCENT_WASH).compositeOver(surface) else surface
+            val paint = kleinSlabPaint(points, tier, faceColor, unit, family.accent, family.foundation)
+            val ties = KleinTies.rects(faceW, faceH, unit)
+            val painters = KleinVariety.pick(seed, faceW, faceH, unit, kleinMarkKinds(family)).map { kleinMarkPainter(it, unit, family) }
+            val decor = phosphorDecorPainter(faceW, faceH, unit, seed)
+            val vignette = phosphorVignetteBrush(faceW, faceH)
+            onDrawWithContent {
+                drawKleinSlabBack(paint)
+                for (painter in painters) painter(this)
+                drawKleinTies(ties, unit, family)
+                decor(this)
+                clipPath(paint.face.path) {
+                    if (scan != null) drawRect(brush = scan)
+                    drawRect(brush = vignette)
+                }
+                drawContent()
+                drawKleinSlabFrame(paint, unit)
             }
-            drawContent()
-            clipPath(clipShape) {
-                drawRect(color = dark, topLeft = Offset.Zero, size = Size(width, depth))
-                drawRect(color = dark, topLeft = Offset(0f, depth), size = Size(depth, height - depth))
-                drawRect(color = light, topLeft = Offset(0f, height - depth), size = Size(width, depth))
-                drawRect(color = light, topLeft = Offset(width - depth, 0f), size = Size(depth, height - depth))
-            }
-            drawRoundRect(
-                color = border,
-                topLeft = Offset(half, half),
-                size = Size(width - stroke, height - stroke),
-                cornerRadius = CornerRadius(inner, inner),
-                style = Stroke(width = stroke)
-            )
         }
     }
 }
 
-/** Kartu Phosphor (dipakai `VcCard` saat tema Phosphor CRT aktif). Klik, bila ada, mengikuti sudut panel (ripple terpotong). */
+/** Kartu Phosphor (dipakai `VcCard` saat tema Phosphor CRT aktif). Klik, bila ada, mengikuti bentuk bezel (riak terpotong). */
 @Composable
 internal fun PhosphorCard(
     modifier: Modifier,
@@ -180,43 +220,41 @@ internal fun PhosphorCard(
     onClick: (() -> Unit)?,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val seed = currentCompositeKeyHash
     val scan = LocalPhosphorScan.current
+    val tier = if (accent != null) KleinSlabTier.HERO else KleinSlabTier.PLAIN
     val inner = if (onClick != null) Modifier.fillMaxWidth().clickable(onClick = onClick) else Modifier.fillMaxWidth()
     Column(
-        modifier = modifier.phosphorPanel(scan, accent).clip(PhosphorShapes.Panel).then(inner),
+        modifier = modifier
+            .phosphorSlab(accent, seed, scan)
+            .absolutePadding(right = tier.extrudeDp.dp, bottom = tier.extrudeDp.dp)
+            .clip(PhosphorShape)
+            .then(inner),
         content = content
     )
 }
 
 /**
- * Tombol mekanis taktil `.crt-btn` ([PhosphorComponent.BUTTON]): diam = permukaan terangkat + garis kuat + tinta fosfor; ditekan
- * (`.is-active`) = wash fosfor + tinta terang; sudut 2 dp. Pembungkus [Button] M3 (fokus, TalkBack, nonaktif tetap dari M3).
+ * Pembungkus latar Phosphor. Struktur (Box + [content]) SAMA untuk semua tema; hanya gambar latar yang bergantung [enabled], sehingga
+ * berpindah tema tidak membuang state di bawahnya. Latar = latar relief bersama (kanvas + sumur titik-lenyap + tanda registrasi +
+ * blok bezel + tanda silang) milik [PhosphorRelief.FAMILY], lalu kaca CRT layar penuh (scanline + vignette), semuanya direkam SEKALI.
  */
 @Composable
-internal fun PhosphorButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit
-) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val idle = rgb(PhosphorComponent.BUTTON.surfaceRgb)
-    Button(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        shape = PhosphorShapes.Control,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (pressed) rgb(PhosphorTone.PHOSPHOR_WASH) else idle,
-            contentColor = if (pressed) rgb(PhosphorTone.INK_BRIGHT) else rgb(PhosphorComponent.BUTTON.contentRgb),
-            disabledContainerColor = rgb(PhosphorTone.BG_SURFACE),
-            disabledContentColor = rgb(PhosphorTone.INK_SECONDARY)
-        ),
-        border = BorderStroke(BORDER_DP.dp, rgb(PhosphorComponent.BUTTON.borderRgb)),
-        interactionSource = source,
-        content = content
-    )
+internal fun PhosphorBackdrop(enabled: Boolean, content: @Composable () -> Unit) {
+    val base = Modifier.fillMaxSize()
+    Box(modifier = if (enabled) base.phosphorBackdropLayer(LocalReliefFamily.current, LocalPhosphorScan.current) else base) { content() }
+}
+
+/** Lapisan gambar latar (Modifier BIASA, bukan `@Composable`; alasan sama dengan [phosphorSlab]). */
+internal fun Modifier.phosphorBackdropLayer(family: ReliefFamily, scan: ShaderBrush?): Modifier = drawWithCache {
+    val unit = density
+    val paint = kleinBackdropPaint(size.width, size.height, unit, family)
+    val vignette = phosphorVignetteBrush(size.width, size.height)
+    onDrawBehind {
+        drawKleinBackdrop(paint, unit)
+        if (scan != null) drawRect(brush = scan)
+        drawRect(brush = vignette)
+    }
 }
 
 /**
@@ -231,54 +269,39 @@ internal fun phosphorDisplay(base: TextStyle): TextStyle {
     return base.copy(shadow = Shadow(color = glow, offset = Offset.Zero, blurRadius = radiusPx))
 }
 
-/** Badan navbar `.crt-bar` ([PhosphorComponent.BAR]): lempeng persegi permukaan terangkat + garis tepi kuat 1 dp, tanpa bayangan. */
+/** Badan navbar `.crt-bar` ([PhosphorComponent.BAR]) = lempeng NAV mesin bersama (ekstrusi 3 dp + bevel) berbentuk bezel; sumur aktif digambar terpisah. */
 internal fun Modifier.phosphorNavBody(): Modifier = drawWithCache {
-    val width = size.width
-    val height = size.height
-    if (width <= 0f || height <= 0f) {
+    val unit = density
+    val family = PhosphorRelief.FAMILY
+    val extrude = KleinSlabTier.NAV.extrudeDp.dp.roundToPx().toFloat()
+    val faceW = size.width - extrude
+    val faceH = size.height - extrude
+    if (faceW <= 0f || faceH <= 0f) {
         onDrawBehind {}
     } else {
-        val stroke = BORDER_DP * density
-        val half = stroke / 2f
-        val face = rgb(PhosphorComponent.BAR.surfaceRgb)
-        val border = rgb(PhosphorComponent.BAR.borderRgb)
+        val points = phosphorOutlinePoints(faceW, faceH, unit)
+        val face = KleinTone.color(family.foundation.raised)
+        val paint = kleinSlabPaint(points, KleinSlabTier.NAV, face, unit, family.accent, family.foundation)
         onDrawBehind {
-            drawRect(color = face)
-            drawRect(
-                color = border,
-                topLeft = Offset(half, half),
-                size = Size(width - stroke, height - stroke),
-                style = Stroke(width = stroke)
-            )
+            drawKleinSlabBack(paint)
+            drawKleinSlabFrame(paint, unit)
         }
     }
 }
 
-/** Sumur tab aktif navbar: kotak cekung (BG_RECESSED, sudut 2 dp) + garis kuat + garis fosfor tipis di dasar; mengikuti posisi [left]..[right]. */
+/**
+ * Sumur tab aktif navbar = cekungan aksen mesin bersama (`drawKleinNavWell`, keluarga Phosphor) + garis fosfor tipis di dasar; mengikuti
+ * posisi [left]..[right].
+ */
 internal fun DrawScope.drawPhosphorNavWell(left: Float, right: Float, insetY: Float) {
-    val top = insetY
-    val bottom = size.height - insetY
-    if (right - left <= 0f || bottom <= top) return
-    val radius = PhosphorTone.RADIUS_SM_DP * density
-    val corner = CornerRadius(radius, radius)
-    val stroke = BORDER_DP * density
-    val half = stroke / 2f
-    drawRoundRect(
-        color = rgb(PhosphorTone.BG_RECESSED),
-        topLeft = Offset(left, top),
-        size = Size(right - left, bottom - top),
-        cornerRadius = corner
-    )
-    drawRoundRect(
-        color = rgb(PhosphorTone.BORDER_STRONG),
-        topLeft = Offset(left + half, top + half),
-        size = Size(right - left - stroke, bottom - top - stroke),
-        cornerRadius = CornerRadius(max(0f, radius - half), max(0f, radius - half)),
-        style = Stroke(width = stroke)
-    )
+    drawKleinNavWell(left, right, insetY, density, PhosphorRelief.FAMILY)
+    val bottom = size.height - KleinSpec.NAV_EXTRUDE_DP * density - insetY
+    val lip = ReliefSpec.RECESS_BORDER_RIM_DP * density
+    val inset = PhosphorTone.RADIUS_SM_DP * density * 2f
+    if (right - left <= inset * 2f || bottom <= insetY) return
     drawRect(
         color = rgb(PhosphorTone.ACCENT_PHOSPHOR).copy(alpha = PhosphorTone.GLOW_ALPHA * 2f),
-        topLeft = Offset(left + radius, bottom - stroke * 2f),
-        size = Size(max(0f, right - left - radius * 2f), stroke)
+        topLeft = Offset(left + inset, bottom - lip - density),
+        size = Size(right - left - inset * 2f, density)
     )
 }

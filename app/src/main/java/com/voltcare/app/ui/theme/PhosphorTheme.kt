@@ -29,7 +29,7 @@ internal object PhosphorPalette {
     val GlowAmber = Amber.copy(alpha = PhosphorTone.GLOW_ALPHA)
 }
 
-/** Skema warna gelap tema Phosphor CRT. `background` = kanvas OPAK (tanpa bitmap latar; scanline = tile berulang di fase 2). */
+/** Skema warna gelap tema Phosphor CRT. `background` TRANSPARAN sejak Batch 1.0.92 (kanvas digambar `PhosphorBackdrop`). */
 internal val PhosphorColorScheme = darkColorScheme(
     primary = Color(0xFF000000.toInt() or PhosphorSchemeRoles.PRIMARY),
     onPrimary = Color(0xFF000000.toInt() or PhosphorSchemeRoles.ON_PRIMARY),
@@ -44,7 +44,8 @@ internal val PhosphorColorScheme = darkColorScheme(
     onTertiary = Color(0xFF000000.toInt() or PhosphorSchemeRoles.ON_TERTIARY),
     tertiaryContainer = Color(0xFF000000.toInt() or PhosphorSchemeRoles.TERTIARY_CONTAINER),
     onTertiaryContainer = Color(0xFF000000.toInt() or PhosphorSchemeRoles.ON_TERTIARY_CONTAINER),
-    background = Color(0xFF000000.toInt() or PhosphorSchemeRoles.BACKGROUND),
+    // Batch 1.0.92: TRANSPARAN seperti tema relief; kanvas opak digambar `PhosphorBackdrop` (latar sumur + kaca CRT), kalau tidak Scaffold menutupnya.
+    background = Color.Transparent,
     onBackground = Color(0xFF000000.toInt() or PhosphorSchemeRoles.ON_BACKGROUND),
     surface = Color(0xFF000000.toInt() or PhosphorSchemeRoles.SURFACE),
     onSurface = Color(0xFF000000.toInt() or PhosphorSchemeRoles.ON_SURFACE),

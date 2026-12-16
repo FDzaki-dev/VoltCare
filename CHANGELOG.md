@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.92] - 2026-12-17
+### Fixed
+- Perbaikan tema Phosphor CRT (keluhan: dekorasi hampa, belum memakai efek kedalaman 3D bersama): Phosphor kini memakai mesin kedalaman bersama lewat keluarga `PhosphorRelief.FAMILY` — lempeng timbul berekstrusi + bevel + garis kunci berbentuk bezel, ornamen cekung bervariasi (ventilasi, angka tujuh-segmen, kisi speaker, tabung, alur, balok), lubang bekisting, latar sumur titik-lenyap dengan tanda registrasi kalibrasi + blok bezel, sumur aktif navbar, dan tombol dorong taktil; ditambah hiasan khas (deret skala + tiga lampu indikator) dan kaca CRT (scanline + vignette) di lempeng dan latar layar.
+- Skema warna Phosphor: `background` transparan (kanvas digambar latar). `PhosphorButton` lama dihapus (Aksi Cepat memakai tombol dorong bersama).
+- Perbaikan CI run 91: asersi `CosmicThemeTest` (ikon bar memuat `!phosphor`), peringatan lint UseKtx `PhosphorWiring.kt`.
+- Tes: `PhosphorCrtTest` 29. NOT VERIFIED di CI dan perangkat.
+
 ## [v1.0.58-batch1.0.91] - 2026-12-16
 ### Added
 - Tema Phosphor CRT FASE 2/2 (wiring): pilihan "Phosphor CRT" muncul di Pengaturan > Tampilan. Panel/kartu bercekung dengan scanline halus (satu tile berulang) + vignette hitam di tepi + bevel cekung; navbar persegi dengan sumur tab cekung; lencana status kotak cekung; tombol mekanis bersudut 2 dp (ditekan = wash fosfor); angka besar Dashboard berpendar fosfor; tipografi mono tebal untuk angka/label.

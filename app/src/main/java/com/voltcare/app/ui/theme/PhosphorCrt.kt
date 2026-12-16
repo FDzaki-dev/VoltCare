@@ -278,3 +278,157 @@ internal object PhosphorReadability {
         return GlassReadability.blend(argb, surfaceRgb)
     }
 }
+
+/**
+ * Batch 1.0.92 (perbaikan: dekorasi hampa + belum memakai efek kedalaman 3D bersama): pemetaan token Phosphor ke mesin kedalaman bersama
+ * (`ReliefEngine.kt`, `ReliefThemes.kt`). Phosphor memakai primitif yang SAMA dengan tema relief (lempeng timbul berekstrusi, bevel,
+ * garis kunci, ornamen cekung, sumur latar, tombol dorong, sumur navbar) lewat [FAMILY]; yang khas Phosphor hanya warna (token panduan),
+ * bentuk ([PhosphorOutline]), hiasan ([PhosphorDecor]) dan kaca CRT (scanline + vignette) di `PhosphorWiring.kt`.
+ * [FAMILY] SENGAJA di luar `ReliefFamilies.ALL` (tema relief lain tak berubah; `VcThemeId.PHOSPHOR_CRT.reliefFamily` tetap null).
+ *
+ * Tangga luminansi panduan (cekung 3,3% < kanvas 5,1% < permukaan 8,6%) lebih rapat dari anjuran mesin (>= 4 poin per anak tangga) karena
+ * token panduan dikunci. Anti-kamuflase dijaga oleh bibir terang [BEVEL_LIGHT], garis kunci [PhosphorTone.BORDER_STRONG] dan blok aksen
+ * [ACCENT] yang jauh lebih terang dari permukaan (dikunci `PhosphorCrtTest`).
+ */
+internal object PhosphorRelief {
+    /** Rongga terdalam (lebih gelap dari [PhosphorTone.BG_RECESSED]). */
+    const val CAVITY = 0x040605
+
+    /** Bibir cahaya atas-kiri lempeng: fosfor redup. */
+    const val BEVEL_LIGHT = 0x3F5B4E
+
+    /** Dinding ekstrusi netral dan bayangan pahat. */
+    const val WALL = 0x040706
+    const val ETCH_SHADOW = 0x020303
+
+    val FOUNDATION = ReliefFoundation(
+        cavity = CAVITY,
+        recessed = PhosphorTone.BG_RECESSED,
+        canvas = PhosphorTone.BG_CANVAS,
+        raised = PhosphorTone.BG_SURFACE,
+        raisedHigh = PhosphorTone.BG_ELEVATED,
+        bevelLight = BEVEL_LIGHT,
+        rim = PhosphorTone.BORDER_STRONG,
+        wall = WALL,
+        etchShadow = ETCH_SHADOW
+    )
+
+    /** Blok aksen (tombol dorong, sumur navbar, lempeng sorotan): hijau fosfor tua; bibir = tinta fosfor; teks alabaster >= 4,5:1 di atasnya. */
+    val ACCENT = ReliefAccent(accent = 0x2F5A46, wall = 0x193327, rim = PhosphorTone.INK_PRIMARY)
+
+    val FAMILY = ReliefFamily(
+        key = PhosphorSpec.KEY,
+        label = PhosphorSpec.LABEL,
+        tagline = PhosphorSpec.TAGLINE,
+        accent = ACCENT,
+        hover = 0x3A6C56,
+        inset = 0x16291F,
+        border = 0x12221A,
+        etch = 0x1A3427,
+        etchDark = 0x0D1A13,
+        secondary = PhosphorTone.INK_PRIMARY,
+        wellRamp = listOf(0x193327, 0x142A20, 0x10221A, 0x0C1A14, 0x09130F, 0x060C09, CAVITY),
+        swatchArgb = PhosphorSpec.SWATCH_ARGB,
+        foundation = FOUNDATION,
+        // Tidak dipakai wiring Phosphor untuk lempeng (bentuknya [PhosphorOutline]); dipakai mesin untuk plat tombol: potongan diagonal kecil.
+        silhouette = ReliefSilhouette.KLEIN_BITE,
+        // Tabung CRT: sumur terpusat, grid rapat (kalibrasi), dua blok bezel di talang tepi.
+        backdrop = ReliefBackdropLayout(
+            wellHeightFraction = 0.40f, vanishX = 0.50f, vanishY = 0.50f, gridDp = 72f,
+            shards = listOf(
+                listOf(-0.04f to 0.50f, 0.035f to 0.485f, 0.03f to 0.565f, -0.04f to 0.585f),
+                listOf(1.04f to 0.74f, 0.965f to 0.725f, 0.97f to 0.80f, 1.04f to 0.82f)
+            )
+        ),
+        // Ventilasi (kaset), angka tujuh-segmen (ukir), kisi speaker (halftone), tabung (sumur), alur, balok aksen.
+        ornaments = setOf(
+            ReliefOrnament.COFFER, ReliefOrnament.ETCH, ReliefOrnament.HALFTONE, ReliefOrnament.WELL,
+            ReliefOrnament.GROOVE, ReliefOrnament.MONOLITH
+        ),
+        // Tanda registrasi cincin + bidik silang = pola kalibrasi konvergensi CRT.
+        motif = ReliefMotif.REGISTRATION
+    )
+}
+
+/** Bentuk lempeng Phosphor (bezel tabung): persegi dengan keempat sudut dipotong 45 derajat kecil; murni, urutan searah jarum jam dari kiri-atas. */
+internal object PhosphorOutline {
+    const val CHAMFER_DP = 5f
+    private const val MAX_CUT_FRACTION = 0.4f
+
+    fun polygon(w: Float, h: Float, unit: Float): List<Pair<Float, Float>> {
+        if (w <= 0f || h <= 0f) return emptyList()
+        val c = minOf(CHAMFER_DP * unit, minOf(w, h) * MAX_CUT_FRACTION)
+        return listOf(
+            c to 0f, (w - c) to 0f, w to c, w to (h - c),
+            (w - c) to h, c to h, 0f to (h - c), 0f to c
+        )
+    }
+}
+
+/** Satu goresan skala (graticule) di tepi atas lempeng: [xDp] dari kiri wajah, panjang [lengthDp]. */
+internal class PhosphorTick(val xDp: Float, val lengthDp: Float)
+
+/** Status lampu indikator kartu. */
+internal enum class PhosphorLedState { LIT_PHOSPHOR, LIT_AMBER, OFF }
+
+/** Satu lampu indikator: pusat ([xDp], [yDp]) dari pojok kiri-atas wajah. */
+internal class PhosphorLed(val xDp: Float, val yDp: Float, val state: PhosphorLedState)
+
+/**
+ * Hiasan khas Phosphor per kartu (murni, satuan dp; hanya pada wajah >= [MIN_FACE_WIDTH_DP] x [MIN_FACE_HEIGHT_DP], sama ambang lubang
+ * bekisting): deret skala di tepi atas + tiga lampu indikator di pojok kanan-atas (status deterministik dari benih kartu). Semua di atas
+ * pita [TICK_TOP_DP]..[LED_Y_DP] + jari-jari, jadi tak menabrak ornamen mesin (mulai y >= 12 dp) maupun lubang bekisting (kanan-atas: x >= w-16, y 10..16).
+ */
+internal object PhosphorDecor {
+    const val MIN_FACE_WIDTH_DP = 160f
+    const val MIN_FACE_HEIGHT_DP = 64f
+    const val TICK_STEP_DP = 8f
+    const val TICK_SHORT_DP = 3f
+    const val TICK_LONG_DP = 5f
+    const val TICK_LONG_EVERY = 5
+    const val TICK_TOP_DP = 5f
+    const val TICK_START_DP = 28f
+    const val TICK_END_MARGIN_DP = 56f
+    const val LED_RADIUS_DP = 2.5f
+    const val LED_Y_DP = 8f
+    const val LED_FIRST_FROM_END_DP = 22f
+    const val LED_GAP_DP = 9f
+    const val LED_COUNT = 3
+    private const val HASH_A = -862048943
+    private const val HASH_B = 461845907
+    private const val SHIFT = 15
+    private const val BITS_PER_LED = 3
+    private const val OFF_BELOW = 3
+    private const val PHOSPHOR_BELOW = 6
+    private const val MASK = 7
+
+    fun visible(faceWdp: Float, faceHdp: Float): Boolean = faceWdp >= MIN_FACE_WIDTH_DP && faceHdp >= MIN_FACE_HEIGHT_DP
+
+    fun ticks(faceWdp: Float): List<PhosphorTick> {
+        val out = ArrayList<PhosphorTick>()
+        var x = TICK_START_DP
+        var index = 0
+        while (x <= faceWdp - TICK_END_MARGIN_DP) {
+            out += PhosphorTick(x, if (index % TICK_LONG_EVERY == 0) TICK_LONG_DP else TICK_SHORT_DP)
+            x += TICK_STEP_DP
+            index++
+        }
+        return out
+    }
+
+    fun leds(seed: Int, faceWdp: Float): List<PhosphorLed> {
+        var h = seed * HASH_A
+        h = h xor (h ushr SHIFT)
+        h *= HASH_B
+        h = h xor (h ushr SHIFT)
+        return List(LED_COUNT) { i ->
+            val v = (h ushr (i * BITS_PER_LED)) and MASK
+            val state = when {
+                v < OFF_BELOW -> PhosphorLedState.OFF
+                v < PHOSPHOR_BELOW -> PhosphorLedState.LIT_PHOSPHOR
+                else -> PhosphorLedState.LIT_AMBER
+            }
+            PhosphorLed(faceWdp - LED_FIRST_FROM_END_DP - LED_GAP_DP * i, LED_Y_DP, state)
+        }
+    }
+}

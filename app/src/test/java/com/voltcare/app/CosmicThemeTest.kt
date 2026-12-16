@@ -426,7 +426,7 @@ class CosmicThemeTest {
         val theme = themeSource("theme/Theme.kt") ?: return
         assertTrue("Theme.kt harus memilih CosmicColorScheme", theme.contains("CosmicColorScheme"))
         assertTrue("Theme.kt harus membungkus CosmicBackdrop", theme.contains("CosmicBackdrop(enabled = cosmic"))
-        assertTrue("ikon bar harus terang di Cosmic", theme.contains("!glass && !cosmic && !darkTheme"))
+        assertTrue("ikon bar harus terang di Cosmic", theme.contains("!glass && !cosmic && !phosphor && !darkTheme"))
         val card = themeSource("components/VcComponents.kt") ?: return
         assertTrue("VcCard harus bercabang ke CosmicCard", card.contains("if (vcIsCosmic())") && card.contains("CosmicCard("))
         val nav = themeSource("components/DepthNavBar.kt") ?: return

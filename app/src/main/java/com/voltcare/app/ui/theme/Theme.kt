@@ -234,7 +234,8 @@ fun VoltCareTheme(
     val scan = if (phosphor) remember(density) { phosphorScanBrush(density) } else null
     CompositionLocalProvider(
         LocalVcThemeController provides controller,
-        LocalReliefFamily provides (family ?: ReliefFamilies.KLEIN),
+        // Batch 1.0.92: Phosphor memakai mesin kedalaman bersama lewat keluarga sendiri (di luar ReliefFamilies.ALL).
+        LocalReliefFamily provides (family ?: if (phosphor) PhosphorRelief.FAMILY else ReliefFamilies.KLEIN),
         LocalPhosphorScan provides scan
     ) {
         MaterialTheme(
@@ -249,10 +250,12 @@ fun VoltCareTheme(
                 phosphor -> PhosphorM3Shapes
                 else -> VcShapes
             },
-            // Tiga pembungkus selalu ada (hanya yang aktif menggambar): struktur komposisi sama di semua tema.
+            // Empat pembungkus selalu ada (hanya yang aktif menggambar): struktur komposisi sama di semua tema.
             content = {
                 GlassBackdrop(enabled = glass) {
-                    CosmicBackdrop(enabled = cosmic) { KleinBackdrop(enabled = klein, content = content) }
+                    CosmicBackdrop(enabled = cosmic) {
+                        PhosphorBackdrop(enabled = phosphor) { KleinBackdrop(enabled = klein, content = content) }
+                    }
                 }
             }
         )
