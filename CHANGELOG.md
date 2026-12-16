@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.93] - 2026-12-17
+### Fixed
+- Tema Phosphor CRT, perbaikan ke-2 (keluhan: dekorasi hampa, jangan disamakan dengan Klein, pakai panduan betul-betul): Phosphor tidak lagi memakai mesin relief/ekstrusi Klein. Setiap primitif panduan digambar sendiri dan datar: panel (tabung cekung, grid titik graticule, siku sudut terminal, deret skala, 3 lampu indikator, scanline, vignette, bibir cekung), navbar (garis pembatas terminal putus-putus, siku, tab aktif wash fosfor + garis berpendar), lencana `[ BAIK ]` + lampu, layar cekung berisi graticule di belakang cincin level Dashboard, tombol mekanis `PhosphorButton` (ditekan = `.is-active` + lampu menyala), pembatas putus-putus, label kelompok `> LABEL`, kanvas grid graticule + penggaris tepi.
+### Changed
+- `PhosphorCrt.kt`: `PhosphorRelief`/`PhosphorOutline` dihapus; ditambah `PhosphorFrame`, `PhosphorRule`, `PhosphorBadgeSpec`, `PhosphorButtonSpec`, `PhosphorScreenSpec`, `PhosphorBackdropSpec`. `Theme.kt`: Phosphor tak lagi menyediakan keluarga relief. Tema lain tidak berubah.
+- Tes: `PhosphorCrtTest` 30 (pagar: tanpa API Klein di Phosphor, urutan gambar panel).
+### Note
+- VERIFIED di sesi: 30 tes JVM lulus (kotlinc 2.0.21). NOT VERIFIED: kompilasi `PhosphorWiring.kt`/komponen terhadap Compose asli, CI run 93, tampilan di perangkat.
+
 ## [v1.0.58-batch1.0.92] - 2026-12-17
 ### Fixed
 - Perbaikan tema Phosphor CRT (keluhan: dekorasi hampa, belum memakai efek kedalaman 3D bersama): Phosphor kini memakai mesin kedalaman bersama lewat keluarga `PhosphorRelief.FAMILY` — lempeng timbul berekstrusi + bevel + garis kunci berbentuk bezel, ornamen cekung bervariasi (ventilasi, angka tujuh-segmen, kisi speaker, tabung, alur, balok), lubang bekisting, latar sumur titik-lenyap dengan tanda registrasi kalibrasi + blok bezel, sumur aktif navbar, dan tombol dorong taktil; ditambah hiasan khas (deret skala + tiga lampu indikator) dan kaca CRT (scanline + vignette) di lempeng dan latar layar.

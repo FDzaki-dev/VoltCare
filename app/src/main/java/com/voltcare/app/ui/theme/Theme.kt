@@ -234,8 +234,8 @@ fun VoltCareTheme(
     val scan = if (phosphor) remember(density) { phosphorScanBrush(density) } else null
     CompositionLocalProvider(
         LocalVcThemeController provides controller,
-        // Batch 1.0.92: Phosphor memakai mesin kedalaman bersama lewat keluarga sendiri (di luar ReliefFamilies.ALL).
-        LocalReliefFamily provides (family ?: if (phosphor) PhosphorRelief.FAMILY else ReliefFamilies.KLEIN),
+        // Batch 1.0.93: Phosphor TIDAK memakai mesin relief (pelukis datar sendiri); keluarga relief bawaan hanya cadangan nilai.
+        LocalReliefFamily provides (family ?: ReliefFamilies.KLEIN),
         LocalPhosphorScan provides scan
     ) {
         MaterialTheme(

@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
  * ([PhosphorTone]), peran skema warna M3 ([PhosphorSchemeRoles]), spesifikasi geometri/efek ([PhosphorSpec]), katalog komponen
  * ([PhosphorComponent]), geometri scanline ([PhosphorScan]) dan vignette ([PhosphorVignette]), serta anggaran keterbacaan
  * ([PhosphorReadability]) yang dikunci `PhosphorCrtTest`. Skema warna M3 + palet Compose ada di `PhosphorTheme.kt`; menyambungkan ke
- * `VcThemeId`/`VcCard`/navbar = fase 2. Sampai fase 2 berkas ini TIDAK dipakai kode UI mana pun, jadi perilaku app tidak berubah.
+ * `VcThemeId`/`VcCard`/navbar = fase 2 (selesai; Batch 1.0.93 membuang ketergantungan ke mesin relief Klein, lihat bagian dekorasi di bawah).
  *
  * Keputusan terjemahan (bukan dari panduan, dikunci tes):
  *  - Panduan memberi empat tingkat tinta. [PhosphorTone.INK_SECONDARY] (3,1-3,8:1 di permukaan) HANYA untuk ikon/garis aktif/kontrol
@@ -280,104 +280,67 @@ internal object PhosphorReadability {
 }
 
 /**
- * Batch 1.0.92 (perbaikan: dekorasi hampa + belum memakai efek kedalaman 3D bersama): pemetaan token Phosphor ke mesin kedalaman bersama
- * (`ReliefEngine.kt`, `ReliefThemes.kt`). Phosphor memakai primitif yang SAMA dengan tema relief (lempeng timbul berekstrusi, bevel,
- * garis kunci, ornamen cekung, sumur latar, tombol dorong, sumur navbar) lewat [FAMILY]; yang khas Phosphor hanya warna (token panduan),
- * bentuk ([PhosphorOutline]), hiasan ([PhosphorDecor]) dan kaca CRT (scanline + vignette) di `PhosphorWiring.kt`.
- * [FAMILY] SENGAJA di luar `ReliefFamilies.ALL` (tema relief lain tak berubah; `VcThemeId.PHOSPHOR_CRT.reliefFamily` tetap null).
+ * Batch 1.0.93 (perbaikan: dekorasi hampa; Phosphor TIDAK memakai mesin relief Klein): spesifikasi dekorasi primitif panduan, murni angka.
+ * Pelukis ada di `PhosphorWiring.kt`. Semua dekorasi hanya memakai token panduan ([PhosphorTone]); tanpa ekstrusi, tanpa bayangan Compose,
+ * tanpa blur, tanpa animasi.
  *
- * Tangga luminansi panduan (cekung 3,3% < kanvas 5,1% < permukaan 8,6%) lebih rapat dari anjuran mesin (>= 4 poin per anak tangga) karena
- * token panduan dikunci. Anti-kamuflase dijaga oleh bibir terang [BEVEL_LIGHT], garis kunci [PhosphorTone.BORDER_STRONG] dan blok aksen
- * [ACCENT] yang jauh lebih terang dari permukaan (dikunci `PhosphorCrtTest`).
+ *  - [PhosphorFrame]: siku sudut (bracket terminal) + deret skala graticule + grid titik di dalam `.crt-panel`.
+ *  - [PhosphorDecor]: deret skala + tiga lampu indikator (`.crt-led`) di tepi atas panel.
+ *  - [PhosphorRule]: garis pembatas terminal putus-putus (`.crt-bar`, pemisah daftar, label kelompok).
+ *  - [PhosphorBadgeSpec]: label kotak `[ TEKS ]` (`.crt-badge`) berupa dua siku kurung + lampu status.
+ *  - [PhosphorButtonSpec]: tombol mekanis (`.crt-btn`): bevel timbul -> ditekan = `.is-active` (wash fosfor, bevel terbalik, lampu menyala).
+ *  - [PhosphorScreenSpec]: layar cekung (`.crt-display`) berisi graticule untuk cincin level.
+ *  - [PhosphorBackdropSpec]: kanvas = kaca tabung: grid graticule + penggaris tepi + scanline + vignette.
  */
-internal object PhosphorRelief {
-    /** Rongga terdalam (lebih gelap dari [PhosphorTone.BG_RECESSED]). */
-    const val CAVITY = 0x040605
+internal object PhosphorFrame {
+    /** Siku sudut: lengan [CORNER_ARM_DP], jarak dari tepi [CORNER_INSET_DP], hanya pada panel >= ukuran minimum. */
+    const val CORNER_ARM_DP = 8f
+    const val CORNER_INSET_DP = 4f
+    const val MIN_WIDTH_DP = 80f
+    const val MIN_HEIGHT_DP = 48f
 
-    /** Bibir cahaya atas-kiri lempeng: fosfor redup. */
-    const val BEVEL_LIGHT = 0x3F5B4E
+    /** Grid titik graticule di dalam panel (INK_MUTED, alfa [GRID_ALPHA]); jarak antar titik dan margin tepi. */
+    const val GRID_STEP_DP = 20f
+    const val GRID_MARGIN_DP = 12f
+    const val GRID_ALPHA = 0.55f
+    const val GRID_DOT_DP = 1f
 
-    /** Dinding ekstrusi netral dan bayangan pahat. */
-    const val WALL = 0x040706
-    const val ETCH_SHADOW = 0x020303
+    /** Batas titik grid per panel (panel sangat tinggi tidak boleh menggandakan biaya gambar). */
+    const val GRID_MAX_POINTS = 600
 
-    val FOUNDATION = ReliefFoundation(
-        cavity = CAVITY,
-        recessed = PhosphorTone.BG_RECESSED,
-        canvas = PhosphorTone.BG_CANVAS,
-        raised = PhosphorTone.BG_SURFACE,
-        raisedHigh = PhosphorTone.BG_ELEVATED,
-        bevelLight = BEVEL_LIGHT,
-        rim = PhosphorTone.BORDER_STRONG,
-        wall = WALL,
-        etchShadow = ETCH_SHADOW
-    )
+    /** Bibir cekung: tepi atas-kiri gelap, bawah-kanan terang ([PhosphorSpec.BEVEL_DEPTH_DP]). */
+    const val BORDER_DP = 1f
 
-    /** Blok aksen (tombol dorong, sumur navbar, lempeng sorotan): hijau fosfor tua; bibir = tinta fosfor; teks alabaster >= 4,5:1 di atasnya. */
-    val ACCENT = ReliefAccent(accent = 0x2F5A46, wall = 0x193327, rim = PhosphorTone.INK_PRIMARY)
+    fun visible(wDp: Float, hDp: Float): Boolean = wDp >= MIN_WIDTH_DP && hDp >= MIN_HEIGHT_DP
 
-    val FAMILY = ReliefFamily(
-        key = PhosphorSpec.KEY,
-        label = PhosphorSpec.LABEL,
-        tagline = PhosphorSpec.TAGLINE,
-        accent = ACCENT,
-        hover = 0x3A6C56,
-        inset = 0x16291F,
-        border = 0x12221A,
-        etch = 0x1A3427,
-        etchDark = 0x0D1A13,
-        secondary = PhosphorTone.INK_PRIMARY,
-        wellRamp = listOf(0x193327, 0x142A20, 0x10221A, 0x0C1A14, 0x09130F, 0x060C09, CAVITY),
-        swatchArgb = PhosphorSpec.SWATCH_ARGB,
-        foundation = FOUNDATION,
-        // Tidak dipakai wiring Phosphor untuk lempeng (bentuknya [PhosphorOutline]); dipakai mesin untuk plat tombol: potongan diagonal kecil.
-        silhouette = ReliefSilhouette.KLEIN_BITE,
-        // Tabung CRT: sumur terpusat, grid rapat (kalibrasi), dua blok bezel di talang tepi.
-        backdrop = ReliefBackdropLayout(
-            wellHeightFraction = 0.40f, vanishX = 0.50f, vanishY = 0.50f, gridDp = 72f,
-            shards = listOf(
-                listOf(-0.04f to 0.50f, 0.035f to 0.485f, 0.03f to 0.565f, -0.04f to 0.585f),
-                listOf(1.04f to 0.74f, 0.965f to 0.725f, 0.97f to 0.80f, 1.04f to 0.82f)
-            )
-        ),
-        // Ventilasi (kaset), angka tujuh-segmen (ukir), kisi speaker (halftone), tabung (sumur), alur, balok aksen.
-        ornaments = setOf(
-            ReliefOrnament.COFFER, ReliefOrnament.ETCH, ReliefOrnament.HALFTONE, ReliefOrnament.WELL,
-            ReliefOrnament.GROOVE, ReliefOrnament.MONOLITH
-        ),
-        // Tanda registrasi cincin + bidik silang = pola kalibrasi konvergensi CRT.
-        motif = ReliefMotif.REGISTRATION
-    )
-}
-
-/** Bentuk lempeng Phosphor (bezel tabung): persegi dengan keempat sudut dipotong 45 derajat kecil; murni, urutan searah jarum jam dari kiri-atas. */
-internal object PhosphorOutline {
-    const val CHAMFER_DP = 5f
-    private const val MAX_CUT_FRACTION = 0.4f
-
-    fun polygon(w: Float, h: Float, unit: Float): List<Pair<Float, Float>> {
-        if (w <= 0f || h <= 0f) return emptyList()
-        val c = minOf(CHAMFER_DP * unit, minOf(w, h) * MAX_CUT_FRACTION)
-        return listOf(
-            c to 0f, (w - c) to 0f, w to c, w to (h - c),
-            (w - c) to h, c to h, 0f to (h - c), 0f to c
-        )
+    /** Posisi titik grid sepanjang satu sumbu (dp): mulai [GRID_MARGIN_DP], langkah [GRID_STEP_DP], berhenti di [lengthDp] - margin. */
+    fun gridAxis(lengthDp: Float): List<Float> {
+        val out = ArrayList<Float>()
+        var p = GRID_MARGIN_DP
+        while (p <= lengthDp - GRID_MARGIN_DP) {
+            out += p
+            p += GRID_STEP_DP
+        }
+        return out
     }
+
+    /** Banyak titik grid panel [wDp] x [hDp] (hasil kali kedua sumbu, dibatasi [GRID_MAX_POINTS] oleh pelukis). */
+    fun gridCount(wDp: Float, hDp: Float): Int = gridAxis(wDp).size * gridAxis(hDp).size
 }
 
-/** Satu goresan skala (graticule) di tepi atas lempeng: [xDp] dari kiri wajah, panjang [lengthDp]. */
+/** Satu goresan skala (graticule) di tepi atas panel: [xDp] dari kiri wajah, panjang [lengthDp]. */
 internal class PhosphorTick(val xDp: Float, val lengthDp: Float)
 
 /** Status lampu indikator kartu. */
 internal enum class PhosphorLedState { LIT_PHOSPHOR, LIT_AMBER, OFF }
 
-/** Satu lampu indikator: pusat ([xDp], [yDp]) dari pojok kiri-atas wajah. */
+/** Satu lampu indikator: pusat ([xDp], [yDp]) dari pojok kiri-atas panel. */
 internal class PhosphorLed(val xDp: Float, val yDp: Float, val state: PhosphorLedState)
 
 /**
- * Hiasan khas Phosphor per kartu (murni, satuan dp; hanya pada wajah >= [MIN_FACE_WIDTH_DP] x [MIN_FACE_HEIGHT_DP], sama ambang lubang
- * bekisting): deret skala di tepi atas + tiga lampu indikator di pojok kanan-atas (status deterministik dari benih kartu). Semua di atas
- * pita [TICK_TOP_DP]..[LED_Y_DP] + jari-jari, jadi tak menabrak ornamen mesin (mulai y >= 12 dp) maupun lubang bekisting (kanan-atas: x >= w-16, y 10..16).
+ * Hiasan khas Phosphor per kartu (murni, satuan dp; hanya pada panel >= [MIN_FACE_WIDTH_DP] x [MIN_FACE_HEIGHT_DP]): deret skala di tepi
+ * atas + tiga lampu indikator di pojok kanan-atas (status deterministik dari benih kartu). Semua berada di pita y < 12 dp di antara
+ * dua siku sudut ([PhosphorFrame]), di atas padding isi kartu.
  */
 internal object PhosphorDecor {
     const val MIN_FACE_WIDTH_DP = 160f
@@ -430,5 +393,74 @@ internal object PhosphorDecor {
             }
             PhosphorLed(faceWdp - LED_FIRST_FROM_END_DP - LED_GAP_DP * i, LED_Y_DP, state)
         }
+    }
+}
+
+/** Garis pembatas terminal putus-putus (INK_MUTED): panjang garis [DASH_DP], celah [GAP_DP], tebal [THICKNESS_DP]. */
+internal object PhosphorRule {
+    const val DASH_DP = 4f
+    const val GAP_DP = 3f
+    const val THICKNESS_DP = 1f
+
+    /** Awal tiap garis (dp) sepanjang [lengthDp]; garis terakhir dipotong pelukis di [lengthDp]. */
+    fun dashStarts(lengthDp: Float): List<Float> {
+        val out = ArrayList<Float>()
+        var x = 0f
+        while (x < lengthDp) {
+            out += x
+            x += DASH_DP + GAP_DP
+        }
+        return out
+    }
+}
+
+/** `.crt-badge`: label kotak `[ TEKS ]`; dua siku kurung (lengan [ARM_DP], tebal [STROKE_DP]) + lampu status [LED_DP] di depan teks. */
+internal object PhosphorBadgeSpec {
+    const val ARM_DP = 3f
+    const val STROKE_DP = 1f
+    const val LED_DP = 5f
+    const val PAD_H_DP = 6f
+    const val PAD_V_DP = 2f
+
+    /** Teks lencana selalu huruf besar (gaya label terminal). */
+    fun label(text: String): String = text.uppercase()
+}
+
+/** `.crt-btn`: tombol mekanis. Diam = bevel timbul (atas-kiri terang, bawah-kanan gelap); ditekan = `.is-active`. */
+internal object PhosphorButtonSpec {
+    const val MIN_HEIGHT_DP = 40f
+    const val PRESS_SHIFT_DP = 1f
+    const val BEVEL_DP = 1.5f
+    const val LED_DP = 5f
+    const val PAD_H_DP = 12f
+    const val DISABLED_ALPHA = 0.40f
+}
+
+/** `.crt-display`: layar cekung berisi graticule (salib tengah + tik tepi) di belakang cincin level. */
+internal object PhosphorScreenSpec {
+    const val CROSS_ALPHA = 0.60f
+    const val EDGE_TICK_DP = 4f
+    const val EDGE_TICK_STEP_DP = 16f
+}
+
+/** Kanvas layar: grid graticule penuh (garis INK_MUTED, alfa [GRID_ALPHA]) + penggaris tik di tepi kiri/kanan. */
+internal object PhosphorBackdropSpec {
+    const val GRID_DP = 48f
+    const val GRID_ALPHA = 0.28f
+    const val RULER_STEP_DP = 12f
+    const val RULER_SHORT_DP = 4f
+    const val RULER_LONG_DP = 8f
+    const val RULER_LONG_EVERY = 4
+    const val RULER_ALPHA = 0.60f
+
+    /** Posisi garis grid sepanjang satu sumbu (dp), mulai 0, langkah [GRID_DP]. */
+    fun gridLines(lengthDp: Float): List<Float> {
+        val out = ArrayList<Float>()
+        var p = 0f
+        while (p <= lengthDp) {
+            out += p
+            p += GRID_DP
+        }
+        return out
     }
 }

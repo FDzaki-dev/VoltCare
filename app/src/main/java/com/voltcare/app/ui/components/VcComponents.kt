@@ -49,7 +49,8 @@ import com.voltcare.app.ui.theme.KleinShapeKind
 import com.voltcare.app.ui.theme.KleinShapes
 import com.voltcare.app.ui.theme.LocalReliefFamily
 import com.voltcare.app.ui.theme.PhosphorCard
-import com.voltcare.app.ui.theme.PhosphorPalette
+import com.voltcare.app.ui.theme.PhosphorBadgeSpec
+import com.voltcare.app.ui.theme.PhosphorLamp
 import com.voltcare.app.ui.theme.PhosphorShapes
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
@@ -58,6 +59,8 @@ import com.voltcare.app.ui.theme.VcRed
 import com.voltcare.app.ui.theme.vcIsCosmic
 import com.voltcare.app.ui.theme.vcIsGlass
 import com.voltcare.app.ui.theme.vcIsKlein
+import com.voltcare.app.ui.theme.phosphorBadge
+import com.voltcare.app.ui.theme.phosphorRule
 import com.voltcare.app.ui.theme.vcIsPhosphor
 
 /**
@@ -134,32 +137,53 @@ fun VcScreenHeader(
     subtitle: String? = null,
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.semantics { heading() }
-            )
-            if (subtitle != null) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { heading() }
                 )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
+            trailing()
         }
-        trailing()
+        // Batch 1.0.93: Phosphor = garis pembatas terminal putus-putus di bawah judul layar (`.crt-bar`).
+        if (vcIsPhosphor()) Box(modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(2.dp).phosphorRule())
     }
 }
 
-/** Label kelompok kecil di atas sekumpulan kartu. */
+/** Label kelompok kecil di atas sekumpulan kartu. Phosphor: prompt terminal `> LABEL` + garis putus-putus sampai tepi kanan (Batch 1.0.93). */
 @Composable
 fun VcSectionLabel(text: String, modifier: Modifier = Modifier) {
+    if (vcIsPhosphor()) {
+        Row(
+            modifier = modifier.padding(start = 4.dp, top = 4.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "> " + text.uppercase(),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Box(modifier = Modifier.padding(start = 8.dp).weight(1f).height(2.dp).phosphorRule())
+        }
+        return
+    }
     Text(
         text = text,
         modifier = modifier
@@ -171,9 +195,13 @@ fun VcSectionLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Garis pemisah 0,5 dp antar baris di dalam satu kartu. */
+/** Garis pemisah 0,5 dp antar baris di dalam satu kartu. Phosphor: garis pembatas terminal putus-putus (Batch 1.0.93). */
 @Composable
 fun VcDivider(modifier: Modifier = Modifier) {
+    if (vcIsPhosphor()) {
+        Box(modifier = modifier.fillMaxWidth().height(2.dp).phosphorRule())
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -198,19 +226,35 @@ internal fun vcButtonShape(): Shape = when {
     else -> ButtonDefaults.shape
 }
 
-/** Pil status berwarna (mis. "Baik", "Hangat"). Teks tidak pernah dipatah: satu baris. */
+/**
+ * Pil status berwarna (mis. "Baik", "Hangat"). Teks tidak pernah dipatah: satu baris. Phosphor (Batch 1.0.93, `.crt-badge`): label kotak
+ * `[ BAIK ]` = dua siku kurung berwarna status di latar cekung + lampu status + teks huruf besar.
+ */
 @Composable
 fun VcStatusChip(text: String, color: Color, modifier: Modifier = Modifier) {
-    val shape = vcBadgeShape()
-    // Batch 1.0.91: lencana Phosphor (`.crt-badge`) = kotak cekung BG_RECESSED + garis kuat, isi = warna status; tema lain tetap wash 16%.
-    val base = if (vcIsPhosphor()) {
-        modifier.clip(shape).background(PhosphorPalette.Recessed).border(1.dp, PhosphorPalette.BorderStrong, shape)
-    } else {
-        modifier.clip(shape).background(color.copy(alpha = 0.16f))
+    if (vcIsPhosphor()) {
+        Row(
+            modifier = modifier
+                .phosphorBadge(color)
+                .padding(horizontal = PhosphorBadgeSpec.PAD_H_DP.dp, vertical = PhosphorBadgeSpec.PAD_V_DP.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PhosphorLamp(color = color)
+            Text(
+                text = PhosphorBadgeSpec.label(text),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = vcTextTint(color),
+                maxLines = 1
+            )
+        }
+        return
     }
     Text(
         text = text,
-        modifier = base
+        modifier = modifier
+            .clip(vcBadgeShape())
+            .background(color.copy(alpha = 0.16f))
             .padding(horizontal = 8.dp, vertical = 2.dp),
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.SemiBold,

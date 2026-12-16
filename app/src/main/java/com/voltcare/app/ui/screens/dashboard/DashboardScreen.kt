@@ -74,7 +74,9 @@ import com.voltcare.app.ui.theme.vcIsCosmic
 import com.voltcare.app.ui.theme.vcIsGlass
 import com.voltcare.app.ui.theme.vcIsKlein
 import com.voltcare.app.ui.theme.vcIsPhosphor
+import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.phosphorDisplay
+import com.voltcare.app.ui.theme.phosphorScreen
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -380,6 +382,8 @@ private fun BatteryRing(percent: Int, color: Color) {
     Box(
         modifier = Modifier
             .size(RING_SIZE_DP.dp)
+            // Batch 1.0.93: Phosphor = layar cekung `.crt-display` (graticule + scanline + vignette) di belakang cincin; tema lain tanpa tambahan.
+            .then(if (vcIsPhosphor()) Modifier.phosphorScreen() else Modifier)
             .clearAndSetSemantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
@@ -708,9 +712,13 @@ private fun ActionTile(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 minLines = 2
             )
-            // Batch 1.0.82: tema Klein = tombol dorong taktil (timbul -> ditekan cekung); Batch 1.0.92: Phosphor memakai tombol dorong yang sama (keluarga Phosphor); tema lain tetap Button M3.
-            if (vcIsKlein() || vcIsPhosphor()) {
+            // Batch 1.0.82: tema Klein = tombol dorong taktil (timbul -> ditekan cekung); Batch 1.0.93: Phosphor = `.crt-btn` sendiri (bevel timbul, ditekan = `.is-active` + lampu menyala); tema lain tetap Button M3.
+            if (vcIsKlein()) {
                 KleinPushButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                    Text(buttonText, maxLines = 1)
+                }
+            } else if (vcIsPhosphor()) {
+                PhosphorButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                     Text(buttonText, maxLines = 1)
                 }
             } else {
