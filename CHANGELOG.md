@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.94] - 2026-12-17
+### Fixed
+- SpotBugs run 93 (4 temuan `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di `KleinPushButton` dan `PhosphorButton`, baris `remember`/`collectIsPressedAsState` buatan Compose compiler): satu blok filter sempit di `config/spotbugs/exclude.xml` (dua fasad + dua metode). 0 kode app.
+### Note
+- CI run 93 (VERIFIED): build + release hijau, detekt 0, ArchUnit 10/0, 253 tes lulus. NOT VERIFIED: efek filter (target SpotBugs 0).
+
 ## [v1.0.58-batch1.0.93] - 2026-12-17
 ### Fixed
 - Tema Phosphor CRT, perbaikan ke-2 (keluhan: dekorasi hampa, jangan disamakan dengan Klein, pakai panduan betul-betul): Phosphor tidak lagi memakai mesin relief/ekstrusi Klein. Setiap primitif panduan digambar sendiri dan datar: panel (tabung cekung, grid titik graticule, siku sudut terminal, deret skala, 3 lampu indikator, scanline, vignette, bibir cekung), navbar (garis pembatas terminal putus-putus, siku, tab aktif wash fosfor + garis berpendar), lencana `[ BAIK ]` + lampu, layar cekung berisi graticule di belakang cincin level Dashboard, tombol mekanis `PhosphorButton` (ditekan = `.is-active` + lampu menyala), pembatas putus-putus, label kelompok `> LABEL`, kanvas grid graticule + penggaris tepi.

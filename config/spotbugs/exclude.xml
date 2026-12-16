@@ -292,4 +292,24 @@
         <Class name="com.voltcare.app.data.db.dao.CycleDao_Impl"/>
         <Method name="~count\$lambda\$\d+"/>
     </Match>
+    <!-- Batch 1.0.94: 4 temuan SpotBugs run 93 (VERIFIED dari `VLT_laporan-untuk-claude_run93`, commit d353b53): `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` x2 di
+         `KleinWiring.kt:205` (`KleinPushButton`, temuan lama sejak run 83) + x2 di `PhosphorWiring.kt:513` (`PhosphorButton`, baru di Batch 1.0.93), semuanya `...(Function0, Modifier, boolean, Function3, Composer, int, int)#?`.
+         Bukti (inferensi dari laporan + source, BUKAN inspeksi bytecode; tak ada SpotBugs/Compose di sesi): (1) kedua baris sumber identik bentuknya: `val x = remember { MutableInteractionSource() }`
+         dan `val pressed by x.collectIsPressedAsState()` pada baris 204-205 / 512-513 = pemanggilan @Composable + memoisasi `Composer.rememberedValue()` buatan Compose compiler; tidak ada
+         pemanggilan metode tulisan tangan yang bisa mengembalikan null di baris itu; (2) pola dan penanda `#?` sama dengan titik `Theme.kt:147 remember(key)` yang sudah ditriase (blok Batch 1.0.32);
+         (3) `pressed` bertipe Boolean non-null dan hanya dibaca sebagai `pressed && enabled`. Dibatasi ke dua fasad + dua metode itu; tombol/komposabel lain di kelas yang sama TETAP dilaporkan,
+         JANGAN diperlebar tanpa bukti baru. Efek filter NOT VERIFIED sampai laporan run berikutnya (target SpotBugs 4 -> 0). -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Or>
+            <And>
+                <Class name="com.voltcare.app.ui.theme.KleinWiringKt"/>
+                <Method name="KleinPushButton"/>
+            </And>
+            <And>
+                <Class name="com.voltcare.app.ui.theme.PhosphorWiringKt"/>
+                <Method name="PhosphorButton"/>
+            </And>
+        </Or>
+    </Match>
 </FindBugsFilter>

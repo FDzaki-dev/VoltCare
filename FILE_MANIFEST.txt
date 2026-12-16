@@ -107,3 +107,4 @@ Batch 1.0.90 (baru): ui/theme/{PhosphorCrt,PhosphorTheme}.kt, test/.../PhosphorC
 Batch 1.0.91 (baru): ui/theme/PhosphorWiring.kt; (diubah): ui/theme/Theme.kt, ui/components/{VcComponents,DepthNavBar}.kt, ui/screens/{dashboard/DashboardScreen,history/HistoryScreen}.kt, test/.../{PhosphorCrtTest,KleinThemeTest}.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.92 (diubah): ui/theme/{PhosphorCrt,PhosphorWiring,PhosphorTheme,Theme}.kt, ui/screens/dashboard/DashboardScreen.kt, test/.../{PhosphorCrtTest,CosmicThemeTest}.kt; docs
 Batch 1.0.93 (diubah): ui/theme/{PhosphorCrt,PhosphorWiring,Theme}.kt, ui/components/VcComponents.kt, ui/screens/dashboard/DashboardScreen.kt, test/.../PhosphorCrtTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
+Batch 1.0.94 (diubah): config/spotbugs/exclude.xml; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
