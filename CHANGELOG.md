@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.96] - 2026-12-17
+### Changed
+- Tema Phosphor CRT: tombol aksi `VcInsightCard` (Dashboard/Riwayat/Aturan/Penguras) memakai `PhosphorButton` (`.crt-btn`: bevel timbul, ditekan = wash fosfor + lampu menyala); tema lain tidak berubah. `PhosphorCrtTest`: +1 asersi pagar sumber.
+### Note
+- CI run 95 (VERIFIED): hijau penuh, SpotBugs 0, lint 10 -> 9 (UseKtx beres). NOT VERIFIED: kompilasi + tampilan Batch 1.0.96.
+
 ## [v1.0.58-batch1.0.95] - 2026-12-17
 ### Fixed
 - Lint `UseKtx` di `GlassOrnaments.kt:520` (`paintShaft`): pola `canvas.save()/translate()/rotate()/drawRect()/restore()` diganti `canvas.withTranslation(cx, cy) { rotate(...); drawRect(...) }` (`androidx.core.graphics`). Perilaku gambar identik; dilukis sekali saat bake latar.

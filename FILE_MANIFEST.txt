@@ -109,3 +109,4 @@ Batch 1.0.92 (diubah): ui/theme/{PhosphorCrt,PhosphorWiring,PhosphorTheme,Theme}
 Batch 1.0.93 (diubah): ui/theme/{PhosphorCrt,PhosphorWiring,Theme}.kt, ui/components/VcComponents.kt, ui/screens/dashboard/DashboardScreen.kt, test/.../PhosphorCrtTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.94 (diubah): config/spotbugs/exclude.xml; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.95 (diubah): ui/theme/GlassOrnaments.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
+Batch 1.0.96 (diubah): ui/components/VcComponents.kt, test/.../PhosphorCrtTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt

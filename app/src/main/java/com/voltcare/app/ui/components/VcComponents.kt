@@ -50,6 +50,7 @@ import com.voltcare.app.ui.theme.KleinShapes
 import com.voltcare.app.ui.theme.LocalReliefFamily
 import com.voltcare.app.ui.theme.PhosphorCard
 import com.voltcare.app.ui.theme.PhosphorBadgeSpec
+import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.PhosphorLamp
 import com.voltcare.app.ui.theme.PhosphorShapes
 import com.voltcare.app.ui.theme.VcAmber
@@ -521,13 +522,20 @@ fun VcInsightCard(
                 }
             }
             if (actionLabel != null && onAction != null) {
-                Button(
-                    onClick = onAction,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = vcButtonShape(),
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = VcOnAccent)
-                ) {
-                    Text(actionLabel)
+                // Batch 1.0.96: Phosphor = `.crt-btn` (PhosphorButton; warna aksen diganti token panduan), tema lain tetap Button M3.
+                if (vcIsPhosphor()) {
+                    PhosphorButton(onClick = onAction, modifier = Modifier.fillMaxWidth()) {
+                        Text(actionLabel)
+                    }
+                } else {
+                    Button(
+                        onClick = onAction,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = vcButtonShape(),
+                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = VcOnAccent)
+                    ) {
+                        Text(actionLabel)
+                    }
                 }
             }
         }

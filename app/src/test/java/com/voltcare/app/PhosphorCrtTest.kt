@@ -494,6 +494,7 @@ class PhosphorCrtTest {
         assertTrue("pembatas terminal di divider, label kelompok, header", Regex("""phosphorRule\(\)""").findAll(comps).count() >= 3)
         assertTrue("Dashboard: tombol crt-btn sendiri, bukan tombol dorong Klein untuk Phosphor", dash.contains("PhosphorButton(") && dash.contains("if (vcIsKlein())") && !dash.contains("if (vcIsKlein() || vcIsPhosphor())"))
         assertTrue("Dashboard: layar cekung di belakang cincin", dash.contains("phosphorScreen()"))
+        assertTrue("VcInsightCard: tombol aksi Phosphor = crt-btn (Batch 1.0.96)", comps.contains("PhosphorButton(onClick = onAction"))
         assertTrue("tema tak menyediakan keluarga relief khusus Phosphor", !theme.contains("PhosphorRelief") && theme.contains("LocalReliefFamily provides (family ?: ReliefFamilies.KLEIN)"))
         assertTrue("latar Phosphor dibungkus selalu", theme.contains("PhosphorBackdrop(enabled = phosphor)"))
         val scheme = source("PhosphorTheme.kt") ?: return
