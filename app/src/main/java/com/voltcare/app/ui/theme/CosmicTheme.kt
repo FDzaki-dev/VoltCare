@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -188,6 +189,36 @@ internal fun Modifier.cosmicSprites(sprites: CosmicSprites?, seed: Int): Modifie
     }
 }
 
+private const val SPARKLE_ARM_ALPHA = 0.70f
+private const val SPARKLE_CORE_ALPHA = 0.90f
+
+/**
+ * Kilau empat arah KHAS Cosmic di tepi atas/bawah kartu (Batch 1.0.88): dua garis tipis + inti kecil, warna datar. Pilihan (ada/tidak,
+ * posisi, warna) dari [CosmicSparkles.pick] dengan [seed] = posisi komposisi kartu, dihitung sekali per ukuran (`drawWithCache`).
+ * Dipasang SETELAH `clip(shape)` dan di belakang isi kartu; seluruhnya di dalam padding kartu sehingga tak menyentuh teks.
+ */
+internal fun Modifier.cosmicSparkle(seed: Int): Modifier = drawWithCache {
+    val sparkle = CosmicSparkles.pick(seed, size.width, size.height, density)
+    val armStroke = CosmicSparkles.STROKE_DP.dp.toPx()
+    val coreRadius = CosmicSparkles.CORE_DP.dp.toPx()
+    onDrawBehind {
+        if (sparkle != null) {
+            val tint = Color(0xFF000000.toInt() or sparkle.rgb)
+            val armColor = tint.copy(alpha = SPARKLE_ARM_ALPHA)
+            val center = Offset(sparkle.x, sparkle.y)
+            drawLine(
+                armColor, Offset(center.x - sparkle.arm, center.y), Offset(center.x + sparkle.arm, center.y),
+                strokeWidth = armStroke, cap = StrokeCap.Round
+            )
+            drawLine(
+                armColor, Offset(center.x, center.y - sparkle.arm), Offset(center.x, center.y + sparkle.arm),
+                strokeWidth = armStroke, cap = StrokeCap.Round
+            )
+            drawCircle(tint.copy(alpha = SPARKLE_CORE_ALPHA), radius = coreRadius, center = center)
+        }
+    }
+}
+
 /** Kartu Cosmic (dipakai `VcCard` saat tema Cosmic Orange aktif). Klik, bila ada, mengikuti sudut kartu. */
 @Composable
 internal fun CosmicCard(
@@ -201,7 +232,7 @@ internal fun CosmicCard(
     val seed = currentCompositeKeyHash
     val inner = if (onClick != null) Modifier.fillMaxWidth().clickable(onClick = onClick) else Modifier.fillMaxWidth()
     Column(
-        modifier = modifier.cosmicPanel(shape, accent).clip(shape).cosmicSprites(sprites, seed).then(inner),
+        modifier = modifier.cosmicPanel(shape, accent).clip(shape).cosmicSprites(sprites, seed).cosmicSparkle(seed).then(inner),
         content = content
     )
 }

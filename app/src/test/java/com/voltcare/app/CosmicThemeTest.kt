@@ -2,11 +2,14 @@ package com.voltcare.app
 
 import com.voltcare.app.ui.theme.CosmicBodies
 import com.voltcare.app.ui.theme.CosmicFrontGeometry
+import com.voltcare.app.ui.theme.CosmicMeteors
 import com.voltcare.app.ui.theme.CosmicNebula
+import com.voltcare.app.ui.theme.CosmicOrbitals
 import com.voltcare.app.ui.theme.CosmicReadability
 import com.voltcare.app.ui.theme.CosmicSkyGeometry
 import com.voltcare.app.ui.theme.CosmicSky
 import com.voltcare.app.ui.theme.CosmicSphere
+import com.voltcare.app.ui.theme.CosmicSparkles
 import com.voltcare.app.ui.theme.CosmicSpec
 import com.voltcare.app.ui.theme.CosmicVariant
 import com.voltcare.app.ui.theme.CosmicVariantGeometry
@@ -460,5 +463,127 @@ class CosmicThemeTest {
             setOf("DIAL", "ARCS", "CRATERS", "RINGED", "CONSTELLATION", "SPIRAL"),
             CosmicVariant.entries.map { it.name }.toSet()
         )
+    }
+
+    // --- Batch 1.0.88 (dekorasi mandiri FASE 2/2): meteor, satelit orbit, kilau kartu ---
+
+    private val skyCanvases = listOf(1080f to 2400f, 1080f to 1920f, 720f to 1600f, 1440f to 3120f)
+
+    @Test
+    fun meteorDeterministikDiDalamKanvasDanJauhDariBola() {
+        for ((cw, ch) in skyCanvases) {
+            val first = CosmicMeteors.layout(cw, ch)
+            val second = CosmicMeteors.layout(cw, ch)
+            assertEquals(4, first.size)
+            first.indices.forEach {
+                assertEquals(first[it].hx, second[it].hx, 0f)
+                assertEquals(first[it].ty, second[it].ty, 0f)
+            }
+            first.forEach { m ->
+                listOf(m.hx to m.hy, m.tx to m.ty).forEach { (x, y) ->
+                    assertTrue("ujung meteor di luar kanvas: $x,$y", x in 0f..cw && y in 0f..ch)
+                }
+                // Sepanjang goresan (ekor -> kepala) tak boleh masuk jangkauan planet/bulan.
+                for (i in 0..20) {
+                    val t = i / 20f
+                    val x = m.tx + (m.hx - m.tx) * t
+                    val y = m.ty + (m.hy - m.ty) * t
+                    assertFalse("meteor menembus bola di $x,$y ($cw x $ch)", CosmicBodies.inBodyReach(x, y, cw, ch))
+                }
+            }
+        }
+        assertTrue(CosmicMeteors.layout(0f, 100f).isEmpty())
+    }
+
+    @Test
+    fun meteorTipisBerekorKeKananAtasSejajarPita() {
+        val dpPx = 1080f / CosmicSpec.REFERENCE_WIDTH_DP
+        CosmicMeteors.layout(1080f, 2400f).forEach { m ->
+            assertTrue("meteor terlalu tebal: ${m.width}", m.width > 0f && m.width <= CosmicMeteors.THIN_MAX_DP * dpPx)
+            assertTrue("meteor terlalu terang: ${m.alpha}", m.alpha in 0.1f..0.5f)
+            assertTrue("ekor harus di kanan-atas kepala", m.tx > m.hx && m.ty < m.hy)
+            val angle = Math.toDegrees(Math.atan2((m.hy - m.ty).toDouble(), (m.tx - m.hx).toDouble()))
+            assertEquals("sudut meteor", CosmicMeteors.ANGLE_DEG, angle, 0.01)
+            assertTrue("sudut di luar rentang pita nebula: $angle", angle in 40.0..65.0)
+            val length = kotlin.math.hypot(m.tx - m.hx, m.ty - m.hy)
+            assertTrue("panjang meteor tidak wajar: $length", length in 0.08f * 1080f..0.25f * 1080f)
+        }
+    }
+
+    @Test
+    fun satelitTepatDiAtasCincinOrbitPlanetDanDiDalamKanvas() {
+        for ((cw, ch) in skyCanvases) {
+            val sats = CosmicOrbitals.layout(cw)
+            assertEquals(3, sats.size)
+            assertEquals(3, sats.map { it.ringIndex }.toSet().size)
+            val pr = CosmicBodies.planetR(cw)
+            sats.forEach { s ->
+                val ring = pr * CosmicBodies.ORBIT_RATIOS[s.ringIndex]
+                val d = kotlin.math.hypot(s.x - CosmicBodies.planetCx(cw), s.y - CosmicBodies.planetCy(cw))
+                assertEquals("satelit tidak di alur orbit", ring, d, 0.01f * cw)
+                assertTrue("satelit di luar kanvas: ${s.x},${s.y}", s.x in 0f..cw && s.y in 0f..ch)
+                assertFalse("satelit di jangkauan bola", CosmicBodies.inBodyReach(s.x, s.y, cw, ch))
+                val dpPx = cw / CosmicSpec.REFERENCE_WIDTH_DP
+                assertTrue("satelit terlalu besar: ${s.radius}", s.radius > 0f && s.radius <= CosmicMeteors.THIN_MAX_DP * dpPx)
+                assertTrue(s.haloRadius > s.radius)
+            }
+        }
+        assertTrue(CosmicOrbitals.layout(0f).isEmpty())
+    }
+
+    @Test
+    fun kilauKartuDeterministikDanKartuKecilTanpaKilau() {
+        val density = 3f
+        for (seed in 0 until 40) {
+            val a = CosmicSparkles.pick(seed, 1000f, 300f, density)
+            val b = CosmicSparkles.pick(seed, 1000f, 300f, density)
+            assertEquals(a == null, b == null)
+            if (a != null && b != null) {
+                assertEquals(a.x, b.x, 0f)
+                assertEquals(a.y, b.y, 0f)
+                assertEquals(a.rgb, b.rgb)
+            }
+            assertNull(CosmicSparkles.pick(seed, CosmicSparkles.MIN_CARD_WIDTH_DP * density - 1f, 300f, density))
+            assertNull(CosmicSparkles.pick(seed, 1000f, CosmicSparkles.MIN_CARD_HEIGHT_DP * density - 1f, density))
+        }
+    }
+
+    @Test
+    fun kilauKartuMenyebarDanSelaluDiDalamPaddingKartu() {
+        val density = 3f
+        val cw = 1000f
+        val ch = 300f
+        var present = 0
+        var top = 0
+        val colors = HashSet<Int>()
+        val total = 400
+        for (seed in 0 until total) {
+            val sp = CosmicSparkles.pick(seed, cw, ch, density) ?: continue
+            present++
+            colors += sp.rgb
+            if (sp.y < ch / 2f) top++
+            // Seluruh lengan (dan garis) di dalam padding 12 dp dari tepi atas/bawah dan di dalam kartu secara horizontal.
+            val minEdge = 12f * density
+            val edgeDistance = minOf(sp.y, ch - sp.y)
+            assertTrue("lengan kilau menyentuh area isi: tepi ${edgeDistance - sp.arm}", edgeDistance + sp.arm <= minEdge)
+            assertTrue("kilau keluar kartu secara horizontal", sp.x - sp.arm >= 0f && sp.x + sp.arm <= cw)
+            assertEquals(CosmicSparkles.ARM_DP * density, sp.arm, 0.001f)
+        }
+        val ratio = present.toFloat() / total
+        assertTrue("peluang kilau menyimpang: $ratio", ratio in 0.60f..0.80f)
+        assertTrue("tepi atas dan bawah harus sama-sama dipakai: $top/$present", top in 80..(present - 80))
+        assertEquals("tiga warna kilau harus muncul", 3, colors.size)
+    }
+
+    @Test
+    fun wiringKilauKartuSesudahKlipDanPelukisLangitMemanggilMeteorDanSatelit() {
+        val src = themeSource("theme/CosmicTheme.kt") ?: return
+        val chain = src.substringAfter("modifier.cosmicPanel(").substringBefore(".then(inner)")
+        assertTrue("kilau harus SETELAH klip", chain.indexOf(".clip(shape)") in 0 until chain.indexOf(".cosmicSparkle(seed)"))
+        assertTrue("sprite tetap tersambung", chain.contains(".cosmicSprites(sprites, seed)"))
+        assertTrue("tanpa blur/efek berat runtime", !src.contains("RenderEffect") && !src.contains("BlurMaskFilter"))
+        val baker = themeSource("theme/CosmicBaker.kt") ?: return
+        assertTrue("meteor harus dilukis di langit", baker.contains("paintMeteors(canvas, CosmicMeteors.layout(w, h))"))
+        assertTrue("satelit harus dilukis SETELAH relief alur", baker.indexOf("paintSatellites(canvas, CosmicOrbitals.layout(w))") > baker.indexOf("engrave(canvas, group, box, groupDepth"))
     }
 }

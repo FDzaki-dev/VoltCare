@@ -11,21 +11,27 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.createBitmap
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * Batch 1.0.29 (tema Glass Burgundy): ornamen ukiran CEKUNG 3D untuk latar. Batch 1.0.31: relief DITENANGKAN (dua motif kecil di
  * sudut, kontras rendah; paku/jalur sirkuit/jari-jari kipas dihapus) + anggaran keterbacaan [GlassReadability] yang diuji.
+ * Batch 1.0.88 (dekorasi mandiri FASE 2/2): lapisan KHAS kaca yang tidak dipakai tema lain: sinar kaca diagonal + manik kaca bening
+ * di latar ([GlassPanes], di-bake sekali), serta kilau diagonal + manik kartu ([GlassCardDecor]).
  * Berkas ini tiga lapis:
  *  1. [GlassGeometry] = geometri MURNI (tanpa Android/Compose, diuji di `GlassThemeTest`): daftar bentuk dalam piksel.
  *  2. [GlassReadability] = matematika kontras MURNI (anggaran: teks harus terbaca di titik relief paling terang).
@@ -145,6 +151,181 @@ internal object GlassGeometry {
     }
 }
 
+/** Sinar kaca (Batch 1.0.88): pita cahaya diagonal lembut berpusat di ([cx],[cy]); alfa = [alpha] di garis tengah, 0 di tepi (+/- [halfWidth]). */
+internal class GlassShaft(val cx: Float, val cy: Float, val angleDeg: Float, val halfWidth: Float, val alpha: Float)
+
+/** Manik kaca bening di latar (Batch 1.0.88): bola kaca berpusat di ([cx],[cy]) berjari-jari [radius] (px). */
+internal class GlassBead(val cx: Float, val cy: Float, val radius: Float)
+
+/**
+ * Dekorasi latar KHAS Glass Burgundy (Batch 1.0.88, geometri MURNI, diuji di `GlassThemeTest`): dua sinar kaca diagonal (seperti
+ * cahaya lewat jendela) + lima manik kaca bening di tepi layar. Hanya Glass yang memakainya. Semua ukuran relatif lebar/tinggi
+ * layar. Syarat keras: tidak menyentuh kotak relief ukiran ([GlassGeometry]) dan teks redup tetap >= 4,5:1 di setiap titik yang
+ * mereka terangkan ([GlassReadability.surfaceAt] + [lightAlphaAt], diuji). Garis tipis (cincin manik, kilau) <= [THIN_STROKE_DP]
+ * dan tidak dihitung di anggaran area (lebih kecil dari satu goresan huruf, sama seperti bintang Cosmic).
+ */
+internal object GlassPanes {
+    /** Warna sinar + isian manik (es pucat): satu warna supaya anggaran kontras cukup satu rumus. */
+    const val DECOR_RGB = 0xCFE6FF
+    const val REFERENCE_WIDTH_DP = 360f
+    const val THIN_STROKE_DP = 1.2f
+
+    const val SHAFT_ANGLE_DEG = 32f
+    const val SHAFT_A_ALPHA = 0.07f
+    const val SHAFT_B_ALPHA = 0.06f
+
+    /** Profil isian manik: 0 di pusat, [BEAD_BODY_ALPHA] di [BEAD_BODY_STOP] jari-jari, [BEAD_RIM_FILL_ALPHA] di tepi. */
+    const val BEAD_BODY_STOP = 0.7f
+    const val BEAD_BODY_ALPHA = 0.01f
+    const val BEAD_RIM_FILL_ALPHA = 0.08f
+
+    const val BEAD_RIM_LIGHT_ALPHA = 0.30f
+    const val BEAD_RIM_COOL_ALPHA = 0.08f
+    const val BEAD_HIGHLIGHT_ALPHA = 0.32f
+    const val BEAD_CAUSTIC_ALPHA = 0.16f
+    const val BEAD_SPOT_ALPHA = 0.35f
+    const val BEAD_ARC_RATIO = 0.78f
+    const val BEAD_HIGHLIGHT_START_DEG = 200f
+    const val BEAD_HIGHLIGHT_SWEEP_DEG = 50f
+    const val BEAD_CAUSTIC_START_DEG = 20f
+    const val BEAD_CAUSTIC_SWEEP_DEG = 40f
+    const val BEAD_SPOT_OFFSET = 0.32f
+    const val BEAD_SPOT_RADIUS_RATIO = 0.06f
+    const val BEAD_SPOT_MAX_DP = 2.4f
+
+    private const val SHAFT_A_CX = 0.40f
+    private const val SHAFT_A_CY = 0.45f
+    private const val SHAFT_A_HALF = 0.075f
+    private const val SHAFT_B_GAP = 0.20f
+    private const val SHAFT_B_HALF = 0.030f
+    private const val DEG_PER_HALF_TURN = 180.0
+
+    // (cx / lebar, cy / tinggi, radius / lebar): di tepi kiri/kanan dan bawah, di luar kotak dial (kanan-atas) dan kipas (kiri-bawah).
+    private val BEADS = listOf(
+        Triple(0.09f, 0.20f, 0.075f),
+        Triple(0.90f, 0.36f, 0.055f),
+        Triple(0.14f, 0.50f, 0.035f),
+        Triple(0.84f, 0.64f, 0.090f),
+        Triple(0.62f, 0.90f, 0.050f)
+    )
+
+    private fun radians(deg: Float): Double = deg * PI / DEG_PER_HALF_TURN
+
+    /** Dua sinar sejajar: A lebar di tengah layar, B tipis bergeser [SHAFT_B_GAP] x lebar tegak lurus arah sinar. */
+    fun shafts(w: Float, h: Float): List<GlassShaft> {
+        val rad = radians(SHAFT_ANGLE_DEG)
+        val nx = (-sin(rad)).toFloat()
+        val ny = cos(rad).toFloat()
+        val ax = SHAFT_A_CX * w
+        val ay = SHAFT_A_CY * h
+        return listOf(
+            GlassShaft(ax, ay, SHAFT_ANGLE_DEG, SHAFT_A_HALF * w, SHAFT_A_ALPHA),
+            GlassShaft(ax + nx * SHAFT_B_GAP * w, ay + ny * SHAFT_B_GAP * w, SHAFT_ANGLE_DEG, SHAFT_B_HALF * w, SHAFT_B_ALPHA)
+        )
+    }
+
+    fun beads(w: Float, h: Float): List<GlassBead> = BEADS.map { GlassBead(it.first * w, it.second * h, it.third * w) }
+
+    /** Alfa sinar [shaft] di ([x],[y]): profil tenda terhadap jarak tegak lurus ke garis tengah (sama dengan gradien pelukis). */
+    fun shaftAlphaAt(shaft: GlassShaft, x: Float, y: Float): Float {
+        val rad = radians(shaft.angleDeg)
+        val distance = (x - shaft.cx) * (-sin(rad)).toFloat() + (y - shaft.cy) * cos(rad).toFloat()
+        return shaft.alpha * max(0f, 1f - abs(distance) / shaft.halfWidth)
+    }
+
+    /** Alfa isian manik [bead] di ([x],[y]) (0 di luar cakram): sama dengan gradien radial pelukis. */
+    fun beadFillAlphaAt(bead: GlassBead, x: Float, y: Float): Float {
+        val d = hypot(x - bead.cx, y - bead.cy) / bead.radius
+        if (d > 1f) return 0f
+        if (d <= BEAD_BODY_STOP) return BEAD_BODY_ALPHA * (d / BEAD_BODY_STOP)
+        return BEAD_BODY_ALPHA + (BEAD_RIM_FILL_ALPHA - BEAD_BODY_ALPHA) * ((d - BEAD_BODY_STOP) / (1f - BEAD_BODY_STOP))
+    }
+
+    /** Alfa gabungan (sinar + isian manik, komposit "over") di ([x],[y]); 0 bila tak ada dekor di titik itu. */
+    fun lightAlphaAt(shafts: List<GlassShaft>, beads: List<GlassBead>, x: Float, y: Float): Float {
+        var keep = 1f
+        for (shaft in shafts) keep *= 1f - shaftAlphaAt(shaft, x, y)
+        for (bead in beads) keep *= 1f - beadFillAlphaAt(bead, x, y)
+        return 1f - keep
+    }
+}
+
+/** Manik kaca pada satu kartu (px, koordinat kartu; boleh melewati tepi, dipotong bentuk kartu saat digambar). */
+internal class GlassCardBead(val cx: Float, val cy: Float, val radius: Float)
+
+/**
+ * Dekorasi KARTU khas Glass Burgundy (Batch 1.0.88, murni): kilau diagonal 45 derajat (dua pita putih tipis), tepi miring 3D
+ * ala neumorphism (garis terang kiri-atas, garis gelap kanan-bawah), kilau lengkung di sudut kiri-atas, dan satu manik kaca per
+ * kartu (peluang [BEAD_CHANCE], bentuk/pojok/ukuran dari benih posisi komposisi kartu). Kilau dan isian manik ikut anggaran
+ * permukaan kartu terburuk ([GlassReadability.worstCardSurface]); garis tipis tidak dihitung.
+ */
+internal object GlassCardDecor {
+    const val MIN_CARD_WIDTH_DP = 200f
+    const val MIN_CARD_HEIGHT_DP = 64f
+    const val BEAD_CHANCE = 0.60f
+    const val RADIUS_MIN_DP = 16f
+    const val RADIUS_SPAN_DP = 12f
+    const val INSET_MIN = 0.15f
+    const val INSET_SPAN = 0.35f
+
+    /** Tepi miring: jarak garis ke tepi (dp), alfa puncak garis terang (putih) dan gelap (hitam). */
+    const val BEVEL_INSET_DP = 1.5f
+    const val BEVEL_LIGHT_ALPHA = 0.30f
+    const val BEVEL_SHADE_ALPHA = 0.30f
+
+    /** Kilau sudut kiri-atas: alfa putih, sudut mulai/sapuan (derajat, 180 = kiri, 270 = atas) dan sudut kartu minimal agar tampil. */
+    const val GLINT_ALPHA = 0.45f
+    const val GLINT_START_DEG = 195f
+    const val GLINT_SWEEP_DEG = 60f
+    const val GLINT_MIN_CORNER_DP = 8f
+
+    /**
+     * Pita kilau: (posisi sepanjang diagonal 45 derajat dari kiri-atas, pengali alfa puncak). Pita lebar di 0,26, pita sempit
+     * di 0,47; posisi menaik tegas.
+     */
+    val STREAK_STOPS: List<Pair<Float, Float>> = listOf(
+        0.00f to 0f, 0.14f to 0f, 0.26f to 1f, 0.38f to 0f, 0.44f to 0f, 0.47f to 0.8f, 0.50f to 0f, 1.00f to 0f
+    )
+
+    // Pojok manik: batas kumulatif kiri-atas, kanan-atas, kanan-bawah; sisanya kiri-bawah.
+    private const val TOP_START_CUT = 0.15f
+    private const val TOP_END_CUT = 0.45f
+    private const val BOTTOM_END_CUT = 0.75f
+    private const val MIX_A = -1640531527
+    private const val MIX_B = 0x2C1B3C6D
+    private const val MIX_C = 0x297A2D39
+    private const val SHIFT_A = 15
+    private const val SHIFT_B = 12
+
+    /** Campur bit benih kartu supaya benih berdekatan tidak menghasilkan pola mirip. */
+    fun mix(seed: Int): Int {
+        var h = seed * MIX_A
+        h = h xor (h ushr SHIFT_A)
+        h *= MIX_B
+        h = h xor (h ushr SHIFT_B)
+        h *= MIX_C
+        return h xor (h ushr SHIFT_A)
+    }
+
+    /**
+     * Manik untuk kartu [cardW] x [cardH] (px) pada [density], deterministik dari [seed]; null bila kartu sempit/pendek atau
+     * undian tidak jatuh. Pusat manik di dalam kartu, [INSET_MIN]..[INSET_MIN]+[INSET_SPAN] x jari-jari dari kedua tepi sudutnya.
+     */
+    fun pickBead(seed: Int, cardW: Float, cardH: Float, density: Float): GlassCardBead? {
+        if (cardW < MIN_CARD_WIDTH_DP * density || cardH < MIN_CARD_HEIGHT_DP * density) return null
+        val rnd = Random(mix(seed))
+        if (rnd.nextFloat() >= BEAD_CHANCE) return null
+        val radius = (RADIUS_MIN_DP + RADIUS_SPAN_DP * rnd.nextFloat()) * density
+        val roll = rnd.nextFloat()
+        val atEnd = roll >= TOP_START_CUT && roll < BOTTOM_END_CUT
+        val atBottom = roll >= TOP_END_CUT
+        val inset = radius * (INSET_MIN + INSET_SPAN * rnd.nextFloat())
+        val cx = if (atEnd) cardW - inset else inset
+        val cy = if (atBottom) cardH - inset else inset
+        return GlassCardBead(cx, cy, radius)
+    }
+}
+
 private const val OUTER_OFFSET = 0.9f
 private const val SIGMA_OCCLUSION = 0.9f
 private const val SIGMA_LIP = 0.45f
@@ -195,6 +376,16 @@ internal object GlassReadability {
     /** Kilau putih tipis di bagian atas kartu (ARGB). */
     val CARD_SHEEN_ARGB: Int = 0x14FFFFFF
 
+    /** Batch 1.0.88: alfa puncak pita kilau diagonal kartu dan isian manik kartu (putih); keduanya ikut [worstCardSurface]. */
+    const val CARD_STREAK_ALPHA = 0.05f
+    const val CARD_BEAD_FILL_ALPHA = 0.035f
+
+    private const val WHITE_RGB = 0xFFFFFF
+    private const val BASE_DIR_X = 0.45f
+    private const val BASE_DIR_Y = 0.55f
+    private const val BASE_MID_STOP = 0.5f
+    private const val GLOW_MID_STOP = 0.5f
+    private const val GLOW_MID_ALPHA = 0.25f
     private const val RED_SHIFT = 16
     private const val GREEN_SHIFT = 8
     private const val BYTE = 0xFF
@@ -245,8 +436,47 @@ internal object GlassReadability {
         return blend(light, base)
     }
 
-    /** Permukaan kartu terburuk: [worstBareSurface] ditutup tint kartu + kilau. */
-    fun worstCardSurface(): Int = blend(CARD_SHEEN_ARGB, blend(CARD_TINT_ARGB, worstBareSurface()))
+    /**
+     * Permukaan kartu terburuk: [worstBareSurface] ditutup tint kartu + kilau + pita kilau diagonal ([CARD_STREAK_ALPHA]) +
+     * isian manik kartu ([CARD_BEAD_FILL_ALPHA]), semuanya putih pada alfa puncak (Batch 1.0.88).
+     */
+    fun worstCardSurface(): Int {
+        val base = blend(CARD_SHEEN_ARGB, blend(CARD_TINT_ARGB, worstBareSurface()))
+        val streak = blend(withAlphaBits(WHITE_RGB, CARD_STREAK_ALPHA), base)
+        return blend(withAlphaBits(WHITE_RGB, CARD_BEAD_FILL_ALPHA), streak)
+    }
+
+    /**
+     * Warna latar opak di ([x],[y]) kanvas [w] x [h]: gradien dasar + keempat cahaya, TANPA relief ukiran dan TANPA dekor
+     * [GlassPanes]. Cermin [GlassBackdropRenderer] (gradien t = 0,45 x/w + 0,55 y/h; cahaya radial tiga henti 0/0,5/1).
+     */
+    fun surfaceAt(x: Float, y: Float, w: Float, h: Float): Int {
+        val t = (BASE_DIR_X * x / w + BASE_DIR_Y * y / h).coerceIn(0f, 1f)
+        val low = t <= BASE_MID_STOP
+        val u = if (low) t / BASE_MID_STOP else (t - BASE_MID_STOP) / (1f - BASE_MID_STOP)
+        val from = if (low) BASE_STOPS[0] else BASE_STOPS[1]
+        val to = if (low) BASE_STOPS[1] else BASE_STOPS[2]
+        var r = lerp((from shr RED_SHIFT) and BYTE, (to shr RED_SHIFT) and BYTE, u)
+        var g = lerp((from shr GREEN_SHIFT) and BYTE, (to shr GREEN_SHIFT) and BYTE, u)
+        var b = lerp(from and BYTE, to and BYTE, u)
+        for (glow in GLOWS) {
+            val d = hypot(x - glow.cx * w, y - glow.cy * h) / (glow.radius * w)
+            if (d >= 1f) continue
+            val a = if (d <= GLOW_MID_STOP) {
+                glow.alpha + (glow.alpha * GLOW_MID_ALPHA - glow.alpha) * (d / GLOW_MID_STOP)
+            } else {
+                glow.alpha * GLOW_MID_ALPHA * (1f - (d - GLOW_MID_STOP) / (1f - GLOW_MID_STOP))
+            }
+            r = ((glow.rgb shr RED_SHIFT) and BYTE) * a + r * (1f - a)
+            g = ((glow.rgb shr GREEN_SHIFT) and BYTE) * a + g * (1f - a)
+            b = (glow.rgb and BYTE) * a + b * (1f - a)
+        }
+        return (r.roundToInt().coerceIn(0, BYTE) shl RED_SHIFT) or
+            (g.roundToInt().coerceIn(0, BYTE) shl GREEN_SHIFT) or
+            b.roundToInt().coerceIn(0, BYTE)
+    }
+
+    private fun lerp(a: Int, b: Int, t: Float): Float = a + (b - a) * t
 
     private fun withAlphaBits(rgb: Int, alpha: Float): Int =
         (rgb and 0x00FFFFFF) or ((alpha * 255f).roundToInt().coerceIn(0, BYTE) shl 24)
@@ -261,12 +491,85 @@ internal object GlassBackdropRenderer {
         val w = width.toFloat()
         val h = height.toFloat()
         paintBase(canvas, w, h)
+        paintPanes(canvas, w, h)
         val depth = GlassGeometry.reliefDepth(w)
         for (group in GlassGeometry.build(w, h)) {
             val box = group.bounds(depth * MARGIN_FACTOR, width, height) ?: continue
             engrave(canvas, group, box, depth)
         }
         return bitmap
+    }
+
+    /** Batch 1.0.88: sinar kaca diagonal + manik kaca bening, dilukis SATU KALI di atas gradien dan di bawah relief ukiran. */
+    private fun paintPanes(canvas: Canvas, w: Float, h: Float) {
+        val dp = w / GlassPanes.REFERENCE_WIDTH_DP
+        val reach = hypot(w, h)
+        for (shaft in GlassPanes.shafts(w, h)) paintShaft(canvas, shaft, reach)
+        for (bead in GlassPanes.beads(w, h)) paintBead(canvas, bead, dp)
+    }
+
+    /** Pita cahaya: persegi panjang diputar [GlassShaft.angleDeg] di sekitar pusatnya, gradien tegak lurus arah pita (0 -> puncak -> 0). */
+    private fun paintShaft(canvas: Canvas, shaft: GlassShaft, reach: Float) {
+        val rgb = GlassPanes.DECOR_RGB
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = LinearGradient(
+            0f, -shaft.halfWidth, 0f, shaft.halfWidth,
+            intArrayOf(withAlpha(rgb, 0f), withAlpha(rgb, shaft.alpha), withAlpha(rgb, 0f)),
+            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
+        )
+        canvas.save()
+        canvas.translate(shaft.cx, shaft.cy)
+        canvas.rotate(shaft.angleDeg)
+        canvas.drawRect(-reach, -shaft.halfWidth, reach, shaft.halfWidth, paint)
+        canvas.restore()
+    }
+
+    /**
+     * Manik kaca bening: isian radial tipis (pusat bening, tepi sedikit terang; profil sama dengan [GlassPanes.beadFillAlphaAt]),
+     * cincin tepi bergradien (terang kiri-atas -> dingin kanan-bawah), kilau lengkung kiri-atas, pantulan dingin kanan-bawah, dan
+     * satu bintik kilau. Semua garis setipis [GlassPanes.THIN_STROKE_DP].
+     */
+    private fun paintBead(canvas: Canvas, bead: GlassBead, dp: Float) {
+        val rgb = GlassPanes.DECOR_RGB
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        fill.shader = RadialGradient(
+            bead.cx, bead.cy, bead.radius,
+            intArrayOf(
+                withAlpha(rgb, 0f),
+                withAlpha(rgb, GlassPanes.BEAD_BODY_ALPHA),
+                withAlpha(rgb, GlassPanes.BEAD_RIM_FILL_ALPHA)
+            ),
+            floatArrayOf(0f, GlassPanes.BEAD_BODY_STOP, 1f), Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(bead.cx, bead.cy, bead.radius, fill)
+
+        val thin = max(1f, GlassPanes.THIN_STROKE_DP * dp)
+        val rim = Paint(Paint.ANTI_ALIAS_FLAG)
+        rim.style = Paint.Style.STROKE
+        rim.strokeWidth = thin
+        rim.shader = LinearGradient(
+            bead.cx - bead.radius, bead.cy - bead.radius, bead.cx + bead.radius, bead.cy + bead.radius,
+            withAlpha(WHITE, GlassPanes.BEAD_RIM_LIGHT_ALPHA), withAlpha(rgb, GlassPanes.BEAD_RIM_COOL_ALPHA),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(bead.cx, bead.cy, bead.radius - thin / 2f, rim)
+
+        val inner = bead.radius * GlassPanes.BEAD_ARC_RATIO
+        val box = RectF(bead.cx - inner, bead.cy - inner, bead.cx + inner, bead.cy + inner)
+        val arc = Paint(Paint.ANTI_ALIAS_FLAG)
+        arc.style = Paint.Style.STROKE
+        arc.strokeCap = Paint.Cap.ROUND
+        arc.strokeWidth = thin
+        arc.color = withAlpha(WHITE, GlassPanes.BEAD_HIGHLIGHT_ALPHA)
+        canvas.drawArc(box, GlassPanes.BEAD_HIGHLIGHT_START_DEG, GlassPanes.BEAD_HIGHLIGHT_SWEEP_DEG, false, arc)
+        arc.color = withAlpha(rgb, GlassPanes.BEAD_CAUSTIC_ALPHA)
+        canvas.drawArc(box, GlassPanes.BEAD_CAUSTIC_START_DEG, GlassPanes.BEAD_CAUSTIC_SWEEP_DEG, false, arc)
+
+        val spot = Paint(Paint.ANTI_ALIAS_FLAG)
+        spot.color = withAlpha(WHITE, GlassPanes.BEAD_SPOT_ALPHA)
+        val spotRadius = min(bead.radius * GlassPanes.BEAD_SPOT_RADIUS_RATIO, GlassPanes.BEAD_SPOT_MAX_DP * dp)
+        val spotOffset = bead.radius * GlassPanes.BEAD_SPOT_OFFSET
+        canvas.drawCircle(bead.cx - spotOffset, bead.cy - spotOffset, max(1f, spotRadius), spot)
     }
 
     private fun paintBase(canvas: Canvas, w: Float, h: Float) {
@@ -417,6 +720,8 @@ internal object GlassBackdropRenderer {
     private fun radiusForSigma(sigma: Float): Float = max(1f, (sigma - 0.5f) / 0.57735f)
 
     private val OPAQUE = 0xFF000000.toInt()
+
+    private const val WHITE = 0xFFFFFF
 
     private fun withAlpha(rgb: Int, alpha: Float): Int =
         (rgb and 0x00FFFFFF) or ((alpha * 255f).roundToInt().coerceIn(0, 255) shl 24)

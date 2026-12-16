@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -21,14 +22,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
@@ -184,9 +189,30 @@ private fun DrawScope.drawGlassBackdrop(image: ImageBitmap?, reveal: Float) {
     if (image != null) drawImage(image, alpha = reveal)
 }
 
+// Batch 1.0.88 (dekorasi mandiri): kilau diagonal 45 derajat (putih, alfa puncak = anggaran GlassReadability), tepi miring 3D
+// (terang kiri-atas, gelap kanan-bawah), kilau lengkung sudut kiri-atas, dan manik kaca per kartu. Semua warna datar/gradien linear.
+private val GlassWhite = Color(0xFFFFFFFF)
+private val GlassWhiteClear = Color(0x00FFFFFF)
+private val GlassBlackClear = Color(0x00000000)
+private val GlassBevelLight = GlassWhite.copy(alpha = GlassCardDecor.BEVEL_LIGHT_ALPHA)
+private val GlassBevelShade = Color.Black.copy(alpha = GlassCardDecor.BEVEL_SHADE_ALPHA)
+private val GlassGlint = GlassWhite.copy(alpha = GlassCardDecor.GLINT_ALPHA)
+private val GlassStreakStops: Array<Pair<Float, Color>> = GlassCardDecor.STREAK_STOPS
+    .map { (position, gain) -> position to GlassWhite.copy(alpha = GlassReadability.CARD_STREAK_ALPHA * gain) }
+    .toTypedArray()
+
+private fun decorColor(alpha: Float): Color = Color(0xFF000000.toInt() or GlassPanes.DECOR_RGB).copy(alpha = alpha)
+
+private val GlassBeadFill = GlassWhite.copy(alpha = GlassReadability.CARD_BEAD_FILL_ALPHA)
+private val GlassBeadRimLight = GlassWhite.copy(alpha = GlassPanes.BEAD_RIM_LIGHT_ALPHA)
+private val GlassBeadRimCool = decorColor(GlassPanes.BEAD_RIM_COOL_ALPHA)
+private val GlassBeadHighlight = GlassWhite.copy(alpha = GlassPanes.BEAD_HIGHLIGHT_ALPHA)
+private val GlassBeadCaustic = decorColor(GlassPanes.BEAD_CAUSTIC_ALPHA)
+
 /**
  * Panel kaca: tint gelap pekat (keterbacaan teks di atas ornamen; anggaran kontras di [GlassReadability]) + kilau
- * putih diagonal + (opsional) wash aksen + tepi gradien (terang kiri-atas -> biru es samar kanan-bawah).
+ * putih diagonal + pita kilau 45 derajat + (opsional) wash aksen + tepi gradien (terang kiri-atas -> biru es samar kanan-bawah)
+ * + tepi miring 3D (garis terang kiri-atas, gelap kanan-bawah, 1,5 dp di dalam tepi) + kilau lengkung di sudut kiri-atas.
  * Brush/outline dibangun sekali per ukuran (`drawWithCache`).
  */
 internal fun Modifier.glassPanel(shape: Shape, accent: Color?): Modifier = drawWithCache {
@@ -195,11 +221,97 @@ internal fun Modifier.glassPanel(shape: Shape, accent: Color?): Modifier = drawW
     val fill = Brush.linearGradient(listOf(GlassFillTop, GlassFillBottom), start = Offset.Zero, end = end)
     val rim = Brush.linearGradient(listOf(GlassRimLight, GlassRimCool), start = Offset.Zero, end = end)
     val rimStroke = Stroke(width = 1.dp.toPx())
+    val diagonal = (size.width + size.height) / 2f
+    val streak = Brush.linearGradient(*GlassStreakStops, start = Offset.Zero, end = Offset(diagonal, diagonal))
+    val inset = GlassCardDecor.BEVEL_INSET_DP.dp.toPx()
+    val innerW = size.width - 2f * inset
+    val innerH = size.height - 2f * inset
+    val bevelOn = innerW > inset * 2f && innerH > inset * 2f
+    val inner = if (bevelOn) shape.createOutline(Size(innerW, innerH), layoutDirection, this) else null
+    val bevelLight = Brush.linearGradient(
+        listOf(GlassBevelLight, GlassWhiteClear), start = Offset.Zero, end = Offset(innerW * 0.65f, innerH * 0.65f)
+    )
+    val bevelShade = Brush.linearGradient(
+        listOf(GlassBlackClear, GlassBevelShade), start = Offset(innerW * 0.35f, innerH * 0.35f), end = Offset(innerW, innerH)
+    )
+    val bevelStroke = Stroke(width = 1.dp.toPx())
+    val rounded = outline as? Outline.Rounded
+    val cornerRadius = if (rounded != null) rounded.roundRect.topLeftCornerRadius.x else 0f
+    val glintDiameter = 2f * (cornerRadius - inset)
+    val glintOn = cornerRadius >= GlassCardDecor.GLINT_MIN_CORNER_DP.dp.toPx() && glintDiameter > 0f
+    val glintStroke = Stroke(width = 1.6f.dp.toPx(), cap = StrokeCap.Round)
     onDrawBehind {
         drawOutline(outline, color = GlassTint)
         drawOutline(outline, brush = fill)
+        drawOutline(outline, brush = streak)
         if (accent != null) drawOutline(outline, color = accent.copy(alpha = ACCENT_WASH))
         drawOutline(outline, brush = rim, style = rimStroke)
+        if (inner != null) {
+            translate(inset, inset) {
+                drawOutline(inner, brush = bevelLight, style = bevelStroke)
+                drawOutline(inner, brush = bevelShade, style = bevelStroke)
+            }
+        }
+        if (glintOn) {
+            drawArc(
+                color = GlassGlint,
+                startAngle = GlassCardDecor.GLINT_START_DEG,
+                sweepAngle = GlassCardDecor.GLINT_SWEEP_DEG,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = Size(glintDiameter, glintDiameter),
+                style = glintStroke
+            )
+        }
+    }
+}
+
+/**
+ * Manik kaca di satu sudut kartu (Batch 1.0.88): isian tipis + cincin bergradien + kilau lengkung + pantulan dingin, semuanya
+ * warna datar/gradien linear (tanpa blur/shader berat). Dipasang SETELAH `clip(shape)` supaya terpotong bentuk kartu dan di
+ * belakang isi kartu. Pilihan (ada/tidak, pojok, ukuran) dari [GlassCardDecor.pickBead] dengan [seed] = posisi komposisi kartu,
+ * dihitung sekali per ukuran.
+ */
+internal fun Modifier.glassBead(seed: Int): Modifier = drawWithCache {
+    val bead = GlassCardDecor.pickBead(seed, size.width, size.height, density)
+    val rim = if (bead != null) {
+        Brush.linearGradient(
+            listOf(GlassBeadRimLight, GlassBeadRimCool),
+            start = Offset(bead.cx - bead.radius, bead.cy - bead.radius),
+            end = Offset(bead.cx + bead.radius, bead.cy + bead.radius)
+        )
+    } else {
+        null
+    }
+    val rimStroke = Stroke(width = 1.dp.toPx())
+    val arcStroke = Stroke(width = 1.2f.dp.toPx(), cap = StrokeCap.Round)
+    onDrawBehind {
+        if (bead != null && rim != null) {
+            val center = Offset(bead.cx, bead.cy)
+            drawCircle(color = GlassBeadFill, radius = bead.radius, center = center)
+            drawCircle(brush = rim, radius = bead.radius, center = center, style = rimStroke)
+            val inner = bead.radius * GlassPanes.BEAD_ARC_RATIO
+            val box = Size(2f * inner, 2f * inner)
+            val topLeft = Offset(bead.cx - inner, bead.cy - inner)
+            drawArc(
+                color = GlassBeadHighlight,
+                startAngle = GlassPanes.BEAD_HIGHLIGHT_START_DEG,
+                sweepAngle = GlassPanes.BEAD_HIGHLIGHT_SWEEP_DEG,
+                useCenter = false,
+                topLeft = topLeft,
+                size = box,
+                style = arcStroke
+            )
+            drawArc(
+                color = GlassBeadCaustic,
+                startAngle = GlassPanes.BEAD_CAUSTIC_START_DEG,
+                sweepAngle = GlassPanes.BEAD_CAUSTIC_SWEEP_DEG,
+                useCenter = false,
+                topLeft = topLeft,
+                size = box,
+                style = arcStroke
+            )
+        }
     }
 }
 
@@ -212,9 +324,10 @@ internal fun GlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = MaterialTheme.shapes.large
+    val seed = currentCompositeKeyHash
     val inner = if (onClick != null) Modifier.fillMaxWidth().clickable(onClick = onClick) else Modifier.fillMaxWidth()
     Column(
-        modifier = modifier.glassPanel(shape, accent).clip(shape).then(inner),
+        modifier = modifier.glassPanel(shape, accent).clip(shape).glassBead(seed).then(inner),
         content = content
     )
 }

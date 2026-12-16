@@ -1,6 +1,16 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.88] - 2026-12-16
+### Added
+- Dekorasi mandiri FASE 2/2, Glass Burgundy: latar +2 sinar kaca miring dan 5 manik kaca (di-bake sekali bersama latar, menghindari kotak relief); kartu +serat diagonal tipis, bevel neumorfik tepi dalam, kilau sudut, dan (peluang 0,60, kartu >= 200x64 dp) satu manik kaca per kartu.
+- Dekorasi mandiri FASE 2/2, Cosmic Orange: latar +4 meteor tipis dan 3 satelit di cincin orbit planet; kartu +kilau bintang empat lengan (peluang 0,70, kartu >= 160x48 dp).
+- Tes: `GlassThemeTest` +10 (dekor di dalam kanvas, tak menyentuh relief, profil alpha, kontras di tiap titik dekor, anggaran garis tipis/kartu, benih deterministik, sebaran, pagar sumber), `CosmicThemeTest` +6 (meteor, satelit tepat di orbit, kilau kartu, pagar rantai modifier).
+- `GlassReadability.surfaceAt(x, y, w, h)`: permukaan latar Glass per posisi (cermin renderer) untuk verifikasi kontras dekor.
+### Note
+- Klasik (polos), Klein dan tema relief, `release.yml`, versionName (1.0.58) TIDAK berubah. CI run 87 (Batch 1.0.87) hijau: 199 tes, detekt 0, ArchUnit 10/0, lint 0 error, rilis sukses, waktu kompilasi rilis masuk laporan.
+- VERIFIED di sesi: kompilasi kotlinc 2.2.21 berkas murni (0 error, 0 peringatan) + 57 tes JVM lulus + uji mutasi menangkap parameter dekor rusak. NOT VERIFIED: kompilasi `GlassTheme.kt`/`CosmicTheme.kt` (Compose), CI Batch 1.0.88, tampilan di perangkat. FASE 3 (bentuk M3 dialog/menu, lantai sumur, tipografi per tema) menunggu instruksi.
+
 ## [v1.0.58-batch1.0.87] - 2026-12-15
 ### Added
 - Dekorasi mandiri tema relief FASE 1/2: motif latar khas per tema (`ReliefMotif`: Klein tanda registrasi cincin+bidik, Burgundy zig-zag chevron + belah ketupat, Emerald rangka segitiga + segi enam, Monokrom penggaris + deretan paku) berwarna bayangan pahat gelap yang hanya menggelapkan latar (kontras teks tak turun).

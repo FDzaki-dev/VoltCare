@@ -20,7 +20,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /*
- * Batch 1.0.57-1.0.60 (tema Cosmic Orange): pelukis `android.graphics` yang menggambar langit (gradien + nebula + bintang + planet/
+ * Batch 1.0.57-1.0.60 (tema Cosmic Orange; Batch 1.0.88 + meteor dan satelit orbit): pelukis `android.graphics` yang menggambar langit (gradien + nebula + bintang + planet/
  * bulan berbayang + relief sumur) SATU KALI ke bitmap seukuran layar, dan enam SPRITE relief kecil (satu per CosmicVariant) untuk
  * di depan kartu. Dipanggil dari thread latar (`Dispatchers.Default`), tidak pernah dari Main. Setelah di-bake, runtime hanya
  * `drawImage` (tanpa blur/shader/shadow realtime). Dipanggil dari `CosmicBackdrop` (`CosmicTheme.kt`).
@@ -77,6 +77,10 @@ internal object CosmicBaker {
     private const val BRIGHT_CORE_ALPHA = 190
     private const val BRIGHT_CORE_DP = 1.1f
     private const val GLINT_STROKE_DP = 0.6f
+    private const val METEOR_CORE_ALPHA = 200
+    private const val METEOR_CORE_RATIO = 1.1f
+    private const val SATELLITE_HALO_ALPHA = 0.20f
+    private const val SATELLITE_CORE_ALPHA = 210
     private const val PIXEL_CENTER = 0.5f
     private const val SKIA_SIGMA_BIAS = 0.5f
     private const val SKIA_SIGMA_SLOPE = 0.57735f
@@ -122,6 +126,7 @@ internal object CosmicBaker {
         paintBase(canvas, w, h)
         paintNebula(canvas, width, height)
         paintStars(canvas, CosmicSkyGeometry.stars(w, h, emptyList()), CosmicSkyGeometry.brightStars(w, h), w)
+        paintMeteors(canvas, CosmicMeteors.layout(w, h))
         val planetR = CosmicBodies.planetR(w)
         paintSphere(canvas, CosmicSphere.PLANET, CosmicBodies.planetCx(w), CosmicBodies.planetCy(w), planetR, width, height)
         paintSphere(canvas, CosmicSphere.MOON, CosmicBodies.moonCx(w), CosmicBodies.moonCy(h), CosmicBodies.moonR(w), width, height)
@@ -131,6 +136,7 @@ internal object CosmicBaker {
             val groupDepth = if (group.name == "sky-orbits") depth else depth * CRATER_DEPTH_RATIO
             engrave(canvas, group, box, groupDepth, CosmicSpec.SKY_STYLE)
         }
+        paintSatellites(canvas, CosmicOrbitals.layout(w))
         return bitmap
     }
 
@@ -189,6 +195,40 @@ internal object CosmicBaker {
             paint.color = star.rgb or OPAQUE
             paint.alpha = BRIGHT_CORE_ALPHA
             canvas.drawCircle(star.x, star.y, BRIGHT_CORE_DP * dp, paint)
+        }
+    }
+
+    /** Batch 1.0.88: meteor = garis tipis berekor memudar (gradien linear ekor -> kepala) + inti kecil di kepala; dilukis sekali. */
+    private fun paintMeteors(canvas: Canvas, meteors: List<CosmicMeteor>) {
+        for (m in meteors) {
+            val tail = Paint(Paint.ANTI_ALIAS_FLAG)
+            tail.style = Paint.Style.STROKE
+            tail.strokeCap = Paint.Cap.ROUND
+            tail.strokeWidth = m.width
+            tail.shader = LinearGradient(
+                m.tx, m.ty, m.hx, m.hy, withAlpha(m.rgb, 0f), withAlpha(m.rgb, m.alpha), Shader.TileMode.CLAMP
+            )
+            canvas.drawLine(m.tx, m.ty, m.hx, m.hy, tail)
+            val core = Paint(Paint.ANTI_ALIAS_FLAG)
+            core.color = m.rgb or OPAQUE
+            core.alpha = METEOR_CORE_ALPHA
+            canvas.drawCircle(m.hx, m.hy, m.width * METEOR_CORE_RATIO, core)
+        }
+    }
+
+    /** Batch 1.0.88: satelit di alur orbit planet = halo radial kecil + inti terang; dilukis SETELAH relief alur supaya di atasnya. */
+    private fun paintSatellites(canvas: Canvas, satellites: List<CosmicSatellite>) {
+        for (s in satellites) {
+            val halo = Paint(Paint.ANTI_ALIAS_FLAG)
+            halo.shader = RadialGradient(
+                s.x, s.y, s.haloRadius,
+                intArrayOf(withAlpha(s.rgb, SATELLITE_HALO_ALPHA), withAlpha(s.rgb, 0f)), null, Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(s.x, s.y, s.haloRadius, halo)
+            val core = Paint(Paint.ANTI_ALIAS_FLAG)
+            core.color = s.rgb or OPAQUE
+            core.alpha = SATELLITE_CORE_ALPHA
+            canvas.drawCircle(s.x, s.y, s.radius, core)
         }
     }
 

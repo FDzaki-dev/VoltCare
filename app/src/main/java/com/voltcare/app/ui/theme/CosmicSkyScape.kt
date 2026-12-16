@@ -1,5 +1,7 @@
 package com.voltcare.app.ui.theme
 
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -9,6 +11,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.random.Random
 
 /**
  * Batch 1.0.59 (redesain tema Cosmic Orange, FASE 1 = instrumentasi): pemandangan langit MURNI (tanpa `android.graphics`):
@@ -301,5 +304,134 @@ internal object CosmicBodies {
         val reachP = planetR(w) * (1f + CosmicSphere.HALO_WIDTH)
         val reachM = moonR(w) * (1f + CosmicSphere.HALO_WIDTH)
         return hypot(x - planetCx(w), y - planetCy(w)) < reachP || hypot(x - moonCx(w), y - moonCy(h)) < reachM
+    }
+}
+
+/** Meteor (Batch 1.0.88): goresan jatuh tipis; kepala di ([hx],[hy]), ekor ke ([tx],[ty]); lebar garis [width] px, alfa kepala [alpha], warna [rgb]. */
+internal class CosmicMeteor(
+    val hx: Float,
+    val hy: Float,
+    val tx: Float,
+    val ty: Float,
+    val width: Float,
+    val alpha: Float,
+    val rgb: Int
+)
+
+/**
+ * Meteor langit KHAS Cosmic Orange (Batch 1.0.88, murni): empat goresan jatuh sejajar pita nebula (ekor naik ke kanan-atas pada
+ * [ANGLE_DEG] derajat dari mendatar), di-bake sekali bersama langit. Garis setipis [WIDTH_DP] (<= [THIN_MAX_DP], lebih kecil dari
+ * satu goresan huruf, sama seperti bintang) sehingga tidak masuk anggaran kontras area; tidak pernah di jangkauan planet/bulan.
+ */
+internal object CosmicMeteors {
+    const val ANGLE_DEG = 55.0
+    const val WIDTH_DP = 1.2f
+    const val THIN_MAX_DP = 1.6f
+    const val HEAD_ALPHA = 0.34f
+    private const val DEG_PER_HALF_TURN = 180.0
+
+    private class Spec(val x: Float, val y: Float, val length: Float, val rgb: Int)
+
+    // (kepala x / lebar, kepala y / tinggi, panjang / lebar, warna): hangat dan dingin berselang-seling.
+    private val SPECS = listOf(
+        Spec(0.30f, 0.17f, 0.17f, 0xFFD9B8),
+        Spec(0.70f, 0.34f, 0.14f, 0xBFEFFF),
+        Spec(0.22f, 0.58f, 0.12f, 0xBFEFFF),
+        Spec(0.58f, 0.73f, 0.15f, 0xFFD9B8)
+    )
+
+    fun layout(w: Float, h: Float): List<CosmicMeteor> {
+        if (w <= 0f || h <= 0f) return emptyList()
+        val dp = w / CosmicSpec.REFERENCE_WIDTH_DP
+        val rad = ANGLE_DEG * PI / DEG_PER_HALF_TURN
+        val ux = cos(rad).toFloat()
+        val uy = (-sin(rad)).toFloat()
+        return SPECS.map { s ->
+            val hx = s.x * w
+            val hy = s.y * h
+            val length = s.length * w
+            CosmicMeteor(hx, hy, hx + ux * length, hy + uy * length, WIDTH_DP * dp, HEAD_ALPHA, s.rgb)
+        }
+    }
+}
+
+/** Satelit kecil (Batch 1.0.88) di cincin orbit ke-[ringIndex] planet: pusat ([x],[y]), inti [radius] px, halo [haloRadius] px. */
+internal class CosmicSatellite(
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val haloRadius: Float,
+    val rgb: Int,
+    val ringIndex: Int
+)
+
+/**
+ * Satelit orbit KHAS Cosmic Orange (Batch 1.0.88, murni): tiga titik terang tepat di atas alur orbit planet
+ * ([CosmicBodies.ORBIT_RATIOS]), dilukis setelah relief alur supaya tampak berjalan di dalamnya. Titik <= 1,6 dp: di luar anggaran area.
+ */
+internal object CosmicOrbitals {
+    const val HALO_DP = 5f
+    private const val DEG_PER_HALF_TURN = 180.0
+
+    private class Spec(val ring: Int, val angleDeg: Double, val rgb: Int, val radiusDp: Float)
+
+    // (indeks cincin, sudut derajat dari sumbu x searah jarum jam layar, warna, jari-jari dp): ke arah kiri-bawah planet = di dalam layar.
+    private val SPECS = listOf(
+        Spec(0, 140.0, 0xFFB27A, 1.6f),
+        Spec(1, 118.0, 0x8FE6F8, 1.3f),
+        Spec(2, 163.0, 0xFFFFFF, 1.1f)
+    )
+
+    fun layout(w: Float): List<CosmicSatellite> {
+        if (w <= 0f) return emptyList()
+        val dp = w / CosmicSpec.REFERENCE_WIDTH_DP
+        val cx = CosmicBodies.planetCx(w)
+        val cy = CosmicBodies.planetCy(w)
+        val pr = CosmicBodies.planetR(w)
+        return SPECS.map { s ->
+            val ring = pr * CosmicBodies.ORBIT_RATIOS[s.ring]
+            val rad = s.angleDeg * PI / DEG_PER_HALF_TURN
+            CosmicSatellite(
+                cx + ring * cos(rad).toFloat(),
+                cy + ring * sin(rad).toFloat(),
+                s.radiusDp * dp,
+                HALO_DP * dp,
+                s.rgb,
+                s.ring
+            )
+        }
+    }
+}
+
+/** Kilau empat arah di dekat tepi kartu (Batch 1.0.88): pusat ([x],[y]) px koordinat kartu, panjang lengan [arm] px, warna [rgb]. */
+internal class CosmicSparkle(val x: Float, val y: Float, val arm: Float, val rgb: Int)
+
+/**
+ * Kilau kartu KHAS Cosmic Orange (Batch 1.0.88, murni): satu bintang empat arah kecil per kartu (peluang [CHANCE]) di tepi atas
+ * atau bawah, posisi/warna dari benih posisi komposisi kartu. Pusatnya [EDGE_INSET_DP] dari tepi dengan lengan [ARM_DP], jadi
+ * seluruhnya di dalam padding kartu (>= 12 dp) dan tidak menyentuh teks. Garis tipis: di luar anggaran kontras area.
+ */
+internal object CosmicSparkles {
+    const val MIN_CARD_WIDTH_DP = 160f
+    const val MIN_CARD_HEIGHT_DP = 48f
+    const val CHANCE = 0.70f
+    const val ARM_DP = 4.5f
+    const val EDGE_INSET_DP = 6f
+    const val SIDE_INSET_DP = 14f
+    const val STROKE_DP = 0.8f
+    const val CORE_DP = 0.9f
+    private const val SALT = 0x5F3759DF
+    private val TINTS = intArrayOf(0xFFE2C4, 0xBFEFFF, 0xFFFFFF)
+
+    /** Kilau untuk kartu [cardW] x [cardH] (px) pada [density], deterministik dari [seed]; null bila kartu kecil atau undian tak jatuh. */
+    fun pick(seed: Int, cardW: Float, cardH: Float, density: Float): CosmicSparkle? {
+        if (cardW < MIN_CARD_WIDTH_DP * density || cardH < MIN_CARD_HEIGHT_DP * density) return null
+        val rnd = Random(CosmicVariety.mix(seed) xor SALT)
+        if (rnd.nextFloat() >= CHANCE) return null
+        val side = SIDE_INSET_DP * density
+        val x = side + (cardW - 2f * side) * rnd.nextFloat()
+        val onTop = rnd.nextBoolean()
+        val y = if (onTop) EDGE_INSET_DP * density else cardH - EDGE_INSET_DP * density
+        return CosmicSparkle(x, y, ARM_DP * density, TINTS[rnd.nextInt(TINTS.size)])
     }
 }
