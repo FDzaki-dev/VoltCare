@@ -1,17 +1,24 @@
 package com.voltcare.app.ui.screens.history
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.voltcare.app.data.db.AppDatabase
 import com.voltcare.app.data.db.entity.BatteryLogEntity
 import com.voltcare.app.util.BatteryUtils
 import com.voltcare.app.util.CsvExporter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -43,11 +50,23 @@ data class HistoryUiState(
     val healthStatusLabel: String = "-",
     val healthInsightText: String = "",
     val avgTemperatureC: Float = 0f,
+    val minTemperatureC: Float = 0f,
     val maxTemperatureC: Float = 0f,
     val tempStatusLabel: String = "-",
     val tempInsightText: String = "",
     val isLoading: Boolean = true
 )
+
+/** Tahap penyimpanan berkas di kartu "Simpan Data" (Batch 1.0.89). */
+sealed interface ExportState {
+    data object Idle : ExportState
+    data object Saving : ExportState
+    data class Saved(val fileName: String, val rowCount: Int, val uri: Uri?) : ExportState
+    data class Failed(val reason: String) : ExportState
+}
+
+/** Hasil satu kueri periode: log + jumlah siklus di jendela yang sama. */
+private class HistorySnapshot(val logs: List<BatteryLogEntity>, val cycles: Int)
 
 class HistoryViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -56,62 +75,89 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     private val _uiState = MutableStateFlow(HistoryUiState())
     val uiState: StateFlow<HistoryUiState> = _uiState.asStateFlow()
 
-    /** Pesan status ekspor CSV sekali-tampil (null = tidak ada pesan aktif). */
-    private val _exportMessage = MutableStateFlow<String?>(null)
-    val exportMessage: StateFlow<String?> = _exportMessage.asStateFlow()
+    /** Jendela waktu terpilih (chip di atas tab). Default 30 hari = perilaku lama. */
+    private val _period = MutableStateFlow(HistoryPeriod.DEFAULT)
+    val period: StateFlow<HistoryPeriod> = _period.asStateFlow()
+
+    /** Tahap penyimpanan berkas; menggantikan pesan Snackbar sekali-tampil (Batch 1.0.89). */
+    private val _exportState = MutableStateFlow<ExportState>(ExportState.Idle)
+    val exportState: StateFlow<ExportState> = _exportState.asStateFlow()
 
     init {
-        val sinceMillis = System.currentTimeMillis() - RETENTION_MS
+        observeHistory()
+    }
+
+    /**
+     * Mengamati log + siklus untuk periode terpilih. `flatMapLatest` membatalkan kueri periode lama saat chip diganti;
+     * agregasi (rata-rata, groupBy) berjalan di `Dispatchers.Default`, bukan Main.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeHistory() {
         viewModelScope.launch {
-            combine(
-                db.batteryLogDao().since(sinceMillis),
-                db.cycleDao().all()
-            ) { logs, cycles -> logs to cycles }
-                .collect { (logs, cycles) ->
-                    val cyclesInPeriod = cycles.count { it.endTimestamp >= sinceMillis }
-                    _uiState.value = if (logs.isEmpty()) {
-                        HistoryUiState(isLoading = false)
-                    } else {
-                        val avgHealth = logs.map { it.healthPercent }.average().toInt()
-                        val avgTemp = logs.map { it.temperatureC }.average().toFloat()
-                        val healthLabel = BatteryUtils.healthLabel(avgHealth)
-                        val tempLabel = temperatureStatusLabel(avgTemp)
-                        HistoryUiState(
-                            logs = logs,
-                            dailyStats = computeDailyStats(logs),
-                            spanLabel = spanLabel(logs),
-                            cyclesInPeriod = cyclesInPeriod,
-                            avgHealthPercent = avgHealth,
-                            minHealthPercent = logs.minOf { it.healthPercent },
-                            maxHealthPercent = logs.maxOf { it.healthPercent },
-                            healthStatusLabel = healthLabel,
-                            healthInsightText = healthInsight(healthLabel),
-                            avgTemperatureC = avgTemp,
-                            maxTemperatureC = logs.maxOf { it.temperatureC },
-                            tempStatusLabel = tempLabel,
-                            tempInsightText = temperatureInsight(tempLabel),
-                            isLoading = false
-                        )
-                    }
+            _period
+                .flatMapLatest { selected ->
+                    val sinceMillis = System.currentTimeMillis() - selected.windowMs
+                    combine(
+                        db.batteryLogDao().since(sinceMillis),
+                        db.cycleDao().all()
+                    ) { logs, cycles -> HistorySnapshot(logs, cycles.count { it.endTimestamp >= sinceMillis }) }
                 }
+                .map { buildState(it.logs, it.cycles) }
+                .flowOn(Dispatchers.Default)
+                .collect { _uiState.value = it }
         }
     }
 
+    private fun buildState(logs: List<BatteryLogEntity>, cyclesInPeriod: Int): HistoryUiState {
+        if (logs.isEmpty()) return HistoryUiState(isLoading = false)
+        val avgHealth = logs.map { it.healthPercent }.average().toInt()
+        val avgTemp = logs.map { it.temperatureC }.average().toFloat()
+        val healthLabel = BatteryUtils.healthLabel(avgHealth)
+        val tempLabel = temperatureStatusLabel(avgTemp)
+        return HistoryUiState(
+            logs = logs,
+            dailyStats = computeDailyStats(logs),
+            spanLabel = spanLabel(logs),
+            cyclesInPeriod = cyclesInPeriod,
+            avgHealthPercent = avgHealth,
+            minHealthPercent = logs.minOf { it.healthPercent },
+            maxHealthPercent = logs.maxOf { it.healthPercent },
+            healthStatusLabel = healthLabel,
+            healthInsightText = healthInsight(healthLabel),
+            avgTemperatureC = avgTemp,
+            minTemperatureC = logs.minOf { it.temperatureC },
+            maxTemperatureC = logs.maxOf { it.temperatureC },
+            tempStatusLabel = tempLabel,
+            tempInsightText = temperatureInsight(tempLabel),
+            isLoading = false
+        )
+    }
+
+    fun selectPeriod(selected: HistoryPeriod) {
+        if (_period.value == selected) return
+        _period.value = selected
+        // Berkas yang sudah disimpan berasal dari periode sebelumnya: kartu kembali ke awal.
+        if (_exportState.value !is ExportState.Saving) _exportState.value = ExportState.Idle
+    }
+
+    /** Menyimpan log periode yang sedang tampil ke berkas CSV (I/O di `Dispatchers.IO`). */
     fun exportCsv() {
+        if (_exportState.value is ExportState.Saving) return
         val logs = _uiState.value.logs
+        if (logs.isEmpty()) return
+        val app = getApplication<Application>()
+        _exportState.value = ExportState.Saving
         viewModelScope.launch {
-            val result = CsvExporter.exportHistoryToCsv(getApplication(), logs)
-            _exportMessage.value = when (result) {
-                is CsvExporter.ExportResult.Success ->
-                    "Berhasil: ${result.fileName} (${result.rowCount} baris) -> Documents/VoltCare/exports/"
-                is CsvExporter.ExportResult.Failure ->
-                    "Gagal ekspor: ${result.reason}"
+            val result = withContext(Dispatchers.IO) { CsvExporter.exportHistoryToCsv(app, logs) }
+            _exportState.value = when (result) {
+                is CsvExporter.ExportResult.Success -> ExportState.Saved(result.fileName, result.rowCount, result.uri)
+                is CsvExporter.ExportResult.Failure -> ExportState.Failed(result.reason)
             }
         }
     }
 
-    fun consumeExportMessage() {
-        _exportMessage.value = null
+    fun resetExport() {
+        if (_exportState.value !is ExportState.Saving) _exportState.value = ExportState.Idle
     }
 
     /**
@@ -186,7 +232,6 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     companion object {
-        private const val RETENTION_MS = 30L * 24 * 60 * 60 * 1000
         private const val HOUR_MS = 60L * 60 * 1000
         private const val DAY_MS = 24L * HOUR_MS
 

@@ -1,6 +1,18 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.89] - 2026-12-16
+### Changed
+- Tab Riwayat dirombak agar padat dan bisa ditindaklanjuti: pilihan periode 24 Jam / 7 Hari / 30 Hari di atas; satu kartu ringkasan (cincin kesehatan, suhu, siklus charge, jumlah catatan), satu kartu kesimpulan, satu kartu tren dengan sakelar Kesehatan/Suhu + arah tren + terendah/rata-rata/tertinggi (sebelumnya 7 kartu bertumpuk).
+- Tombol "Export CSV (4083 baris)" diganti kartu "Simpan Data ke Berkas" berbahasa awam (berkas tabel yang bisa dibuka di Excel atau Google Sheets), dengan status Menyimpan/Berhasil/Gagal, lokasi folder Dokumen > VoltCare > exports, dan tombol Bagikan setelah tersimpan.
+- Angka tab Riwayat berformat Indonesia (4.083, 33,3).
+### Fixed
+- Penyimpanan CSV tidak lagi berjalan di thread utama dan tidak merakit seluruh isi berkas di memori (ditulis bertahap, isi CSV sama); agregasi data Riwayat dipindah ke `Dispatchers.Default`.
+### Added
+- Tes: `HistoryPresentationTest` 9 (periode, format angka, rentang sumbu, tren, teks awam, pagar sumber).
+### Note
+- Dekorasi Glass/Cosmic (Batch 1.0.88), tema relief, `release.yml`, versionName (1.0.58) TIDAK berubah. VERIFIED di sesi: kotlinc 2.2.21 berkas murni (0 error, 0 peringatan) + 9 tes JVM lulus. NOT VERIFIED: kompilasi `HistoryScreen.kt`/`HistoryViewModel.kt`/`CsvExporter.kt`, CI run 88 dan 89, tampilan dan tombol Bagikan di perangkat.
+
 ## [v1.0.58-batch1.0.88] - 2026-12-16
 ### Added
 - Dekorasi mandiri FASE 2/2, Glass Burgundy: latar +2 sinar kaca miring dan 5 manik kaca (di-bake sekali bersama latar, menghindari kotak relief); kartu +serat diagonal tipis, bevel neumorfik tepi dalam, kilau sudut, dan (peluang 0,60, kartu >= 200x64 dp) satu manik kaca per kartu.
