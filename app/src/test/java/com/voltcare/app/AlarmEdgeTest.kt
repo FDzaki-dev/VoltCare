@@ -1,5 +1,6 @@
 package com.voltcare.app
 
+import com.voltcare.app.ui.components.SlideDismissMath
 import com.voltcare.app.util.AlarmHeartbeat
 import com.voltcare.app.util.AlarmTrace
 import com.voltcare.app.util.AlertEdgePolicy
@@ -167,5 +168,43 @@ class AlarmEdgeTest {
     fun jamMundurMembuatCatatanBasiTidakDilanjutkan() {
         val future = RingRecord(7L, null, true, requestedAtMs = 60 * hour, startedAtMs = 0L, attempts = 1)
         assertFalse(RingResumePolicy.shouldResume(future, playingNow = false, nowMs = 50 * hour))
+    }
+
+    // Batch 1.0.135: matematika kontrol geser-untuk-matikan (pengganti tombol Matikan Alarm).
+
+    @Test
+    fun jarakGeserDikurangiKenopDanInsetDanTakPernahNegatif() {
+        assertEquals(300f, SlideDismissMath.travel(trackPx = 400f, thumbPx = 90f, insetPx = 5f), 0.001f)
+        assertEquals(0f, SlideDismissMath.travel(trackPx = 50f, thumbPx = 90f, insetPx = 5f), 0.001f)
+    }
+
+    @Test
+    fun posisiKenopDijepitDiAntaraNolDanJarak() {
+        assertEquals(0f, SlideDismissMath.clamp(-25f, 300f), 0.001f)
+        assertEquals(120f, SlideDismissMath.clamp(120f, 300f), 0.001f)
+        assertEquals(300f, SlideDismissMath.clamp(999f, 300f), 0.001f)
+        assertEquals(0f, SlideDismissMath.clamp(40f, -5f), 0.001f)
+    }
+
+    @Test
+    fun pecahanGeserNolBilaJalurBelumTerukur() {
+        assertEquals(0f, SlideDismissMath.fraction(100f, 0f), 0.001f)
+        assertEquals(0.5f, SlideDismissMath.fraction(150f, 300f), 0.001f)
+        assertEquals(1f, SlideDismissMath.fraction(900f, 300f), 0.001f)
+    }
+
+    @Test
+    fun alarmHanyaMatiBilaKenopSampaiBatasSengaja() {
+        val travel = 300f
+        assertFalse(SlideDismissMath.completes(travel * (SlideDismissMath.COMPLETE_FRACTION - 0.01f), travel))
+        assertTrue(SlideDismissMath.completes(travel * SlideDismissMath.COMPLETE_FRACTION + 0.5f, travel))
+        assertTrue(SlideDismissMath.completes(travel, travel))
+        assertFalse(SlideDismissMath.completes(0f, travel))
+    }
+
+    @Test
+    fun jalurBelumTerukurTidakPernahMematikanAlarm() {
+        assertFalse(SlideDismissMath.completes(500f, 0f))
+        assertFalse(SlideDismissMath.completes(500f, -10f))
     }
 }

@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.135] - 2026-12-17
+### Added
+- Layar alarm penuh tema Phosphor CRT didesain ulang (`PhosphorAlarmScreen`): lencana `[ ALARM AKTIF ]` dengan lampu merah berkedip, layar CRT cekung (graticule, scanline, vignette) berisi lonceng, judul merah berpendar, dan nama aturan; kanvas dari latar Phosphor.
+- Kontrol geser ke samping `SlideToDismiss` menggantikan tombol "Matikan Alarm" di SEMUA tema: lepas sebelum 85% = kembali, sesudahnya = alarm dimatikan (getar tegas). Kenop Phosphor timbul 3D (ekstrusi habis saat digeser); TalkBack tetap bisa mematikan lewat aksi klik.
+### Note
+- Tema lain tetap tata letak merah lama (kontrol geser bergaya token M3); redesign per tema menyusul satu per giliran. NOT VERIFIED: kompilasi/CI dan perangkat. 5 tes baru `SlideDismissMath` di `AlarmEdgeTest`.
+
 ## [v1.0.58-batch1.0.134] - 2026-12-17
 ### Fixed
 - Getar ketukan tegas (`HapticHelper.tap`) kini juga pada kartu ber-klik di tema Glass, Cosmic, Klein, dan bawaan lewat `VcCard`; Phosphor tidak berubah (sudah bergetar di `PhosphorCard`, tanpa getar ganda).

@@ -6,18 +6,27 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,14 +35,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.voltcare.app.service.BatteryMonitorService
+import com.voltcare.app.ui.components.SlideToDismiss
+import com.voltcare.app.ui.components.SlideToDismissStyle
+import com.voltcare.app.ui.theme.PhosphorDepth
+import com.voltcare.app.ui.theme.PhosphorLamp
+import com.voltcare.app.ui.theme.PhosphorShapes
+import com.voltcare.app.ui.theme.PhosphorSpec
+import com.voltcare.app.ui.theme.PhosphorTone
 import com.voltcare.app.ui.theme.VoltCareTheme
+import com.voltcare.app.ui.theme.phosphorBadge
+import com.voltcare.app.ui.theme.phosphorRule
+import com.voltcare.app.ui.theme.phosphorScreen
+import com.voltcare.app.ui.theme.vcIsPhosphor
 import com.voltcare.app.util.AlarmPlayer
 
 /**
@@ -56,7 +85,12 @@ import com.voltcare.app.util.AlarmPlayer
  * `setOngoing(true)` sejak Batch 88: alarm cuma boleh hilang lewat tombol "Matikan Alarm" yang
  * eksplisit, bukan tidak sengaja ke-back saat device baru menyala.
  *
- * Tombol "Matikan Alarm" di sini SENGAJA reuse persis `AlarmPlayer.stop(ruleId)` + cancel
+ * Batch 1.0.135: tombol "Matikan Alarm" DIGANTI kontrol geser ke samping ([SlideToDismiss]; sentuhan tak sengaja tidak mematikan
+ * alarm, TalkBack tetap bisa lewat aksi klik semantik). Layar mengikuti tema aktif, FASE 1 = Phosphor CRT (layout terminal sendiri,
+ * [PhosphorAlarmScreen]); tema lain masih memakai tata letak merah lama dengan kontrol geser bergaya token M3 ([DefaultAlarmScreen]),
+ * redesign per tema menyusul SATU TEMA PER GILIRAN.
+ *
+ * Aksi "Matikan Alarm" di sini SENGAJA reuse persis `AlarmPlayer.stop(ruleId)` + cancel
  * notifikasi yang sama dgn `BatteryMonitorService.handleDismissAlarm()` - konsisten, bukan
  * implementasi kedua yang bisa drift beda perilaku dari tombol aksi di notifikasi.
  *
@@ -89,7 +123,7 @@ class AlarmActivity : ComponentActivity() {
 
         setContent {
             VoltCareTheme {
-                AlarmScreen(ruleLabel = ruleLabel, onDismiss = { dismissAlarm() })
+                AlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = { dismissAlarm() })
             }
         }
     }
@@ -128,24 +162,53 @@ class AlarmActivity : ComponentActivity() {
     }
 }
 
+/** Pemilih layar per tema (Batch 1.0.135). Tema belum didesain ulang jatuh ke [DefaultAlarmScreen]. */
+@Composable
+private fun AlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> Unit) {
+    if (vcIsPhosphor()) {
+        PhosphorAlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = onDismiss)
+    } else {
+        DefaultAlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = onDismiss)
+    }
+}
+
+private const val ALARM_ACTION_DESCRIPTION = "Matikan alarm"
+
 /**
- * Sengaja pakai token `error`/`onError`/`surface`/`onSurface` (SEMUA eksplisit dipetakan +
- * lolos verifikasi kontras WCAG AA sejak Batch 82 - lihat KDoc Theme.kt), BUKAN
- * `errorContainer`/`onErrorContainer` - dua token itu TIDAK dipetakan eksplisit di
- * [VoltCareTheme] (`lightColorScheme()`/`darkColorScheme()` diam-diam fallback ke palet
- * baseline M3 generik utk token yang tidak diisi), yang berarti keluar dari palet
- * custom iOS/Cupertino app ini. Menambah pemetaan itu ke Theme.kt di luar scope Pending
- * Queue #43 (cuma butuh 1 layar ini, bukan alasan sentuh file shared lintas-app).
+ * Tata letak lama (semua tema selain Phosphor, belum didesain ulang). Sengaja pakai token `error`/`onError`/`surface`/`onSurface`
+ * (SEMUA eksplisit dipetakan + lolos verifikasi kontras WCAG AA sejak Batch 82 - lihat KDoc Theme.kt), BUKAN
+ * `errorContainer`/`onErrorContainer` - dua token itu TIDAK dipetakan eksplisit di [VoltCareTheme] (fallback ke palet baseline M3
+ * generik). Batch 1.0.135: hanya tombol yang berganti kontrol geser; warna kontrol = token yang sama dengan tombol lama
+ * (jalur `surface`, kenop `error`).
  */
 @Composable
-private fun AlarmScreen(ruleLabel: String, onDismiss: () -> Unit) {
+private fun DefaultAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val style = remember(scheme) {
+        SlideToDismissStyle(
+            trackColor = scheme.surface,
+            trackBorder = Color.Transparent,
+            fillColor = scheme.error.copy(alpha = 0.30f),
+            thumbColor = scheme.error,
+            thumbActiveColor = scheme.error,
+            thumbBorder = Color.Transparent,
+            thumbActiveBorder = Color.Transparent,
+            iconColor = scheme.onError,
+            iconActiveColor = scheme.onError,
+            labelColor = scheme.onSurface,
+            labelStyle = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+            trackShape = CircleShape,
+            thumbShape = CircleShape
+        )
+    }
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.error
+        color = scheme.error
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .safeDrawingPadding()
                 .padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -154,34 +217,145 @@ private fun AlarmScreen(ruleLabel: String, onDismiss: () -> Unit) {
                 imageVector = Icons.Filled.NotificationsActive,
                 contentDescription = null,
                 modifier = Modifier.size(96.dp),
-                tint = MaterialTheme.colorScheme.onError
+                tint = scheme.onError
             )
             Spacer(modifier = Modifier.height(24.dp))
             Text(
                 text = "Alarm Berbunyi!",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onError
+                color = scheme.onError,
+                textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = ruleLabel,
                 fontSize = 18.sp,
-                color = MaterialTheme.colorScheme.onError
+                color = scheme.onError,
+                textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(48.dp))
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
-            ) {
-                Text(text = "Matikan Alarm", fontSize = 18.sp)
-            }
+            SlideToDismiss(
+                label = "Geser untuk matikan alarm",
+                actionDescription = ALARM_ACTION_DESCRIPTION,
+                style = style,
+                onDismiss = onDismiss,
+                resetKey = ruleId
+            )
         }
     }
 }
+
+/** RGB opak token Phosphor -> [Color] (token `Int` murni di `PhosphorCrt.kt`). */
+private fun phosphorRgb(value: Int): Color = Color(0xFF000000.toInt() or value)
+
+/**
+ * Layar alarm tema Phosphor CRT (Batch 1.0.135, fase 1 redesign per tema). Kanvas (grid graticule + scanline + vignette)
+ * digambar `PhosphorBackdrop` milik [VoltCareTheme], jadi layar ini TANPA `Surface` berwarna. Urutan: lencana `[ ALARM AKTIF ]`
+ * berlampu merah berkedip (satu-satunya animasi: alpha lampu lewat `graphicsLayer`, tanpa rekomposisi), garis terminal putus-putus,
+ * layar CRT cekung (`phosphorScreen`: salib graticule + tik tepi + scanline + vignette) berisi lonceng, judul merah berpendar
+ * (glow hanya di atas BG_RECESSED = permukaan boleh-glow) dan nama aturan, lalu kontrol geser di dasar. Merah = bahaya (alarm),
+ * hijau fosfor = aksi aman (kontrol geser). Tanpa blur/shader/riak; judul diizinkan membungkus (tanpa ellipsis).
+ */
+@Composable
+private fun PhosphorAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> Unit) {
+    val danger = remember { phosphorRgb(PhosphorTone.ERROR) }
+    val bright = remember { phosphorRgb(PhosphorTone.INK_BRIGHT) }
+    val ink = remember { phosphorRgb(PhosphorTone.INK_PRIMARY) }
+    val blink = rememberInfiniteTransition(label = "alarmLamp").animateFloat(
+        initialValue = 1f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(tween(LAMP_BLINK_MS, easing = LinearEasing), RepeatMode.Reverse),
+        label = "alarmLampAlpha"
+    )
+    val glowPx = with(LocalDensity.current) { PhosphorSpec.GLOW_TEXT_RADIUS_DP.dp.toPx() }
+    val titleStyle = remember(glowPx) {
+        TextStyle(
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            fontSize = 24.sp,
+            textAlign = TextAlign.Center,
+            shadow = Shadow(color = danger.copy(alpha = PhosphorTone.GLOW_ALPHA), offset = Offset.Zero, blurRadius = glowPx)
+        )
+    }
+    val labelStyle = remember {
+        TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.5.sp)
+    }
+    val slideStyle = remember {
+        SlideToDismissStyle(
+            trackColor = phosphorRgb(PhosphorTone.BG_RECESSED),
+            trackBorder = phosphorRgb(PhosphorTone.BORDER_STRONG),
+            fillColor = phosphorRgb(PhosphorTone.PHOSPHOR_WASH),
+            thumbColor = phosphorRgb(PhosphorTone.BG_ELEVATED),
+            thumbActiveColor = phosphorRgb(PhosphorTone.PHOSPHOR_WASH),
+            thumbBorder = phosphorRgb(PhosphorTone.BORDER_STRONG),
+            thumbActiveBorder = phosphorRgb(PhosphorTone.ACCENT_PHOSPHOR),
+            iconColor = phosphorRgb(PhosphorTone.INK_PRIMARY),
+            iconActiveColor = phosphorRgb(PhosphorTone.INK_BRIGHT),
+            labelColor = phosphorRgb(PhosphorTone.INK_PRIMARY),
+            labelStyle = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 0.5.sp),
+            trackShape = PhosphorShapes.Control,
+            thumbShape = PhosphorShapes.Control,
+            wallColor = phosphorRgb(PhosphorDepth.WALL_RGB),
+            bevelLight = phosphorRgb(PhosphorSpec.BEVEL_LIGHT_RGB).copy(alpha = PhosphorSpec.BEVEL_LIGHT_ALPHA),
+            bevelDark = phosphorRgb(PhosphorSpec.BEVEL_DARK_RGB).copy(alpha = PhosphorSpec.BEVEL_DARK_ALPHA)
+        )
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(horizontal = 24.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier.phosphorBadge(danger).padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PhosphorLamp(color = danger, modifier = Modifier.graphicsLayer { alpha = blink.value })
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(text = "ALARM AKTIF", style = labelStyle, color = danger)
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).phosphorRule())
+        Spacer(modifier = Modifier.weight(1f))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .phosphorScreen()
+                .padding(horizontal = 20.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                imageVector = Icons.Filled.NotificationsActive,
+                contentDescription = null,
+                modifier = Modifier.size(80.dp),
+                tint = danger
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            Text(text = "ALARM BERBUNYI!", style = titleStyle, color = danger)
+            Spacer(modifier = Modifier.height(16.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).phosphorRule())
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(text = "ATURAN", style = labelStyle, color = ink)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = ruleLabel,
+                style = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp),
+                color = bright,
+                textAlign = TextAlign.Center
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        SlideToDismiss(
+            label = "GESER UNTUK MATIKAN",
+            actionDescription = ALARM_ACTION_DESCRIPTION,
+            style = slideStyle,
+            onDismiss = onDismiss,
+            resetKey = ruleId
+        )
+    }
+}
+
+/** Periode kedip lampu merah lencana alarm (ms per setengah siklus). */
+private const val LAMP_BLINK_MS = 600
