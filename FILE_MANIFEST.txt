@@ -123,3 +123,4 @@ Batch 1.0.111 (docs-saja, atas perintah eksplisit user): PROJECT_STATE.md (restr
 Batch 1.0.135 (baru): ui/components/SlideToDismiss.kt; (diubah): AlarmActivity.kt, test/.../AlarmEdgeTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.136 (diubah): AlarmActivity.kt, ui/components/SlideToDismiss.kt, test/.../AlarmEdgeTest.kt, config/spotbugs/exclude.xml; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.137 (diubah): AlarmActivity.kt, AndroidManifest.xml, test/.../AlarmEdgeTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
+Batch 1.0.138 (baru): util/AlarmTestTimer.kt, test/.../SheetSwipeAndTestTimerTest.kt; (diubah): ui/components/VcSheet.kt, ui/screens/history/HistoryScreen.kt, ui/screens/settings/SettingsScreen.kt, AndroidManifest.xml

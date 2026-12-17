@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.138] - 2026-12-17
+### Added
+- Gestur geser antar panel di semua lembar bawah: geser ke kiri = panel berikutnya, ke kanan = sebelumnya (Riwayat: Kesimpulan | Simpan Data; Penguras: Pengaturan | Daftar App; editor Aturan: Kondisi | Aksi). Geser di seluruh isi lembar (juga ruang kosong), minimal 56 dp, satu perpindahan per gestur, tidak berputar di ujung, getar ketukan tegas saat panel berpindah. Mekanisme bersama: `HistorySegmented` mendaftar ke `VcSheet` (`SheetPaneRegistry`), jadi tiap lembar otomatis ikut; lembar/tampilan tanpa pilihan panel (Dashboard, aksi satu app, rincian aturan) tidak bereaksi.
+- Menu Pengaturan > "Uji Alarm": timer custom (menit + detik, atau preset 10 dtk / 30 dtk / 1 mnt / 5 mnt; 3 dtk sampai 99:59) untuk menguji TEMA layar alarm. Saat waktu habis `AlarmActivity` tampil dengan tema aktif (tanpa suara, tanpa aturan sungguhan). Jalan saat app ditutup/layar terkunci (`setExactAndAllowWhileIdle` -> `AlarmTestReceiver`); app di depan = layar langsung, selain itu notifikasi full-screen-intent. Hitung mundur "Sisa mm:ss", tombol Mulai/Batal selebar sama (Phosphor = `PhosphorButton`).
+### Note
+- NOT VERIFIED: kompilasi/CI dan perangkat. 13 tes baru `SheetSwipeAndTestTimerTest`. Receiver baru di manifest (tidak diekspor); rantai alarm sungguhan tidak disentuh.
+
 ## [v1.0.58-batch1.0.137] - 2026-12-17
 ### Fixed
 - Setelah alarm dimatikan dan layar dibuka kunci, VoltCare tidak lagi "mental" muncul ke depan: `AlarmActivity` kini berjalan di task sendiri (`android:taskAffinity=""`, sebelumnya menumpang di atas task app) dan menutup seluruh task lewat `finishAndRemoveTask()`.

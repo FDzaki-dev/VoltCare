@@ -31,6 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +63,7 @@ import com.voltcare.app.ui.components.VcDivider
 import com.voltcare.app.ui.components.VcIconBadge
 import com.voltcare.app.ui.components.VcInsightCard
 import com.voltcare.app.ui.components.VcScreenHeader
+import com.voltcare.app.ui.components.LocalSheetPanes
 import com.voltcare.app.ui.components.VcStatusChip
 import com.voltcare.app.ui.components.vcStatusColor
 import com.voltcare.app.ui.components.vcTextTint
@@ -237,7 +240,8 @@ internal fun historyChipShape(): Shape = when {
 
 /**
  * Pilihan satu-dari-banyak (pil sejajar, lebar sama). Seluruh pil bisa disentuh (tinggi >= [minHeight]), TalkBack membaca
- * "tab terpilih/tidak" lewat `selectable(role = Role.Tab)`. Dipakai juga oleh [HistorySheet].
+ * "tab terpilih/tidak" lewat `selectable(role = Role.Tab)`. Dipakai juga oleh [HistorySheet]. Di dalam lembar, panel juga bisa
+ * dipindah dengan geser horizontal (Batch 1.0.138, [LocalSheetPanes]).
  */
 @Composable
 internal fun HistorySegmented(
@@ -248,6 +252,13 @@ internal fun HistorySegmented(
     minHeight: Dp = 44.dp
 ) {
     val shape = historyChipShape()
+    // Batch 1.0.138: di dalam lembar, daftarkan panel ke lembar supaya geser horizontal memindah panel (tanpa lembar = tak berefek).
+    val panes = LocalSheetPanes.current
+    if (panes != null) {
+        val owner = remember { Any() }
+        SideEffect { panes.register(owner, labels.size, selectedIndex, onSelect) }
+        DisposableEffect(panes, owner) { onDispose { panes.release(owner) } }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()

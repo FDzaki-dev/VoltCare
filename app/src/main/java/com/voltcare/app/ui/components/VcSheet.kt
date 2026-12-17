@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,6 +41,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
@@ -57,7 +61,61 @@ import androidx.compose.ui.window.DialogWindowProvider
 import com.voltcare.app.ui.theme.LocalPhosphorLite
 import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.vcIsPhosphor
+import com.voltcare.app.util.HapticHelper
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+/**
+ * Batch 1.0.138: aturan murni gestur geser antar panel. [totalDx] = jumlah geseran horizontal jari (px; negatif = ke kiri). Geser ke KIRI
+ * = panel berikutnya, ke KANAN = panel sebelumnya (arah yang sama dgn pager lazim). Null = tidak pindah: geseran di bawah [thresholdPx],
+ * hanya satu panel, atau sudah di ujung (tidak berputar).
+ */
+internal object SheetPaneMath {
+    fun target(index: Int, count: Int, totalDx: Float, thresholdPx: Float): Int? {
+        if (count < 2 || index !in 0 until count) return null
+        if (abs(totalDx) < thresholdPx) return null
+        val next = if (totalDx < 0f) index + 1 else index - 1
+        return if (next in 0 until count) next else null
+    }
+}
+
+/**
+ * Batch 1.0.138: titik temu panel lembar. Pilihan panel ([com.voltcare.app.ui.screens.history.HistorySegmented]) di dalam lembar MENDAFTAR
+ * di sini (jumlah, indeks aktif, pemilih); [VcSheet] membaca geseran horizontal di seluruh isi lembar dan memanggil [swipe]. Jadi tiap
+ * lembar (Riwayat, Penguras, editor Aturan) mendapat gestur tanpa mengubah berkasnya, dan lembar/tampilan tanpa pilihan panel
+ * (mis. aksi satu app, rincian aturan, Dashboard) tidak bereaksi pada geseran. Semua dipanggil dari main thread.
+ */
+internal class SheetPaneRegistry {
+    private var owner: Any? = null
+    private var count = 0
+    private var index = 0
+    private var select: (Int) -> Unit = {}
+
+    fun register(owner: Any, count: Int, index: Int, select: (Int) -> Unit) {
+        this.owner = owner
+        this.count = count
+        this.index = index
+        this.select = select
+    }
+
+    /** Lepas hanya bila [owner] masih pemegang (pilihan panel lain bisa sudah mendaftar). */
+    fun release(owner: Any) {
+        if (this.owner === owner) {
+            this.owner = null
+            count = 0
+        }
+    }
+
+    /** Pindah panel menurut [totalDx]; true bila panel berpindah. */
+    fun swipe(totalDx: Float, thresholdPx: Float): Boolean {
+        val target = SheetPaneMath.target(index, count, totalDx, thresholdPx) ?: return false
+        select(target)
+        return true
+    }
+}
+
+/** Registri panel lembar aktif; null di luar [VcSheet] (pilihan panel di layar biasa tidak mendaftar). */
+internal val LocalSheetPanes = staticCompositionLocalOf<SheetPaneRegistry?> { null }
 
 /**
  * Keadaan lembar: [progress] 0 = tersembunyi, 1 = terbuka penuh (dipakai sebagai alpha: fade in/out). Dipegang pemanggil (perlu `hide()`
@@ -129,6 +187,9 @@ private fun SheetLayers(
     val outline = MaterialTheme.colorScheme.outline
     val surface = MaterialTheme.colorScheme.surface
     val sheetShape = remember { RoundedCornerShape(topStart = SHEET_CORNER_DP.dp, topEnd = SHEET_CORNER_DP.dp) }
+    val panes = remember { SheetPaneRegistry() }
+    val context = LocalContext.current
+    val swipeThresholdPx = with(LocalDensity.current) { PANE_SWIPE_DP.dp.toPx() }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val heightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
         val dragState = rememberDraggableState { delta ->
@@ -184,11 +245,22 @@ private fun SheetLayers(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        // Batch 1.0.138: geser horizontal di seluruh isi (juga ruang kosong) = pindah panel (lihat [SheetPaneRegistry]).
+                        // Satu gestur = satu perpindahan, saat jari diangkat; getar ketukan tegas bila panel benar-benar berpindah.
+                        .pointerInput(panes, swipeThresholdPx) {
+                            var total = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { total = 0f },
+                                onDragEnd = { if (panes.swipe(total, swipeThresholdPx)) HapticHelper.tap(context) },
+                                onDragCancel = { total = 0f },
+                                onHorizontalDrag = { _, dragAmount -> total += dragAmount }
+                            )
+                        }
                         .windowInsetsPadding(WindowInsets.navigationBars)
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 ) {
                     // Panel Phosphor RINGAN di dalam lembar (lihat `phosphorPanelLite`): komposisi+gambar perdana jauh lebih murah.
-                    CompositionLocalProvider(LocalPhosphorLite provides true) { content() }
+                    CompositionLocalProvider(LocalPhosphorLite provides true, LocalSheetPanes provides panes) { content() }
                 }
             }
         }
@@ -260,6 +332,9 @@ private fun PagerArrow(icon: ImageVector, description: String, enabled: Boolean,
 
 /** Lebar tombol panah pager (dp), sama kiri dan kanan. */
 private const val PAGER_ARROW_DP = 64
+
+/** Jarak geser horizontal minimum (dp) agar gestur memindah panel; di bawahnya = diabaikan (ketukan/geser tak sengaja). */
+private const val PANE_SWIPE_DP = 56
 
 /** Radius sudut atas lembar (dp). */
 private const val SHEET_CORNER_DP = 20

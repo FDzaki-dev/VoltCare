@@ -89,6 +89,11 @@
             android:name=".receiver.AlarmCheckReceiver"
             android:exported="false" />
 
+        <!-- Batch 1.0.138: timer uji layar alarm (Pengaturan > Uji Alarm); berdiri sendiri, tidak menyentuh rantai alarm di atas. -->
+        <receiver
+            android:name=".util.AlarmTestReceiver"
+            android:exported="false" />
+
         <!-- In-app updater: expose APK hasil download UpdateManager ke installer sistem -->
         <provider
             android:name="androidx.core.content.FileProvider"
