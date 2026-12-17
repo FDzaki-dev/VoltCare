@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.114] - 2026-12-17
+### Fixed
+- Tab Aturan: tombol dasar tidak lagi terbungkus/terpotong ("Tambah", "Semua (n)", satu baris tanpa bungkus); ringkasan baris aturan boleh 2 baris (tidak lagi terpotong "..."), anggaran tinggi baris 64 -> 80 dp.
+- Penguras: subjudul daftar dipersingkat agar muat satu baris ("Ketuk untuk aksi - bar = waktu pakai").
+### Note
+- NOT VERIFIED: kompilasi/CI dan tampilan di perangkat. Sisa: judul editor "Tambah Aturan" (RulesSheet), kartu `SheetEntryCard` Dashboard/Riwayat.
+
 ## [v1.0.58-batch1.0.113] - 2026-12-17
 ### Changed
 - Penguras: baris pintu lembar tidak lagi tumpang tindih/terpotong (diukur lebih dulu, di luar daftar yang dipotong).

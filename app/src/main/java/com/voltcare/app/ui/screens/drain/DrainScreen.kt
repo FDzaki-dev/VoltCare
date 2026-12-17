@@ -184,7 +184,7 @@ fun DrainScreen() {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 VcSectionLabel(if (showAllActive) "Semua app" else "Top app 24 jam terakhir")
                                 Text(
-                                    text = "Ketuk app untuk aksi \u2022 bar = porsi ${if (useMahBasis) "mAh" else "waktu pakai"}",
+                                    text = "Ketuk untuk aksi \u2022 bar = ${if (useMahBasis) "mAh" else "waktu pakai"}",
                                     modifier = Modifier.padding(horizontal = 4.dp),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -151,19 +151,19 @@ fun RulesScreen(viewModel: RulesViewModel = viewModel()) {
                         PhosphorButton(onClick = openEditor, modifier = buttonModifier) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Tambah Aturan", maxLines = 1)
+                            Text("Tambah", maxLines = 1, softWrap = false)
                         }
                         PhosphorButton(onClick = openList, modifier = buttonModifier) {
-                            Text("Semua Aturan (${rules.size})", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Semua (${rules.size})", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     } else {
                         Button(onClick = openEditor, modifier = buttonModifier) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Tambah Aturan", maxLines = 1)
+                            Text("Tambah", maxLines = 1, softWrap = false)
                         }
                         FilledTonalButton(onClick = openList, modifier = buttonModifier) {
-                            Text("Semua Aturan (${rules.size})", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Semua (${rules.size})", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -247,7 +247,7 @@ private const val RULES_PAD_V_DP = 12
  */
 private const val RULES_FIXED_ROOMY_DP = 304
 private const val RULES_FIXED_COMPACT_DP = 248
-private const val RULES_ROW_DP = 64
+private const val RULES_ROW_DP = 80
 private const val RULES_ROOMY_GAP_DP = 12
 private const val RULES_COMPACT_GAP_DP = 8
 private const val RULES_ROOMY_MIN_ROWS = 3
@@ -300,7 +300,7 @@ internal fun ruleSummary(rule: RuleEntity): String {
 }
 
 /**
- * Baris aturan ringkas (satu kartu): ikon aksi + nama + ringkasan satu baris + saklar aktif. Seluruh kartu (selain saklar) bisa
+ * Baris aturan ringkas (satu kartu): ikon aksi + nama + ringkasan (maks. 2 baris) + saklar aktif. Seluruh kartu (selain saklar) bisa
  * disentuh = buka rincian di [RulesSheet]. Aturan nonaktif diredupkan. Dipakai juga oleh panel daftar di lembar.
  */
 @Composable
@@ -331,11 +331,13 @@ internal fun RuleRow(rule: RuleEntity, onToggle: (Boolean) -> Unit, onClick: () 
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                // Batch 1.0.114: ringkasan boleh 2 baris (fontScale 1,15 + font Phosphor lebar memotong ringkasan "... - Alarm" pada 1 baris);
+                // tinggi baris dianggarkan ulang lewat RULES_ROW_DP.
                 Text(
                     ruleSummary(rule),
                     style = MaterialTheme.typography.bodySmall,
                     color = muted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
