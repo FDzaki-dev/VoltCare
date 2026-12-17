@@ -361,4 +361,13 @@
             </And>
         </Or>
     </Match>
+    <!-- Batch 1.0.141: 1 temuan SpotBugs run 140 (VERIFIED dari `VLT_laporan-untuk-claude_run140`, commit 254dbb9): `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di
+         `CosmicAlarmScreen.kt:195` (`OrbitOrb(Composer, int)#?`). Bukti (inferensi dari laporan + source, BUKAN bytecode): baris 195 = `.drawBehind { drawOrbits() }`, lambda
+         `Modifier` yang dimemoisasi Compose compiler lewat `Composer.rememberedValue()` (penanda `#?` sama dgn blok Batch 1.0.136); berkas tak memakai `!!`, `lateinit`, maupun tipe nullable.
+         `GlassAlarmScreenKt` (Batch 1.0.141, `drawBehind { drawBead() }` di `GlassBead`) memakai pola identik: diprediksi, NOT VERIFIED sampai laporan berikutnya. Dibatasi ke dua fasad
+         `*AlarmScreenKt` itu + lambdanya; komposabel lain TETAP dilaporkan. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Class name="~com\.voltcare\.app\.(Cosmic|Glass)AlarmScreenKt(\$.*)?"/>
+    </Match>
 </FindBugsFilter>

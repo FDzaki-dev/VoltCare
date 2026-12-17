@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.141] - 2026-12-17
+### Added
+- Layar alarm tema Glass Burgundy didesain ulang (`GlassAlarmScreen`, berkas baru): lencana `ALARM AKTIF` pil merah tua berlampu bulat berkedip, garis pemisah es memudar di kedua ujung, panel kaca (tint pekat, kilau diagonal, tepi miring 3D) berisi manik kaca berikon lonceng merah (cincin terang kiri-atas + es kanan-bawah, dua kilau lengkung berseberangan), judul, batang merah, dan nama aturan; kontrol geser pil rose berbibir kaca putih dan dinding burgundy. Terpusat dan simetris; nama aturan panjang membungkus tanpa ellipsis; tanpa riak, blur, atau shader.
+### Fixed
+- SpotBugs run 140 (1x NP_NULL `CosmicAlarmScreen.kt:195`, pola lambda `drawBehind`): disaring di `config/spotbugs/exclude.xml`, dibatasi ke fasad `CosmicAlarmScreenKt` dan `GlassAlarmScreenKt`.
+### Note
+- Run 140 VERIFIED: build/rilis hijau, 306 tes lulus, detekt 0 temuan. detekt lokal lulus untuk berkas baru. NOT VERIFIED: kompilasi/CI Batch 1.0.141 dan tampilan di perangkat. Hanya Klasik yang masih tata letak lama.
+
 ## [v1.0.58-batch1.0.140] - 2026-12-17
 ### Added
 - Layar alarm tema Cosmic Orange didesain ulang (`CosmicAlarmScreen`, berkas baru): lencana `ALARM AKTIF` pil merah tua dengan lampu bulat berkedip, garis pemisah memudar di kedua ujung, panel kartu Cosmic (tint indigo + rim hangat-dingin) berisi orb lonceng oranye timbul berdinding ember di tengah dua cincin orbit, judul, batang merah, dan nama aturan; kontrol geser pil oranye (jalur gelap berbingkai oranye, kenop timbul). Semua terpusat dan simetris; nama aturan panjang membungkus tanpa ellipsis; tanpa riak, blur, atau shader.

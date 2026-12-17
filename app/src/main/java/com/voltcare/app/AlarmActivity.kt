@@ -75,6 +75,7 @@ import com.voltcare.app.ui.theme.phosphorBadge
 import com.voltcare.app.ui.theme.phosphorRule
 import com.voltcare.app.ui.theme.phosphorScreen
 import com.voltcare.app.ui.theme.vcIsCosmic
+import com.voltcare.app.ui.theme.vcIsGlass
 import com.voltcare.app.ui.theme.vcIsKlein
 import com.voltcare.app.ui.theme.vcIsPhosphor
 import com.voltcare.app.util.AlarmPlayer
@@ -108,7 +109,7 @@ import kotlin.math.roundToInt
  *
  * Batch 1.0.136: FASE 2 = tema relief (Klein + varian Burgundy/Emerald/Monokrom, [ReliefAlarmScreen]): lempeng timbul berwash merah dengan
  * ornamen keluarga aktif, lencana bersudut potong, kontrol geser bergaya relief (jalur cekung, kenop timbul berekstrusi mengikuti bentuk
- * kenop). Glass Burgundy dan Klasik masih [DefaultAlarmScreen].
+ * kenop). Klasik masih [DefaultAlarmScreen].
  *
  * Batch 1.0.137: (1) layar mengecil (skala [AlarmSize]); (2) akar "mental ke app setelah buka kunci": activity ini dulu berafinitas SAMA dgn app, jadi
  * `FLAG_ACTIVITY_NEW_TASK` menaruhnya DI ATAS task VoltCare yang sudah ada; begitu `finish()`, `MainActivity` di bawahnya tampil saat layar dibuka kunci.
@@ -116,6 +117,9 @@ import kotlin.math.roundToInt
  *
  * Batch 1.0.140: FASE 3 = tema Cosmic Orange ([CosmicAlarmScreen] di `CosmicAlarmScreen.kt`, berkas sendiri): lencana, orb oranye timbul
  * berdinding ember di tengah cincin orbit, panel kartu Cosmic, kontrol geser pil bergaya oranye; seluruhnya simetris, tanpa riak/ellipsis.
+ *
+ * Batch 1.0.141: FASE 4 = tema Glass Burgundy ([GlassAlarmScreen] di `GlassAlarmScreen.kt`, berkas sendiri): lencana, panel kaca (`glassPanel`) berisi
+ * manik kaca berikon lonceng, kontrol geser pil rose berbibir kaca; simetris, tanpa riak/ellipsis. Hanya Klasik yang masih [DefaultAlarmScreen].
  *
  * Aksi "Matikan Alarm" di sini SENGAJA reuse persis `AlarmPlayer.stop(ruleId)` + cancel
  * notifikasi yang sama dgn `BatteryMonitorService.handleDismissAlarm()` - konsisten, bukan
@@ -193,7 +197,7 @@ class AlarmActivity : ComponentActivity() {
     }
 }
 
-/** Pemilih layar per tema (Batch 1.0.135; relief Batch 1.0.136; Cosmic Orange Batch 1.0.140). Tema belum didesain ulang jatuh ke [DefaultAlarmScreen]. */
+/** Pemilih layar per tema (Batch 1.0.135; relief Batch 1.0.136; Cosmic Orange Batch 1.0.140; Glass Burgundy Batch 1.0.141). Tema belum didesain ulang jatuh ke [DefaultAlarmScreen]. */
 @Composable
 private fun AlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> Unit) {
     if (vcIsPhosphor()) {
@@ -202,6 +206,8 @@ private fun AlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> Unit) 
         ReliefAlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = onDismiss)
     } else if (vcIsCosmic()) {
         CosmicAlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = onDismiss)
+    } else if (vcIsGlass()) {
+        GlassAlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = onDismiss)
     } else {
         DefaultAlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = onDismiss)
     }
@@ -210,7 +216,7 @@ private fun AlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> Unit) 
 internal const val ALARM_ACTION_DESCRIPTION = "Matikan alarm"
 
 /**
- * Tata letak lama (Glass Burgundy dan Klasik, belum didesain ulang). Sengaja pakai token `error`/`onError`/`surface`/`onSurface`
+ * Tata letak lama (tema Klasik, belum didesain ulang). Sengaja pakai token `error`/`onError`/`surface`/`onSurface`
  * (SEMUA eksplisit dipetakan + lolos verifikasi kontras WCAG AA sejak Batch 82 - lihat KDoc Theme.kt), BUKAN
  * `errorContainer`/`onErrorContainer` - dua token itu TIDAK dipetakan eksplisit di [VoltCareTheme] (fallback ke palet baseline M3
  * generik). Batch 1.0.135: hanya tombol yang berganti kontrol geser; warna kontrol = token yang sama dengan tombol lama
