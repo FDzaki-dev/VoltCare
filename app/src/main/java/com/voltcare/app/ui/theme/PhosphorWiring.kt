@@ -360,6 +360,7 @@ internal fun PhosphorCard(
     val seed = currentCompositeKeyHash
     val scan = LocalPhosphorScan.current
     val lite = LocalPhosphorLite.current
+    val context = LocalContext.current
     // Batch 1.0.116: kartu yang bisa disentuh (pintu lembar, baris aturan/app) TANPA riak M3; ditekan = kedalaman 3D mesin (kartu masuk
     // sejauh ekstrusinya + bibir cekung + wash fosfor) yang berubah SEKETIKA di sentuhan awal (pelacak `pressed` sendiri, bukan
     // `collectIsPressedAsState` yang ditunda ~100 ms di dalam wadah yang bisa digulir/pager).
@@ -369,7 +370,10 @@ internal fun PhosphorCard(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             role = Role.Button,
-            onClick = onClick
+            onClick = {
+                HapticHelper.tap(context)
+                onClick()
+            }
         )
     } else {
         Modifier.fillMaxWidth()
@@ -469,7 +473,7 @@ internal fun PhosphorListRow(
                 role = Role.Button,
                 onClick = {
                     // Amplitudo penuh lewat `Vibrator` langsung (bukan `performHapticFeedback` yang lemah/bergantung OEM).
-                    HapticHelper.toggle(context, false)
+                    HapticHelper.tap(context)
                     onClick()
                 }
             ),
@@ -740,6 +744,7 @@ internal fun PhosphorButton(
     // Batch 1.0.123: depth 3D tombol berubah SEKETIKA di sentuhan awal. `collectIsPressedAsState` + `clickable` ditunda ~100 ms di dalam
     // pager tab, sehingga ketukan cepat (yang langsung membuka lembar) tak sempat menggambar kondisi tekan. Pelacak sendiri (tanpa
     // mengonsumsi sentuhan, sama seperti PhosphorCard) + tahan visual minimal [BUTTON_PRESS_HOLD_MS] setelah jari diangkat.
+    val context = LocalContext.current
     val pressState = remember { PhosphorPressState() }
     var held by remember { mutableStateOf(false) }
     val touching = pressState.pressed
@@ -771,7 +776,10 @@ internal fun PhosphorButton(
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
-                onClick = onClick
+                onClick = {
+                    HapticHelper.tap(context)
+                    onClick()
+                }
             )
             .padding(horizontal = PhosphorButtonSpec.PAD_H_DP.dp),
         contentAlignment = Alignment.Center

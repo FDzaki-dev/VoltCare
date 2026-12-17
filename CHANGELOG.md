@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.132] - 2026-12-17
+### Fixed
+- Getar ketukan tegas dan merata di tema Phosphor: `HapticHelper.tap` (satu denyut 55 ms, amplitudo penuh lewat `Vibrator` langsung) saat klik sah pada `PhosphorButton`, `PhosphorCard` ber-onClick, dan `PhosphorListRow`; tidak lagi bergantung efek haptic bawaan yang lemah.
+### Note
+- NOT VERIFIED: kompilasi/CI dan rasa getar di perangkat. Tema lain belum diberi getar ketukan.
+
 ## [v1.0.58-batch1.0.131] - 2026-12-17
 ### Added
 - Tema Phosphor `.crt-list` fase 2: baris Aturan (layar + lembar) memakai `PhosphorListRow` lewat `RuleListSurface`; tema lain tetap kartu.
