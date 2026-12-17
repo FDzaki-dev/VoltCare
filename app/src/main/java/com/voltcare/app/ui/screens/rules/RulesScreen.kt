@@ -260,7 +260,7 @@ internal fun rulesLayoutFor(heightDp: Float): RulesLayout {
 }
 
 /** Nama pendek hari (kunci = Calendar.DAY_OF_WEEK: 1=Minggu..7=Sabtu), dipakai picker di editor dan ringkasan di rincian. */
-internal val DAY_SHORT_LABELS = listOf(
+internal fun dayShortLabels(): List<Pair<String, String>> = listOf(
     "1" to "Mi", "2" to "Sn", "3" to "Sl", "4" to "Rb",
     "5" to "Km", "6" to "Jm", "7" to "Sb"
 )
@@ -268,8 +268,9 @@ internal val DAY_SHORT_LABELS = listOf(
 /** Ringkasan hari aktif untuk rincian; null = setiap hari (tidak perlu ditampilkan). */
 internal fun activeDaysSummary(raw: String): String? {
     val selected = raw.split(",").filter { it.isNotBlank() }.toSet()
-    if (selected.isEmpty() || selected.size >= DAY_SHORT_LABELS.size) return null
-    return DAY_SHORT_LABELS.filter { it.first in selected }.joinToString(", ") { it.second }
+    val labels = dayShortLabels()
+    if (selected.isEmpty() || selected.size >= labels.size) return null
+    return labels.filter { it.first in selected }.joinToString(", ") { it.second }
 }
 
 internal fun formatValue(value: Float): String =

@@ -224,10 +224,12 @@ private fun DrawScope.drawPhosphorExtrusion(shape: Path, bands: List<ReliefBand>
     val lock = bands[0]
     translate(lock.offsetDp * unit, lock.offsetDp * unit) { drawPath(shape, rgb(lock.rgb)) }
     val wall = bands[1]
-    var offset = wall.offsetDp
-    while (offset >= 1f) {
-        translate(offset * unit, offset * unit) { drawPath(shape, rgb(wall.rgb)) }
-        offset -= 1f
+    // Sapuan dinding: offsetDp, offsetDp-1, ... selama >= 1 dp (hitung cacah bulat dulu; pencacah Float di loop dilaporkan SpotBugs FL_FLOATS_AS_LOOP_COUNTERS).
+    if (wall.offsetDp >= 1f) {
+        for (step in 0..(wall.offsetDp - 1f).toInt()) {
+            val offset = wall.offsetDp - step
+            translate(offset * unit, offset * unit) { drawPath(shape, rgb(wall.rgb)) }
+        }
     }
 }
 

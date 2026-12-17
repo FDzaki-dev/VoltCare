@@ -312,4 +312,17 @@
             </And>
         </Or>
     </Match>
+    <!-- Batch 1.0.108: 3 temuan SpotBugs run 107 (VERIFIED dari `VLT_laporan-untuk-claude_run107`, commit 0ab4476): `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di `VcSheet.kt:80`
+         (`remember { VcSheetState() }`), `:288`, `:315` (`remember`/`rememberCoroutineScope`/`rememberDraggableState`/`BoxWithConstraints` di `VcSheet`/`SheetLayers`). Bukti (inferensi dari laporan + source,
+         BUKAN bytecode): baris-baris itu hanya pemanggilan @Composable + memoisasi `Composer.rememberedValue()`, polanya sama dgn blok Batch 1.0.94 (`#?`); tak ada metode tulisan tangan yg bisa mengembalikan null.
+         Dibatasi ke 3 metode di `VcSheetKt`; komposabel lain TETAP dilaporkan. Efek NOT VERIFIED sampai laporan berikutnya. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Class name="com.voltcare.app.ui.components.VcSheetKt"/>
+        <Or>
+            <Method name="rememberVcSheetState"/>
+            <Method name="VcSheet"/>
+            <Method name="SheetLayers"/>
+        </Or>
+    </Match>
 </FindBugsFilter>

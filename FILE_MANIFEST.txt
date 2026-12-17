@@ -118,4 +118,4 @@ Batch 1.0.101 (baru): ui/screens/dashboard/DashboardSheet.kt; (diubah): ui/scree
 Batch 1.0.102 (baru): ui/screens/history/HistorySheet.kt; (diubah): ui/screens/history/HistoryScreen.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.103 (baru): ui/screens/drain/DrainSheet.kt; (diubah): ui/screens/drain/DrainScreen.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.104 (baru): ui/screens/rules/RulesSheet.kt; (diubah): ui/screens/rules/RulesScreen.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
-Batch 1.0.106 (baru): ui/components/VcSheet.kt; (diubah): ui/screens/{dashboard/DashboardSheet,history/HistorySheet,drain/DrainSheet,rules/RulesSheet}.kt; docs: PROJECT_STATE.md, FILE_MANIFEST.txt
+Batch 1.0.108 (diubah): ui/components/VcSheet.kt, ui/theme/PhosphorWiring.kt, ui/screens/rules/{RulesScreen,RulesSheet}.kt, config/spotbugs/exclude.xml, test/.../{HistoryPresentationTest,KleinThemeTest,PhosphorCrtTest}.kt; docs: PROJECT_STATE.md, FILE_MANIFEST.txt

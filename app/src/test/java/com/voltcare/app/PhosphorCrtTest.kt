@@ -343,7 +343,8 @@ class PhosphorCrtTest {
         val theme = source("Theme.kt") ?: return
         val card = sourceRel("ui/components/VcComponents.kt") ?: return
         val nav = sourceRel("ui/components/DepthNavBar.kt") ?: return
-        val dash = sourceRel("ui/screens/dashboard/DashboardScreen.kt") ?: return
+        // Batch 1.0.108: tombol Aksi Cepat ada di DashboardSheet, angka layar/hero di DashboardScreen: dibaca sebagai satu sumber.
+        val dash = (sourceRel("ui/screens/dashboard/DashboardScreen.kt") ?: return) + (sourceRel("ui/screens/dashboard/DashboardSheet.kt") ?: "")
         assertTrue("entri tema", theme.contains("PHOSPHOR_CRT(PhosphorSpec.KEY"))
         assertTrue("vcIsPhosphor ada", theme.contains("fun vcIsPhosphor()"))
         assertTrue("skema/tipografi/bentuk Phosphor dipilih", theme.contains("phosphor -> PhosphorColorScheme") && theme.contains("PhosphorTypography") && theme.contains("PhosphorM3Shapes"))
@@ -489,7 +490,8 @@ class PhosphorCrtTest {
     @Test
     fun komponenBersamaBercabangKePhosphorDenganPrimitifPanduan() {
         val comps = sourceRel("ui/components/VcComponents.kt") ?: return
-        val dash = sourceRel("ui/screens/dashboard/DashboardScreen.kt") ?: return
+        // Batch 1.0.108: tombol Aksi Cepat ada di DashboardSheet, angka layar/hero di DashboardScreen: dibaca sebagai satu sumber.
+        val dash = (sourceRel("ui/screens/dashboard/DashboardScreen.kt") ?: return) + (sourceRel("ui/screens/dashboard/DashboardSheet.kt") ?: "")
         val theme = source("Theme.kt") ?: return
         assertTrue("lencana = [ TEKS ] + lampu", comps.contains(".phosphorBadge(color)") && comps.contains("PhosphorLamp(color = color)") && comps.contains("PhosphorBadgeSpec.label("))
         assertTrue("pembatas terminal di divider, label kelompok, header", Regex("""phosphorRule\(\)""").findAll(comps).count() >= 3)

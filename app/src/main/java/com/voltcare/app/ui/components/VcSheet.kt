@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -28,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -106,8 +105,7 @@ internal fun VcSheet(
         }
     }
     LaunchedEffect(Unit) {
-        withFrameNanos { }
-        withFrameNanos { }
+        repeat(WARMUP_FRAMES) { withFrameNanos { } }
         ready = true
         sheetState.show()
     }
@@ -131,6 +129,7 @@ private fun SheetLayers(
     val scope = rememberCoroutineScope()
     val outline = MaterialTheme.colorScheme.outline
     val surface = MaterialTheme.colorScheme.surface
+    val sheetShape = remember { RoundedCornerShape(topStart = SHEET_CORNER_DP.dp, topEnd = SHEET_CORNER_DP.dp) }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val heightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
         val dragState = rememberDraggableState { delta ->
@@ -180,8 +179,9 @@ private fun SheetLayers(
                             }
                         }
                     )
-                    .clip(RoundedCornerShape(topStart = SHEET_CORNER_DP.dp, topEnd = SHEET_CORNER_DP.dp))
-                    .background(surface)
+                    // Tanpa `clip` (kliping sudut membulat pada lapisan layar penuh mahal di GPU saat bergeser): bentuk dipakai oleh latar + garis tepi.
+                    .background(surface, sheetShape)
+                    .border(width = 1.dp, color = outline.copy(alpha = 0.6f), shape = sheetShape)
             ) {
                 SheetHandle(lineColor = outline)
                 Column(
@@ -201,7 +201,6 @@ private fun SheetLayers(
 @Composable
 private fun SheetHandle(lineColor: Color) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        HorizontalDivider(thickness = 1.dp, color = lineColor.copy(alpha = 0.6f))
         Box(
             modifier = Modifier
                 .padding(top = 10.dp, bottom = 10.dp)
@@ -253,6 +252,9 @@ private const val SHEET_SCRIM_ALPHA = 0.6f
 
 /** Alpha selama dua bingkai pemanasan (hampir 0 tapi bukan 0, agar simpul tetap digambar dan lapisan luar-layar terbentuk). */
 private const val WARMUP_ALPHA = 0.004f
+
+/** Bingkai pemanasan sebelum animasi mulai: komposisi + ukur + gambar perdana (bayangan, shader, bitmap) selesai dulu. */
+private const val WARMUP_FRAMES = 4
 
 /** Durasi buka/tutup (ms). */
 private const val OPEN_MS = 420

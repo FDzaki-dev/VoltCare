@@ -132,7 +132,8 @@ class HistoryPresentationTest {
 
     @Test
     fun pagarSumberTabRiwayat() {
-        val screen = source("screens/history/HistoryScreen.kt")
+        // Batch 1.0.108: tombol Bagikan pindah ke lembar Riwayat; pagar membaca layar + lembar sebagai satu sumber.
+        val screen = source("screens/history/HistoryScreen.kt")?.let { it + (source("screens/history/HistorySheet.kt") ?: "") }
         val model = source("screens/history/HistoryViewModel.kt")
         val exporter = utilSource("CsvExporter.kt")
         if (screen == null || model == null || exporter == null) return // dijalankan dari direktori tak dikenal: lewati

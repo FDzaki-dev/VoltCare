@@ -532,7 +532,7 @@ private fun RuleEditor(existing: RuleEntity?, onCancel: () -> Unit, onSave: Rule
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                DAY_SHORT_LABELS.forEach { (value, dayLabel) ->
+                dayShortLabels().forEach { (value, dayLabel) ->
                     val selectedDay = activeDaySet.contains(value)
                     Box(
                         modifier = Modifier

@@ -1153,7 +1153,8 @@ class KleinThemeTest {
     @Test
     fun wiringTombolDorongKleinTersambungDiDashboard() {
         val wiring = sourceRel("ui/theme/KleinWiring.kt") ?: return
-        val dash = sourceRel("ui/screens/dashboard/DashboardScreen.kt") ?: return
+        // Batch 1.0.108: ubin Aksi Cepat (tempat tombol dorong) pindah ke lembar Dashboard.
+        val dash = sourceRel("ui/screens/dashboard/DashboardSheet.kt") ?: return
         assertTrue(wiring.contains("internal fun KleinPushButton("))
         assertTrue("keadaan tekan dari mesin", wiring.contains("ReliefPush.state(pressed)") && wiring.contains("collectIsPressedAsState"))
         assertTrue(
