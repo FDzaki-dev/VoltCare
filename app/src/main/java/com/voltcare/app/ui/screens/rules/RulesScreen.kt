@@ -51,7 +51,9 @@ import com.voltcare.app.ui.components.VcIconBadge
 import com.voltcare.app.ui.components.VcInsightCard
 import com.voltcare.app.ui.components.VcScreenHeader
 import com.voltcare.app.ui.components.VcSectionLabel
+import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.VcAmber
+import com.voltcare.app.ui.theme.vcIsPhosphor
 
 /**
  * Tab Aturan Cerdas: daftar RuleEntity (Room, sumber sama dg engine evaluasi di
@@ -130,31 +132,39 @@ fun RulesScreen(viewModel: RulesViewModel = viewModel()) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
-                        onClick = {
-                            sheetRuleId = null
-                            sheetView = RULES_VIEW_EDIT
-                            sheetOpen = true
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = RULES_BOTTOM_ROW_DP.dp)
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Tambah Aturan", maxLines = 1)
+                    val openEditor = {
+                        sheetRuleId = null
+                        sheetView = RULES_VIEW_EDIT
+                        sheetOpen = true
                     }
-                    FilledTonalButton(
-                        onClick = {
-                            sheetRuleId = null
-                            sheetView = RULES_VIEW_LIST
-                            sheetOpen = true
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = RULES_BOTTOM_ROW_DP.dp)
-                    ) {
-                        Text("Semua Aturan (${rules.size})", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val openList = {
+                        sheetRuleId = null
+                        sheetView = RULES_VIEW_LIST
+                        sheetOpen = true
+                    }
+                    val buttonModifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = RULES_BOTTOM_ROW_DP.dp)
+                    // Batch 1.0.113 (Phosphor, fase tombol M3 -> `.crt-btn`, tab Aturan): tema Phosphor memakai PhosphorButton
+                    // (bevel timbul, ditekan = `.is-active` + lampu); tema lain TIDAK berubah (Button/FilledTonalButton M3).
+                    if (vcIsPhosphor()) {
+                        PhosphorButton(onClick = openEditor, modifier = buttonModifier) {
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Tambah Aturan", maxLines = 1)
+                        }
+                        PhosphorButton(onClick = openList, modifier = buttonModifier) {
+                            Text("Semua Aturan (${rules.size})", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    } else {
+                        Button(onClick = openEditor, modifier = buttonModifier) {
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Tambah Aturan", maxLines = 1)
+                        }
+                        FilledTonalButton(onClick = openList, modifier = buttonModifier) {
+                            Text("Semua Aturan (${rules.size})", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }

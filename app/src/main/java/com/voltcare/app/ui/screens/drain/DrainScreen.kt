@@ -139,65 +139,75 @@ fun DrainScreen() {
                 .padding(padding)
         ) {
             val layout = drainLayoutFor(maxHeight.value)
+            // Batch 1.0.113 (laporan user: baris pintu lembar tumpang tindih/terpotong): anggaran tinggi di bawah hanya perkiraan dan
+            // tidak memperhitungkan fontScale perangkat (1,15) -> daftar melebihi ruang dan baris pintu (anak terakhir Column) ikut
+            // diperas/ditimpa. Sekarang isi atas = Column berbobot yang dipotong, baris pintu DI LUAR dan diukur lebih dulu: yang
+            // terpotong (bila ada) baris app terbawah, bukan pintu lembarnya.
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clipToBounds()
                     .padding(horizontal = 16.dp, vertical = DRAIN_PAD_V_DP.dp),
                 verticalArrangement = Arrangement.spacedBy(layout.gapDp.dp)
             ) {
-                VcScreenHeader(
-                    title = "Drain Analyzer",
-                    subtitle = if (layout.compact) null else "App yang paling banyak memakai baterai"
-                )
-                when {
-                    !showAllDrainApps && !hasPermission -> PermissionCard(
-                        canGrantViaShizuku = ShizukuManager.hasPermission(),
-                        onOpenSettings = { UsageStatsHelper.openUsageAccessSettings(context) },
-                        onGrantViaShizuku = {
-                            ShizukuManager.autoGrantUsageAccess(context)
-                            refreshTrigger++
-                        },
-                        onReload = { refreshTrigger++ }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .clipToBounds(),
+                    verticalArrangement = Arrangement.spacedBy(layout.gapDp.dp)
+                ) {
+                    VcScreenHeader(
+                        title = "Drain Analyzer",
+                        subtitle = if (layout.compact) null else "App yang paling banyak memakai baterai"
                     )
-                    apps.isEmpty() -> VcInsightCard(
-                        icon = Icons.Filled.Info,
-                        accent = MaterialTheme.colorScheme.onSurfaceVariant,
-                        title = "Belum ada data",
-                        body = if (showAllDrainApps) {
-                            "Tidak ada app dgn data mAh riil yang cocok ke package terinstall."
-                        } else {
-                            "Belum ada data pemakaian signifikan dalam 24 jam terakhir."
-                        }
-                    )
-                    else -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            VcSectionLabel(if (showAllActive) "Semua app" else "Top app 24 jam terakhir")
-                            Text(
-                                text = "Ketuk app untuk aksi \u2022 bar = porsi ${if (useMahBasis) "mAh" else "waktu pakai"}",
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        apps.take(layout.rows).forEach { app ->
-                            key(app.packageName) {
-                                DrainAppRow(
-                                    app = app,
-                                    isWhitelisted = whitelist.contains(app.packageName),
-                                    usageFraction = usageFraction(app, useMahBasis, maxMah, maxForegroundMs),
-                                    onClick = {
-                                        sheetPackage = app.packageName
-                                        sheetOpen = true
-                                    }
+                    when {
+                        !showAllDrainApps && !hasPermission -> PermissionCard(
+                            canGrantViaShizuku = ShizukuManager.hasPermission(),
+                            onOpenSettings = { UsageStatsHelper.openUsageAccessSettings(context) },
+                            onGrantViaShizuku = {
+                                ShizukuManager.autoGrantUsageAccess(context)
+                                refreshTrigger++
+                            },
+                            onReload = { refreshTrigger++ }
+                        )
+                        apps.isEmpty() -> VcInsightCard(
+                            icon = Icons.Filled.Info,
+                            accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                            title = "Belum ada data",
+                            body = if (showAllDrainApps) {
+                                "Tidak ada app dgn data mAh riil yang cocok ke package terinstall."
+                            } else {
+                                "Belum ada data pemakaian signifikan dalam 24 jam terakhir."
+                            }
+                        )
+                        else -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                VcSectionLabel(if (showAllActive) "Semua app" else "Top app 24 jam terakhir")
+                                Text(
+                                    text = "Ketuk app untuk aksi \u2022 bar = porsi ${if (useMahBasis) "mAh" else "waktu pakai"}",
+                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                            apps.take(layout.rows).forEach { app ->
+                                key(app.packageName) {
+                                    DrainAppRow(
+                                        app = app,
+                                        isWhitelisted = whitelist.contains(app.packageName),
+                                        usageFraction = usageFraction(app, useMahBasis, maxMah, maxForegroundMs),
+                                        onClick = {
+                                            sheetPackage = app.packageName
+                                            sheetOpen = true
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.weight(1f))
                 SheetEntryCard(
                     subtitle = "${apps.size} app \u2022 Auto-Hibernate ${if (hibernateEnabled) "aktif" else "mati"}",
                     onClick = {
