@@ -3,6 +3,7 @@ package com.voltcare.app.ui.screens.rules
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,8 +53,10 @@ import com.voltcare.app.ui.components.VcInsightCard
 import com.voltcare.app.ui.components.VcScreenHeader
 import com.voltcare.app.ui.components.VcSectionLabel
 import com.voltcare.app.ui.theme.PhosphorButton
+import com.voltcare.app.ui.theme.PhosphorListRow
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.vcIsPhosphor
+import com.voltcare.app.util.HapticHelper
 
 /**
  * Tab Aturan Cerdas: daftar RuleEntity (Room, sumber sama dg engine evaluasi di
@@ -321,7 +325,8 @@ internal fun ruleSummary(rule: RuleEntity): String {
 internal fun RuleRow(rule: RuleEntity, onToggle: (Boolean) -> Unit, onClick: () -> Unit) {
     val isAlarm = RuleAction.fromStored(rule.actionType) == RuleAction.ALARM
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    VcCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+    val context = LocalContext.current
+    RuleListSurface(onClick = onClick) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -353,8 +358,27 @@ internal fun RuleRow(rule: RuleEntity, onToggle: (Boolean) -> Unit, onClick: () 
                     maxLines = 2
                 )
             }
-            Switch(checked = rule.isEnabled, onCheckedChange = onToggle)
+            Switch(
+                checked = rule.isEnabled,
+                onCheckedChange = { checked ->
+                    HapticHelper.toggle(context, checked)
+                    onToggle(checked)
+                }
+            )
         }
+    }
+}
+
+/**
+ * Permukaan baris aturan (layar + lembar): Phosphor = baris `.crt-list` ([PhosphorListRow]: tekan seketika + getar tegas), tema lain
+ * tetap [VcCard] seperti sebelumnya (Batch 1.0.131).
+ */
+@Composable
+internal fun RuleListSurface(onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    if (vcIsPhosphor()) {
+        PhosphorListRow(modifier = Modifier.fillMaxWidth(), onClick = onClick, content = content)
+    } else {
+        VcCard(modifier = Modifier.fillMaxWidth(), onClick = onClick, content = content)
     }
 }
 

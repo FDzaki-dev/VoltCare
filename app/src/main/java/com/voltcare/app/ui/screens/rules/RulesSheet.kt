@@ -70,6 +70,7 @@ import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
 import com.voltcare.app.ui.theme.vcIsPhosphor
+import com.voltcare.app.util.HapticHelper
 
 /** Tampilan lembar: daftar aturan, rincian satu aturan, editor (aturan baru bila `selectedRuleId` null). */
 internal const val RULES_VIEW_LIST = 0
@@ -195,7 +196,8 @@ private fun RuleListPane(data: RulesSheetData, actions: RulesSheetActions, page:
 private fun SheetRuleRow(rule: RuleEntity, onToggle: (Boolean) -> Unit, onClick: () -> Unit) {
     val isAlarm = RuleAction.fromStored(rule.actionType) == RuleAction.ALARM
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    VcCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+    val context = LocalContext.current
+    RuleListSurface(onClick = onClick) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -225,7 +227,13 @@ private fun SheetRuleRow(rule: RuleEntity, onToggle: (Boolean) -> Unit, onClick:
                     maxLines = 2
                 )
             }
-            Switch(checked = rule.isEnabled, onCheckedChange = onToggle)
+            Switch(
+                checked = rule.isEnabled,
+                onCheckedChange = { checked ->
+                    HapticHelper.toggle(context, checked)
+                    onToggle(checked)
+                }
+            )
         }
     }
 }

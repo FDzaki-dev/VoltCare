@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.131] - 2026-12-17
+### Added
+- Tema Phosphor `.crt-list` fase 2: baris Aturan (layar + lembar) memakai `PhosphorListRow` lewat `RuleListSurface`; tema lain tetap kartu.
+- Saklar aturan (semua tema) kini bergetar tegas lewat `HapticHelper` (amplitudo penuh) saat diubah.
+### Fixed
+- SpotBugs run 130 (2x NP_NULL `PhosphorWiring.kt:456/458`, pola `remember`): disaring di `config/spotbugs/exclude.xml`, dibatasi ke `PhosphorListRow`.
+### Note
+- Run 130 VERIFIED: build/rilis hijau, 280 tes lulus. NOT VERIFIED: kompilasi/CI Batch 1.0.131 dan perangkat (rasa getar/tekan).
+
 ## [v1.0.58-batch1.0.130] - 2026-12-17
 ### Added
 - Tema Phosphor: baris daftar `.crt-list` (`PhosphorListRow`): datar, rel kiri, tekan seketika (wash fosfor + garis kuat + isi turun 1 dp), tanpa riak M3, getar tegas (`HapticHelper`, amplitudo penuh) saat ketukan sah. Dipakai baris app Penguras (`DrainAppRow`, layar + lembar); tema lain tidak berubah.

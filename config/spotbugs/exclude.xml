@@ -325,4 +325,14 @@
             <Method name="SheetLayers"/>
         </Or>
     </Match>
+    <!-- Batch 1.0.131: 2 temuan SpotBugs run 130 (VERIFIED dari `VLT_laporan-untuk-claude_run130`, commit 8ad8dce): `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` di
+         `PhosphorWiring.kt:456` dan `:458` (`remember { PhosphorPressState() }` / `remember { MutableInteractionSource() }` di `PhosphorListRow`, Batch 1.0.130). Bukti
+         (inferensi dari laporan + source, BUKAN bytecode): pemanggilan @Composable + memoisasi `Composer.rememberedValue()`, pola identik blok Batch 1.0.94/1.0.108 (`#?`);
+         tak ada metode tulisan tangan yang mengembalikan null. Dibatasi ke `PhosphorWiringKt.PhosphorListRow`; komposabel lain TETAP dilaporkan. Efek NOT VERIFIED
+         sampai laporan berikutnya. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Class name="com.voltcare.app.ui.theme.PhosphorWiringKt"/>
+        <Method name="PhosphorListRow"/>
+    </Match>
 </FindBugsFilter>
