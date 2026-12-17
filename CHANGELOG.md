@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.147] - 2026-12-17
+### Fixed
+- Panah pager lembar (`SheetPager`) di tema non-Phosphor tidak bergetar saat diketuk; kini memakai getar ketukan tegas (`HapticHelper.tap`) seperti kontrol lain.
+### Added
+- Tes unit `SheetPaneRegistry`: geser memindah halaman pager lebih dulu lalu panel, tidak berputar di ujung, geseran pendek diabaikan, pager dilepas hanya oleh pemegangnya; pagar sumber pendaftaran pager + getar panah.
+### Note
+- Log perangkat run 234 (Batch 1.0.146): tanpa crash/ANR; geser halaman + getar terbukti di log; akses Jangan Ganggu = ya. Berkas kode: `VcSheet.kt`, `SheetSwipeAndTestTimerTest.kt`. NOT VERIFIED: kompilasi/CI (sandbox tanpa Android SDK/Maven).
+
 ## [v1.0.58-batch1.0.146] - 2026-12-17
 ### Changed
 - Kartu Uji Alarm dirombak lebih premium: kepala berlencana ikon, panel waktu cekung berangka besar MM:SS (saat berjalan: sisa waktu + batang progres), 4 pil preset sejajar selebar sama satu baris (tanpa riak, getar tegas), isian menit/detik berangka tebal bersudut membulat, Mulai/Batal selebar sama. Isi, timer, dan perilaku tidak berubah.

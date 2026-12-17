@@ -2,8 +2,10 @@ package com.voltcare.app
 
 import com.voltcare.app.service.BatteryMonitorService
 import com.voltcare.app.ui.components.SheetPaneMath
+import com.voltcare.app.ui.components.SheetPaneRegistry
 import com.voltcare.app.util.AlarmTestTimer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeNotNull
@@ -95,6 +97,65 @@ class SheetSwipeAndTestTimerTest {
         assertEquals(BatteryMonitorService.EXTRA_RULE_ID, AlarmTestTimer.EXTRA_RULE_ID)
         assertEquals(BatteryMonitorService.EXTRA_RULE_LABEL, AlarmTestTimer.EXTRA_RULE_LABEL)
         assertTrue("id uji harus negatif (tak bentrok dgn id aturan Room)", AlarmTestTimer.TEST_RULE_ID < 0L)
+    }
+
+    // ---- Batch 1.0.147: geser halaman pager + getar panah ----
+
+    @Test
+    fun geserMemindahHalamanDuluBukanPanel() {
+        val registry = SheetPaneRegistry()
+        var pane = -1
+        var page = -1
+        registry.register(Any(), 2, 0) { pane = it }
+        registry.registerPager(Any(), 3, 0) { page = it }
+        assertTrue(registry.swipe(-150f, threshold))
+        assertEquals(1, page)
+        assertEquals(-1, pane)
+    }
+
+    @Test
+    fun geserKePanelBilaPagerDiUjung() {
+        val registry = SheetPaneRegistry()
+        var pane = -1
+        var page = -1
+        registry.register(Any(), 2, 0) { pane = it }
+        registry.registerPager(Any(), 3, 2) { page = it }
+        assertTrue(registry.swipe(-150f, threshold))
+        assertEquals(1, pane)
+        assertEquals(-1, page)
+    }
+
+    @Test
+    fun geserKananMundurDiPagerDanGeseranPendekDiabaikan() {
+        val registry = SheetPaneRegistry()
+        var page = -1
+        registry.registerPager(Any(), 3, 2) { page = it }
+        assertFalse(registry.swipe(-99f, threshold))
+        assertTrue(registry.swipe(150f, threshold))
+        assertEquals(1, page)
+    }
+
+    @Test
+    fun pagerDilepasHanyaOlehPemegangnyaDanTanpaPenggunaTakBerefek() {
+        val registry = SheetPaneRegistry()
+        var page = -1
+        val owner = Any()
+        registry.registerPager(owner, 3, 0) { page = it }
+        registry.releasePager(Any())
+        assertTrue(registry.swipe(-150f, threshold))
+        assertEquals(1, page)
+        registry.releasePager(owner)
+        assertFalse(registry.swipe(-150f, threshold))
+        assertFalse(SheetPaneRegistry().swipe(-150f, threshold))
+    }
+
+    @Test
+    fun pagerMendaftarKeLembarDanPanahBergetar() {
+        val sheet = source("ui/components/VcSheet.kt")
+        assertTrue(sheet.contains("panes.registerPager(owner, pages, current, onPage)"))
+        assertTrue(sheet.contains("panes.releasePager(owner)"))
+        val arrow = sheet.substringAfter("private fun PagerArrow(")
+        assertTrue("panah non-Phosphor wajib bergetar tegas", arrow.contains("HapticHelper.tap(context)"))
     }
 
     // ---- Pagar sumber ----

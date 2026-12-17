@@ -395,7 +395,16 @@ private fun PagerArrow(icon: ImageVector, description: String, enabled: Boolean,
             Icon(icon, contentDescription = description)
         }
     } else {
-        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.width(PAGER_ARROW_DP.dp)) {
+        // Batch 1.0.147: getar ketukan TEGAS di tema non-Phosphor (PhosphorButton sudah bergetar sendiri); dipicu saat klik sah.
+        val context = LocalContext.current
+        IconButton(
+            onClick = {
+                HapticHelper.tap(context)
+                onClick()
+            },
+            enabled = enabled,
+            modifier = Modifier.width(PAGER_ARROW_DP.dp)
+        ) {
             Icon(icon, contentDescription = description)
         }
     }
