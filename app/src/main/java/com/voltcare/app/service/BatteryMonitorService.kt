@@ -22,6 +22,7 @@ import com.voltcare.app.data.db.entity.BatteryLogEntity
 import com.voltcare.app.data.db.entity.CycleEntity
 import com.voltcare.app.data.db.entity.RuleEntity
 import com.voltcare.app.receiver.AlarmCheckReceiver
+import com.voltcare.app.receiver.AlarmGuardWorker
 import com.voltcare.app.util.AlarmPlayer
 import com.voltcare.app.util.AlertEdgeStore
 import com.voltcare.app.util.BatterySnapshot
@@ -172,26 +173,35 @@ class BatteryMonitorService : Service() {
         // Jaring pengaman independen proses (lihat AlarmCheckReceiver) - dijadwalkan di sini
         // biar aktif tiap kali service start (first launch via MainActivity & tiap boot via BootReceiver).
         com.voltcare.app.receiver.AlarmCheckReceiver.schedule(applicationContext)
+        // Batch 1.0.112: lapis kedua independen (WorkManager, bertahan lintas boot/update) - lihat AlarmGuardWorker.
+        try {
+            AlarmGuardWorker.schedule(applicationContext)
+        } catch (e: Throwable) {
+            CrashLogger.logCaught(applicationContext, "BatteryMonitorService.scheduleGuard", e)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_DISMISS_ALARM -> handleDismissAlarm(intent.getLongExtra(EXTRA_RULE_ID, -1L))
             ACTION_FIRE_ALARM -> handleFireAlarmRequest(intent)
+            // Batch 1.0.112: start biasa (ping receiver tiap tick rantai, restart sistem START_STICKY dgn intent null,
+            // onTaskRemoved) = kesempatan melanjutkan dering yang terputus. Dismiss/fire SENGAJA tidak melewati sini.
+            else -> resumeInterruptedAlarm("svc")
         }
         return START_STICKY
     }
 
     /**
      * Root cause #3: hentikan suara/getar yang sedang jalan tanpa perlu tunggu kondisi reset.
-     * Batch 89: `AlarmPlayer.stop(ruleId)` (bukan lagi `stop()` tanpa syarat) - lihat KDoc
+     * Batch 89: `AlarmPlayer.stop(context, ruleId)` (bukan lagi `stop()` tanpa syarat) - lihat KDoc
      * AlarmPlayer.kt. Notifikasi rule ini SELALU tetap di-cancel di bawah apa pun hasilnya
      * (rule ini boleh saja bukan pemilik suara aktif - notifikasinya tetap wajib hilang saat
      * user tap "Matikan Alarm").
      */
     private fun handleDismissAlarm(ruleId: Long) {
         try {
-            AlarmPlayer.stop(ruleId)
+            AlarmPlayer.stop(applicationContext, ruleId)
             if (ruleId >= 0) {
                 getSystemService(NotificationManager::class.java)
                     ?.cancel(ALERT_NOTIF_BASE_ID + ruleId.toInt())
@@ -229,6 +239,19 @@ class BatteryMonitorService : Service() {
         } catch (e: Throwable) {
             // Fail-safe: gagal putar alarm tidak boleh crash service pemantauan utama.
             CrashLogger.logCaught(applicationContext, "BatteryMonitorService.handleFireAlarmRequest", e)
+        }
+    }
+
+    /**
+     * Batch 1.0.112 (permintaan user: alarm kebal dimatikan, termasuk saat Doze/sleep): putar ulang dering yang terputus
+     * (proses dibunuh OEM sebelum/di tengah suara). Keputusan + catatan persisten ada di [AlarmPlayer.resumeIfInterrupted];
+     * di sini hanya pemanggilnya, terisolasi agar kegagalan tak menjatuhkan service.
+     */
+    private fun resumeInterruptedAlarm(source: String) {
+        try {
+            AlarmPlayer.resumeIfInterrupted(applicationContext, source)
+        } catch (e: Throwable) {
+            CrashLogger.logCaught(applicationContext, "BatteryMonitorService.resumeInterruptedAlarm", e)
         }
     }
 
@@ -287,6 +310,8 @@ class BatteryMonitorService : Service() {
         // Batch 1.0.25: jejak start service (+ umur rantai receiver terakhir) SEBELUM evaluasi pertama.
         runStage("serviceStarted") { AlertEdgeStore.serviceStarted(applicationContext) }
         while (job.isActive) {
+            // Batch 1.0.112: service hidup tetapi nada loop mati (audio route/OEM) -> lanjutkan tiap siklus 60 dtk.
+            runStage("resumeAlarm") { resumeInterruptedAlarm("svc") }
             try {
                 sampleAndPersist()
             } catch (e: CancellationException) {

@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.112] - 2026-12-17
+### Changed
+- Alarm kebal dimatikan (Doze/sleep/proses dibunuh): `AlarmPlayer` menyimpan catatan dering persisten dan melanjutkan dering yang terputus (nada loop, atau suara yang belum sempat mulai); hanya "Matikan Alarm" yang menghapusnya. Wake lock nada loop diperpanjang sampai batas resume (30 mnt).
+- `AlarmCheckReceiver`: jembatan CPU 20 dtk saat fire; `AlarmGuardWorker` (WorkManager 15 mnt) sebagai lapis kedua independen yang memasang ulang setAlarmClock + mengevaluasi aturan.
+- `AlarmPlayer.stop` kini `stop(context, ruleId)`.
+### Note
+- NOT VERIFIED: kompilasi/CI dan uji perangkat.
+
 ## [v1.0.58-batch1.0.104] - 2026-12-17
 ### Changed
 - Refactor tanpa scroll FASE 4/4 (tab Aturan): layar tidak lagi menggulir (`LazyColumn` dan FAB dihapus). Jumlah baris aturan (1-5) + mode lega/ringkas dihitung dari tinggi tersedia (`rulesLayoutFor`); baris aturan ringkas (ikon aksi, nama, ringkasan, saklar aktif) dan bisa diketuk; kartu Preset Cepat tetap di layar; tombol dasar "Tambah Aturan" dan "Semua Aturan".

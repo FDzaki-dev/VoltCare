@@ -9,15 +9,22 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import com.voltcare.app.AlarmActivity
 import com.voltcare.app.VoltCareApplication
 import com.voltcare.app.data.db.AppDatabase
 import com.voltcare.app.data.db.entity.RuleEntity
 import com.voltcare.app.service.BatteryMonitorService
 import com.voltcare.app.util.AlarmPlayer
+import com.voltcare.app.util.AlertEdgePolicy
 import com.voltcare.app.util.AlertEdgeStore
 import com.voltcare.app.util.BatteryUtils
 import com.voltcare.app.util.CrashLogger
@@ -25,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.util.concurrent.TimeUnit
 
 /**
  * Jaring pengaman TERAKHIR, INDEPENDEN dari lifecycle BatteryMonitorService.
@@ -122,18 +130,34 @@ import java.util.Calendar
  *   bagian JEJAK ALARM Laporan Debug, jadi terbukti/tidaknya alarm ini berjalan saat app tertutup.
  * - Bila `startForegroundService(ACTION_FIRE_ALARM)` ditolak sistem, alarm diputar langsung di proses receiver
  *   (lebih baik daripada diam), dan kegagalan dicatat ke buku kejadian.
+ *
+ * Batch 1.0.112 (permintaan user: alarm kebal dimatikan, walau device Doze/sleep): tiga lapis tambahan di jalur ini.
+ * (1) Jembatan CPU: wake lock berbatas 20 dtk diambil di awal [onReceive] dan SENGAJA tidak dilepas manual - setelah
+ *     `pending.finish()` wake lock milik AlarmManager dilepas, padahal service/AlarmPlayer baru mengambil wake lock sendiri
+ *     sesaat kemudian; di Doze/sleep jeda itu bisa membuat CPU tidur sebelum nada mulai.
+ * (2) Lanjutkan dering terputus: ping service tiap tick sudah memicu `AlarmPlayer.resumeIfInterrupted` (lihat
+ *     BatteryMonitorService.onStartCommand); bila ping ditolak sistem, receiver memanggilnya langsung.
+ * (3) Lapis kedua independen: [AlarmGuardWorker] (WorkManager 15 mnt, bertahan lintas boot/update) mengirim broadcast ke
+ *     receiver ini dgn [EXTRA_FROM_GUARD] -> jadwal setAlarmClock dipasang ulang + aturan dievaluasi walau seluruh rantai
+ *     AlarmManager putus. Tick dari penjaga TIDAK dihitung [AlertEdgeStore.chainTick] (jangan menutupi bukti rantai putus).
  */
 class AlarmCheckReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val appContext = context.applicationContext
+        val fromGuard = intent.getBooleanExtra(EXTRA_FROM_GUARD, false)
+        holdCpuBridge(appContext) // Batch 1.0.112: jembatan CPU Doze/sleep sampai service/AlarmPlayer ambil alih
         schedule(appContext) // reschedule dulu (one-shot, bukan repeating - wajib rantai ulang tiap fire)
-        ensureMonitorServiceAlive(appContext) // Batch 84: pulihkan notifikasi bar persisten kalau service mati
+        // Batch 84: pulihkan notifikasi bar persisten kalau service mati. Batch 1.0.112: TIDAK dari penjaga WorkManager
+        // (latar belakang tanpa pengecualian FGS = penolakan sistem tiap 15 mnt); tick setAlarmClock yang baru dipasang
+        // ulang di atas (maks 3 mnt) yang memulihkan service dgn pengecualian resmi.
+        if (!fromGuard) ensureMonitorServiceAlive(appContext)
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 try {
-                    AlertEdgeStore.chainTick(appContext)
+                    // Batch 1.0.112: tick dari penjaga WorkManager bukan detak rantai AlarmManager - jangan dihitung.
+                    if (fromGuard) noteGuardIfChainStale(appContext) else AlertEdgeStore.chainTick(appContext)
                 } catch (e: Exception) {
                     CrashLogger.logCaught(appContext, "AlarmCheckReceiver.chainTick", e)
                 }
@@ -162,6 +186,35 @@ class AlarmCheckReceiver : BroadcastReceiver() {
             // Fail-safe: gagal restart tidak boleh mengganggu evaluasi rule/alarm di bawah. Batch 1.0.22: simpan mentah.
             CrashLogger.logCaught(context, "AlarmCheckReceiver.ensureMonitorServiceAlive", e)
             AlertEdgeStore.note(context, "rcv", "GAGAL_START_SERVICE", "${e.javaClass.simpleName}: ${e.message}")
+            // Batch 1.0.112: ping ditolak -> jalur service tak berjalan; lanjutkan dering terputus langsung dari sini.
+            AlarmPlayer.resumeIfInterrupted(context, "rcv")
+        }
+    }
+
+    /** Batch 1.0.112: jejak "PENJAGA" hanya bila rantai memang basi (cegah buku kejadian 40 baris penuh tiap 15 mnt). */
+    private fun noteGuardIfChainStale(context: Context) {
+        val now = System.currentTimeMillis()
+        val last = AlertEdgeStore.readTrace(context).heartbeat?.lastMs ?: 0L
+        if (AlertEdgePolicy.isChainGap(last, now)) {
+            AlertEdgeStore.note(
+                context, "wrk", "PENJAGA",
+                "rantai basi ${(now - last) / 60_000L} mnt; WorkManager memasang ulang setAlarmClock + evaluasi aturan"
+            )
+        }
+    }
+
+    /**
+     * Batch 1.0.112: wake lock PARTIAL berbatas 20 dtk, tidak dilepas manual (timeout = pelepasan). Gagal tidak boleh
+     * mengganggu evaluasi alarm.
+     */
+    private fun holdCpuBridge(context: Context) {
+        try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            val lock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "VoltCare:AlarmChainBridge")
+            lock.setReferenceCounted(false)
+            lock.acquire(CPU_BRIDGE_MS)
+        } catch (e: Throwable) {
+            CrashLogger.logCaught(context, "AlarmCheckReceiver.holdCpuBridge", e)
         }
     }
 
@@ -308,6 +361,17 @@ class AlarmCheckReceiver : BroadcastReceiver() {
     companion object {
         private const val REQUEST_CODE = 9001
 
+        /** Batch 1.0.112: penanda broadcast dari [AlarmGuardWorker] (bukan tick rantai AlarmManager). */
+        const val EXTRA_FROM_GUARD = "extra_from_guard"
+
+        /** Batch 1.0.112: lama wake lock jembatan CPU di [onReceive] (cukup untuk start service + mulai nada). */
+        private const val CPU_BRIDGE_MS = 20_000L
+
+        /** Batch 1.0.112: dipanggil [AlarmGuardWorker] - broadcast eksplisit ke receiver ini dgn penanda penjaga. */
+        fun requestGuardCheck(context: Context) {
+            context.sendBroadcast(Intent(context, AlarmCheckReceiver::class.java).putExtra(EXTRA_FROM_GUARD, true))
+        }
+
         /** Sengaja SAMA dgn ALERT_NOTIF_BASE_ID di BatteryMonitorService.kt (duplikasi kecil
          *  disengaja, lihat KDoc class) - ID notifikasi identik per rule.id, jadi kalau service
          *  & safety net ini kebetulan fire beruntun, notifikasi saling menimpa (bukan menumpuk). */
@@ -385,6 +449,44 @@ class AlarmCheckReceiver : BroadcastReceiver() {
                 // Fail-safe. Batch 1.0.22: simpan mentah.
                 CrashLogger.logCaught(context, "AlarmCheckReceiver.schedule", e)
             }
+        }
+    }
+}
+
+/**
+ * Batch 1.0.112 (permintaan user: alarm kebal dimatikan, termasuk Doze/sleep): LAPIS KEDUA independen dari rantai
+ * AlarmManager. Rantai [AlarmCheckReceiver] (setAlarmClock, kebal Doze) bisa putus bila OEM membunuh proses di celah
+ * pemasangan update / `reclaim_process_start` (bukti Laporan Debug 2026-12-17) - dan tak ada yang menyalakannya lagi
+ * sampai app dibuka. WorkManager menyimpan pekerjaan periodik di DB-nya sendiri (bertahan lintas boot/update/proses mati)
+ * dan dijalankan JobScheduler; tiap 15 mnt (minimum WorkManager) ia memicu [AlarmCheckReceiver.requestGuardCheck]:
+ * jadwal setAlarmClock dipasang ulang, service dipulihkan, aturan dievaluasi, dering terputus dilanjutkan.
+ * Di Doze job ini ditunda ke jendela maintenance - ia pelengkap, BUKAN pengganti setAlarmClock. Batas platform: force-stop
+ * oleh user/pembersih OEM menghapus alarm DAN job sekaligus; baru pulih saat app dibuka.
+ */
+class AlarmGuardWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        try {
+            AlarmCheckReceiver.requestGuardCheck(applicationContext)
+        } catch (e: Throwable) {
+            // Fail-safe: jangan retry agresif (siklus 15 mnt berikutnya mencoba lagi); simpan mentah.
+            CrashLogger.logCaught(applicationContext, "AlarmGuardWorker.doWork", e)
+        }
+        return Result.success()
+    }
+
+    companion object {
+        private const val UNIQUE_WORK_NAME = "voltcare_alarm_guard"
+        private const val INTERVAL_MINUTES = 15L
+
+        /** KEEP: aman dipanggil tiap start service tanpa mengulang hitungan 15 mnt. */
+        fun schedule(context: Context) {
+            val request = PeriodicWorkRequestBuilder<AlarmGuardWorker>(INTERVAL_MINUTES, TimeUnit.MINUTES).build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                UNIQUE_WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
         }
     }
 }

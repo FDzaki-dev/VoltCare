@@ -4,6 +4,8 @@ import com.voltcare.app.util.AlarmHeartbeat
 import com.voltcare.app.util.AlarmTrace
 import com.voltcare.app.util.AlertEdgePolicy
 import com.voltcare.app.util.LogcatAnalyzer
+import com.voltcare.app.util.RingRecord
+import com.voltcare.app.util.RingResumePolicy
 import com.voltcare.app.util.Severity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,5 +113,59 @@ class AlarmEdgeTest {
         val hb = AlarmHeartbeat(ticks = 40, firstMs = now - 20 * hour, lastMs = now - 2 * hour, maxGapMs = 0L, maxGapAtMs = 0L, blindGaps = 0)
         val f = analyzeAlarm(trace(hb), now).findings.single { it.code.startsWith("ALARM_CHAIN") }
         assertEquals("ALARM_CHAIN_STALLED", f.code)
+    }
+
+    // ---- Batch 1.0.112: keputusan melanjutkan dering yang terputus (RingResumePolicy) ----
+
+    private fun ring(loop: Boolean, requestedAgo: Long, started: Boolean, attempts: Int = 1, now: Long = 50 * hour) =
+        RingRecord(
+            ruleId = 7L, soundUri = null, loop = loop, requestedAtMs = now - requestedAgo,
+            startedAtMs = if (started) now - requestedAgo + 1_000L else 0L, attempts = attempts
+        )
+
+    @Test
+    fun tanpaCatatanTidakDilanjutkan() {
+        assertFalse(RingResumePolicy.shouldResume(null, playingNow = false, nowMs = 50 * hour))
+    }
+
+    @Test
+    fun masihBerbunyiTidakDiulang() {
+        assertFalse(RingResumePolicy.shouldResume(ring(loop = true, requestedAgo = minute, started = true), playingNow = true, nowMs = 50 * hour))
+    }
+
+    @Test
+    fun prosesMatiSebelumSuaraMulaiDilanjutkan() {
+        // Klaim episode sudah persisten tetapi suara belum terbukti mulai (startedAt = 0): sekali-putar pun wajib diulang.
+        assertTrue(RingResumePolicy.shouldResume(ring(loop = false, requestedAgo = 2 * minute, started = false), playingNow = false, nowMs = 50 * hour))
+    }
+
+    @Test
+    fun nadaLoopTerputusDilanjutkan() {
+        assertTrue(RingResumePolicy.shouldResume(ring(loop = true, requestedAgo = 10 * minute, started = true), playingNow = false, nowMs = 50 * hour))
+    }
+
+    @Test
+    fun nadaSekaliPutarYangSudahMulaiDianggapSelesaiBukanTerputus() {
+        assertFalse(RingResumePolicy.shouldResume(ring(loop = false, requestedAgo = 3 * minute, started = true), playingNow = false, nowMs = 50 * hour))
+    }
+
+    @Test
+    fun batasWaktuResumeDihormati() {
+        val justInside = RingResumePolicy.MAX_RESUME_MS - 1
+        assertTrue(RingResumePolicy.shouldResume(ring(loop = true, requestedAgo = justInside, started = true), playingNow = false, nowMs = 50 * hour))
+        assertFalse(RingResumePolicy.shouldResume(ring(loop = true, requestedAgo = RingResumePolicy.MAX_RESUME_MS, started = true), playingNow = false, nowMs = 50 * hour))
+    }
+
+    @Test
+    fun percobaanBerlebihanDihentikan() {
+        val last = RingResumePolicy.MAX_ATTEMPTS - 1
+        assertTrue(RingResumePolicy.shouldResume(ring(loop = true, requestedAgo = minute, started = false, attempts = last), playingNow = false, nowMs = 50 * hour))
+        assertFalse(RingResumePolicy.shouldResume(ring(loop = true, requestedAgo = minute, started = false, attempts = RingResumePolicy.MAX_ATTEMPTS), playingNow = false, nowMs = 50 * hour))
+    }
+
+    @Test
+    fun jamMundurMembuatCatatanBasiTidakDilanjutkan() {
+        val future = RingRecord(7L, null, true, requestedAtMs = 60 * hour, startedAtMs = 0L, attempts = 1)
+        assertFalse(RingResumePolicy.shouldResume(future, playingNow = false, nowMs = 50 * hour))
     }
 }

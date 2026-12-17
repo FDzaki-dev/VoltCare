@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.core.content.edit
 import androidx.core.net.toUri
 
 /**
@@ -69,6 +70,14 @@ import androidx.core.net.toUri
  * tiap langkah resolusi punya fallback sendiri, dan exception yang tertangkap disimpan mentah lewat
  * [CrashLogger.logCaught] (sebelumnya hilang tanpa jejak). Wake lock juga dilepas bila [play] gagal sebelum
  * suara mulai (sebelumnya tertahan sampai timeout 5 menit).
+ *
+ * Batch 1.0.112 (permintaan user - "alarm reminder kebal dimatikan, walau device Doze/sleep"): pemutaran kini punya
+ * CATATAN PERSISTEN ([RingRecord], SharedPreferences) yang ditulis SEBELUM suara dimulai dan hanya dihapus oleh [stop]
+ * (tombol Matikan Alarm / AlarmActivity). Akar celah lama: status "sudah bunyi" disimpan persisten ([AlertEdgeStore.claim])
+ * tetapi status "sedang/akan berbunyi" hanya di memori - proses dimatikan OEM/sistem di antara klaim dan suara (atau di tengah
+ * nada loop) = alarm hilang untuk episode itu dan tak pernah diulang. Sekarang [resumeIfInterrupted] (dipanggil tiap
+ * `onStartCommand` service, tiap siklus monitor, dan jalur cadangan receiver/WorkManager) memutar ulang bila keputusan
+ * [RingResumePolicy] mengatakan terputus. Wake lock nada loop = batas resume (bukan 5 menit) agar CPU tak tidur di tengah dering.
  */
 object AlarmPlayer {
 
@@ -101,9 +110,26 @@ object AlarmPlayer {
      */
     @Synchronized
     fun play(context: Context, customSoundUri: String?, loop: Boolean = false, ruleId: Long = -1L) {
+        startPlayback(context, customSoundUri, loop, ruleId, System.currentTimeMillis(), 0)
+    }
+
+    /**
+     * Batch 1.0.112: inti pemutaran, dipakai [play] (dering baru) dan [resumeIfInterrupted] (dering terputus; [requestedAtMs]
+     * ASLI dipertahankan agar batas [RingResumePolicy.MAX_RESUME_MS] dihitung dari permintaan pertama). Catatan persisten
+     * ditulis SEBELUM suara apa pun - jika proses mati sesudah baris itu, dering tetap bisa dilanjutkan proses berikutnya.
+     */
+    private fun startPlayback(
+        context: Context,
+        customSoundUri: String?,
+        loop: Boolean,
+        ruleId: Long,
+        requestedAtMs: Long,
+        previousAttempts: Int
+    ) {
         try {
+            writeRecord(context, RingRecord(ruleId, customSoundUri, loop, requestedAtMs, 0L, previousAttempts + 1))
             stopInternal() // pastikan tidak ada ringtone lama yang masih diputar bersamaan
-            acquireWakeLock(context)
+            acquireWakeLock(context, loop)
             ensureAudibleAlarmVolume(context)
             val uri: Uri = resolveUri(context, customSoundUri)
             val ringtone = RingtoneManager.getRingtone(context, uri)
@@ -120,10 +146,51 @@ object AlarmPlayer {
             activeRingtone = ringtone
             activeRuleId = ruleId
             vibrate(context, loop)
+            markStarted(context)
         } catch (e: Throwable) {
             // Fail-safe, sesuai konvensi project: tidak pernah throw ke caller. Batch 1.0.22: simpan mentah (bukan ditelan).
             releaseWakeLock()
             CrashLogger.logCaught(context, "AlarmPlayer.play", e)
+        }
+    }
+
+    /** Batch 1.0.112: true bila ringtone proses ini sedang benar-benar berbunyi. */
+    @Synchronized
+    fun isPlaying(): Boolean = try {
+        activeRingtone?.isPlaying == true
+    } catch (e: Throwable) {
+        false
+    }
+
+    /**
+     * Batch 1.0.112: putar ulang dering yang TERPUTUS (proses dimatikan sebelum/di tengah suara) menurut [RingResumePolicy].
+     * Aman dipanggil sesering apa pun dari mana pun (murni baca prefs bila tak ada catatan). [source] = label buku kejadian
+     * ("svc"/"rcv"). Mengembalikan true bila pemutaran ulang dimulai. Dering sekali-putar yang sudah selesai sendiri
+     * dibersihkan, bukan diulang.
+     */
+    @Synchronized
+    fun resumeIfInterrupted(context: Context, source: String): Boolean {
+        return try {
+            val appContext = context.applicationContext
+            val record = readRecord(appContext) ?: return false
+            val now = System.currentTimeMillis()
+            val playing = isPlaying()
+            if (RingResumePolicy.shouldResume(record, playing, now)) {
+                AlertEdgeStore.note(
+                    appContext, source, "ALARM_DILANJUTKAN",
+                    "dering aturan ${record.ruleId} terputus (loop=${record.loop}, percobaan ke-${record.attempts + 1}); diputar ulang"
+                )
+                startPlayback(appContext, record.soundUri, record.loop, record.ruleId, record.requestedAtMs, record.attempts)
+                true
+            } else {
+                val expired = now - record.requestedAtMs >= RingResumePolicy.MAX_RESUME_MS || now < record.requestedAtMs
+                val finishedOnce = !playing && !record.loop && record.startedAtMs != 0L
+                if (expired || finishedOnce || record.attempts >= RingResumePolicy.MAX_ATTEMPTS) clearRecord(appContext)
+                false
+            }
+        } catch (e: Throwable) {
+            CrashLogger.logCaught(context, "AlarmPlayer.resumeIfInterrupted", e)
+            false
         }
     }
 
@@ -132,13 +199,16 @@ object AlarmPlayer {
      * Batch 89: [ruleId] opsional - kalau diisi (>= 0) DAN ada pemilik suara saat ini yang
      * BEDA rule (bukan -1L/tidak diketahui), panggilan ini di-skip total (rule ini bukan
      * pemilik suara yang sedang aktif, jangan matikan suara rule lain secara tidak sengaja).
-     * Dipanggil tanpa argumen (dari [play] sendiri, lewat [stopInternal]) = force-stop total
-     * tanpa syarat, dipakai internal sebelum mulai suara baru.
+     * Tanpa [ruleId] = force-stop total tanpa syarat. Batch 1.0.112: [context] wajib (catatan dering persisten dihapus dari
+     * proses mana pun); [play] memakai [stopInternal] yang TIDAK menghapus catatan.
      */
     @Synchronized
-    fun stop(ruleId: Long = -1L) {
-        if (ruleId >= 0 && activeRuleId >= 0 && ruleId != activeRuleId) return
+    fun stop(context: Context, ruleId: Long = -1L) {
+        // Batch 1.0.112: pemilik suara = pemilik di memori, atau (setelah proses dimulai ulang) pemilik di catatan persisten.
+        val owner = if (activeRuleId >= 0) activeRuleId else readRecord(context)?.ruleId ?: -1L
+        if (ruleId >= 0 && owner >= 0 && ruleId != owner) return
         stopInternal()
+        clearRecord(context) // dimatikan SENGAJA oleh user -> jangan pernah dilanjutkan lagi
     }
 
     private fun stopInternal() {
@@ -154,12 +224,60 @@ object AlarmPlayer {
         releaseWakeLock()
     }
 
-    private fun acquireWakeLock(context: Context) {
+    // ---- Batch 1.0.112: catatan dering persisten (SharedPreferences; proses tunggal, `@Synchronized` di pemanggil) ----
+
+    private const val RING_PREFS = "voltcare_alarm_ring"
+    private const val K_RULE = "rule"
+    private const val K_URI = "uri"
+    private const val K_LOOP = "loop"
+    private const val K_REQUESTED = "requested_at"
+    private const val K_STARTED = "started_at"
+    private const val K_ATTEMPTS = "attempts"
+
+    private fun ringPrefs(context: Context) =
+        context.applicationContext.getSharedPreferences(RING_PREFS, Context.MODE_PRIVATE)
+
+    private fun readRecord(context: Context): RingRecord? {
+        val p = ringPrefs(context)
+        val requestedAt = p.getLong(K_REQUESTED, 0L)
+        if (requestedAt == 0L) return null
+        return RingRecord(
+            ruleId = p.getLong(K_RULE, -1L),
+            soundUri = p.getString(K_URI, null),
+            loop = p.getBoolean(K_LOOP, false),
+            requestedAtMs = requestedAt,
+            startedAtMs = p.getLong(K_STARTED, 0L),
+            attempts = p.getInt(K_ATTEMPTS, 0)
+        )
+    }
+
+    /** `commit` sinkron (berkas kecil): catatan HARUS sudah di disk sebelum suara dimulai, itulah gunanya. */
+    private fun writeRecord(context: Context, record: RingRecord) {
+        ringPrefs(context).edit(commit = true) {
+            putLong(K_RULE, record.ruleId)
+            if (record.soundUri == null) remove(K_URI) else putString(K_URI, record.soundUri)
+            putBoolean(K_LOOP, record.loop)
+            putLong(K_REQUESTED, record.requestedAtMs)
+            putLong(K_STARTED, record.startedAtMs)
+            putInt(K_ATTEMPTS, record.attempts)
+        }
+    }
+
+    private fun markStarted(context: Context) {
+        ringPrefs(context).edit(commit = true) { putLong(K_STARTED, System.currentTimeMillis()) }
+    }
+
+    private fun clearRecord(context: Context) {
+        ringPrefs(context).edit(commit = true) { clear() }
+    }
+
+    private fun acquireWakeLock(context: Context, loop: Boolean) {
         try {
             val pm = context.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
             val lock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "VoltCare:AlarmWakeLock")
             lock.setReferenceCounted(false)
-            lock.acquire(WAKE_LOCK_TIMEOUT_MS)
+            // Batch 1.0.112: nada loop tidak selesai sendiri -> wake lock sepanjang batas resume (bukan 5 mnt) agar CPU tak tidur di tengah dering.
+            lock.acquire(if (loop) RingResumePolicy.MAX_RESUME_MS else WAKE_LOCK_TIMEOUT_MS)
             wakeLock = lock
         } catch (e: Throwable) {
             // Fail-safe: gagal acquire wake lock tidak boleh gagalkan alarm secara total.
@@ -257,5 +375,38 @@ object AlarmPlayer {
         } finally {
             activeVibrator = null
         }
+    }
+}
+
+/**
+ * Batch 1.0.112: catatan persisten satu dering alarm. [startedAtMs] 0 = permintaan dicatat tetapi suara BELUM terbukti
+ * mulai (proses mati / gagal sebelum `Ringtone.play()`); [attempts] = jumlah percobaan memutar (pagar anti-loop gagal).
+ */
+data class RingRecord(
+    val ruleId: Long,
+    val soundUri: String?,
+    val loop: Boolean,
+    val requestedAtMs: Long,
+    val startedAtMs: Long,
+    val attempts: Int
+)
+
+/**
+ * Keputusan murni (tanpa Android, bisa diuji JVM): perlukah dering yang tercatat diputar ulang.
+ * - Sedang berbunyi di proses ini -> tidak.
+ * - Lewat [MAX_RESUME_MS] sejak diminta -> tidak (alarm basi; user dianggap sudah tahu).
+ * - Percobaan >= [MAX_ATTEMPTS] -> tidak (nada rusak jangan diulang selamanya tiap menit).
+ * - Nada loop -> ya (tak pernah selesai sendiri; hanya [AlarmPlayer.stop] yang mengakhiri).
+ * - Nada sekali putar -> ya HANYA bila suara belum pernah terbukti mulai (selesai sendiri bukan "terputus").
+ */
+object RingResumePolicy {
+    const val MAX_RESUME_MS = 30 * 60 * 1000L
+    const val MAX_ATTEMPTS = 6
+
+    fun shouldResume(record: RingRecord?, playingNow: Boolean, nowMs: Long): Boolean {
+        if (record == null || playingNow) return false
+        if (nowMs - record.requestedAtMs >= MAX_RESUME_MS || nowMs < record.requestedAtMs) return false
+        if (record.attempts >= MAX_ATTEMPTS) return false
+        return record.loop || record.startedAtMs == 0L
     }
 }

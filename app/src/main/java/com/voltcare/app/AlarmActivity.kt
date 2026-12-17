@@ -108,7 +108,7 @@ class AlarmActivity : ComponentActivity() {
 
     private fun dismissAlarm() {
         try {
-            AlarmPlayer.stop(ruleId)
+            AlarmPlayer.stop(applicationContext, ruleId)
             if (ruleId >= 0) {
                 getSystemService(NotificationManager::class.java)
                     ?.cancel(ALERT_NOTIF_BASE_ID + ruleId.toInt())
