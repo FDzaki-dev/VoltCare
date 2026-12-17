@@ -17,7 +17,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,8 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.voltcare.app.ui.components.SheetPager
 import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcDivider
+import com.voltcare.app.ui.components.VcSheet
 import com.voltcare.app.ui.components.VcToggleRow
 import com.voltcare.app.ui.screens.history.HistorySegmented
 import com.voltcare.app.util.AppUsageInfo
@@ -84,10 +85,9 @@ internal fun DrainSheet(data: DrainSheetData, actions: DrainSheetActions) {
     var page by rememberSaveable { mutableIntStateOf(0) }
     val selected = data.apps.firstOrNull { it.packageName == data.selectedPackage }
 
-    ModalBottomSheet(
+    VcSheet(
         onDismissRequest = actions.onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
@@ -174,19 +174,7 @@ private fun ListPane(data: DrainSheetData, actions: DrainSheetActions, page: Int
                 )
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = { onPage(current - 1) }, enabled = current > 0) { Text("Sebelumnya") }
-            Text(
-                text = "Hal. ${current + 1} dari $pages",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            TextButton(onClick = { onPage(current + 1) }, enabled = current < pages - 1) { Text("Berikutnya") }
-        }
+        SheetPager(current = current, pages = pages, onPage = onPage)
     }
 }
 

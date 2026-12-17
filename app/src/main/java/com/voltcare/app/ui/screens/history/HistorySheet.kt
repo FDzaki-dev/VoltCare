@@ -23,7 +23,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcDivider
 import com.voltcare.app.ui.components.VcIconBadge
+import com.voltcare.app.ui.components.VcSheet
 import com.voltcare.app.ui.components.vcStatusColor
 import com.voltcare.app.ui.components.vcTextTint
 import com.voltcare.app.ui.theme.KleinShapeKind
@@ -74,10 +74,9 @@ internal fun HistorySheet(
     val healthColor = vcStatusColor(state.healthStatusLabel)
     val tempColor = vcStatusColor(state.tempStatusLabel)
 
-    ModalBottomSheet(
+    VcSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier

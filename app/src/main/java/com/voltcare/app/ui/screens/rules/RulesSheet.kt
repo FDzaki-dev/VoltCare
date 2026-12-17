@@ -32,7 +32,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -59,8 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import com.voltcare.app.data.db.entity.RuleEntity
+import com.voltcare.app.ui.components.SheetPager
 import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcIconBadge
+import com.voltcare.app.ui.components.VcSheet
 import com.voltcare.app.ui.components.vcTextTint
 import com.voltcare.app.ui.screens.history.HistorySegmented
 import com.voltcare.app.ui.theme.VcAmber
@@ -120,10 +121,9 @@ internal fun RulesSheet(data: RulesSheetData, actions: RulesSheetActions) {
     var page by rememberSaveable { mutableIntStateOf(0) }
     val selected = data.rules.firstOrNull { it.id == data.selectedRuleId }
 
-    ModalBottomSheet(
+    VcSheet(
         onDismissRequest = actions.onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
@@ -172,25 +172,58 @@ private fun RuleListPane(data: RulesSheetData, actions: RulesSheetActions, page:
         val current = page.coerceIn(0, pages - 1)
         data.rules.drop(current * SHEET_PAGE_SIZE).take(SHEET_PAGE_SIZE).forEach { rule ->
             key(rule.id) {
-                RuleRow(
+                SheetRuleRow(
                     rule = rule,
                     onToggle = { enabled -> actions.onToggle(rule, enabled) },
                     onClick = { actions.onView(RULES_VIEW_DETAIL, rule.id) }
                 )
             }
         }
+        SheetPager(current = current, pages = pages, onPage = onPage)
+    }
+}
+
+/**
+ * Baris aturan untuk daftar di lembar: sama dgn [RuleRow] tetapi nama dan ringkasan boleh 2 baris, jadi "Alarm Batas Charge ..." /
+ * "Persen di bawah 54% • ..." tidak lagi terpotong titik-titik (di lembar ada ruang vertikal; layar utama tetap 1 baris).
+ */
+@Composable
+private fun SheetRuleRow(rule: RuleEntity, onToggle: (Boolean) -> Unit, onClick: () -> Unit) {
+    val isAlarm = RuleAction.fromStored(rule.actionType) == RuleAction.ALARM
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    VcCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = { onPage(current - 1) }, enabled = current > 0) { Text("Sebelumnya") }
-            Text(
-                text = "Hal. ${current + 1} dari $pages",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            VcIconBadge(
+                icon = if (isAlarm) Icons.Filled.NotificationsActive else Icons.Filled.Notifications,
+                tint = if (rule.isEnabled && isAlarm) VcAmber else muted
             )
-            TextButton(onClick = { onPage(current + 1) }, enabled = current < pages - 1) { Text("Berikutnya") }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .alpha(if (rule.isEnabled) 1f else 0.55f)
+            ) {
+                Text(
+                    rule.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    ruleSummary(rule),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Switch(checked = rule.isEnabled, onCheckedChange = onToggle)
         }
     }
 }
