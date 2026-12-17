@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.123] - 2026-12-17
+### Fixed
+- Lembar bawah (`VcSheet`, semua tab): buka/tutup kini FADE in/out (alpha 260/200 ms), bukan meluncur/menyusut ke bawah; scrim ikut memudar. Tarik ke bawah tetap menutup (lembar mengikuti jari lalu memudar; batal = kembali ke posisi).
+- Tombol Phosphor (`PhosphorButton`, mis. Tambah/Semua di tab Aturan): depth 3D kini merespons SEKETIKA saat disentuh. Sebab: `collectIsPressedAsState` + `clickable` menunda status tekan ~100 ms di dalam pager tab, jadi ketukan cepat langsung membuka lembar tanpa kondisi tekan tergambar. Diganti pelacak sentuhan sendiri (sama seperti `PhosphorCard`) + visual tekan ditahan 90 ms setelah jari diangkat.
+### Note
+- NOT VERIFIED: kompilasi/CI dan tampilan di perangkat (rasa fade, tahan tekan 90 ms).
+
 ## [v1.0.58-batch1.0.122] - 2026-12-17
 ### Fixed
 - Layar Dashboard bebas ellipsis/riak/asimetri: baris pintu lembar (`SheetEntryCard`) tanpa `TextOverflow.Ellipsis` - judul saran boleh 2 baris, keterangan diperpendek ("Ketuk untuk saran & aksi", "Tes Baterai & Kalibrasi"), tinggi baris 60 -> 84 dp dan anggaran layar (`DASH_FIXED_*`) +24 dp (cincin hero sedikit mengecil); ikon Pengaturan di header tanpa riak M3 (ditekan = lingkaran tipis seketika); "Menunggu data baterai pertama..." jadi tanpa titik-titik.

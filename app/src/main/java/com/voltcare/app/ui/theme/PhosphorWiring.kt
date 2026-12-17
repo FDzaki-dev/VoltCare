@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -25,6 +24,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +67,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.set
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlinx.coroutines.delay
 
 /**
  * Batch 1.0.91 (tema Phosphor CRT, FASE 2/2 = wiring) + Batch 1.0.93 (perbaikan keluhan "dekorasi hampa; jangan disamakan dengan Klein,
@@ -432,6 +433,9 @@ private fun Modifier.phosphorPressBevel(state: PhosphorPressState): Modifier = d
 }
 
 private const val CARD_PRESS_BEVEL_DP = 2.5f
+
+/** Tahan tampilan tekan tombol setelah jari diangkat (ms), agar ketukan cepat tetap terlihat menekan. */
+private const val BUTTON_PRESS_HOLD_MS = 90L
 private const val CARD_PRESS_WASH_ALPHA = 0.45f
 
 /** Penanda "panel ringan" untuk subpohon (dipasang `VcSheet`): kartu Phosphor di dalamnya memakai [phosphorPanelLite]. */
@@ -661,17 +665,37 @@ internal fun PhosphorButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val active = pressed && enabled
+    // Batch 1.0.123: depth 3D tombol berubah SEKETIKA di sentuhan awal. `collectIsPressedAsState` + `clickable` ditunda ~100 ms di dalam
+    // pager tab, sehingga ketukan cepat (yang langsung membuka lembar) tak sempat menggambar kondisi tekan. Pelacak sendiri (tanpa
+    // mengonsumsi sentuhan, sama seperti PhosphorCard) + tahan visual minimal [BUTTON_PRESS_HOLD_MS] setelah jari diangkat.
+    val pressState = remember { PhosphorPressState() }
+    var held by remember { mutableStateOf(false) }
+    val touching = pressState.pressed
+    LaunchedEffect(touching) {
+        if (touching) {
+            held = true
+        } else if (held) {
+            delay(BUTTON_PRESS_HOLD_MS)
+            held = false
+        }
+    }
+    val active = (touching || held) && enabled
     val alpha = if (enabled) 1f else PhosphorButtonSpec.DISABLED_ALPHA
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = PhosphorButtonSpec.MIN_HEIGHT_DP.dp)
             .phosphorButtonFace(active)
             .clip(PhosphorShapes.Control)
+            .pointerInput(pressState) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    pressState.pressed = true
+                    waitForUpOrCancellation()
+                    pressState.pressed = false
+                }
+            }
             .clickable(
-                interactionSource = interaction,
+                interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,

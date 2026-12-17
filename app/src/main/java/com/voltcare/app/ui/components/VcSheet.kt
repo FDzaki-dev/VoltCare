@@ -38,11 +38,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,12 +58,13 @@ import com.voltcare.app.ui.theme.LocalPhosphorLite
 import kotlinx.coroutines.launch
 
 /**
- * Keadaan lembar: [progress] 0 = tersembunyi, 1 = terbuka penuh. Dipegang pemanggil (perlu `hide()` utk aksi yg menutup lembar dulu).
- * Satu [Animatable] dipakai buka, tutup, DAN geser jari, jadi tidak ada dua sumber posisi yang bisa berebut.
+ * Keadaan lembar: [progress] 0 = tersembunyi, 1 = terbuka penuh (dipakai sebagai alpha: fade in/out). Dipegang pemanggil (perlu `hide()`
+ * utk aksi yg menutup lembar dulu). [dragY] = offset tarik jari ke bawah (px, >= 0), terpisah dari [progress] agar fade tidak bergeser.
  */
 @Stable
 internal class VcSheetState {
     internal val progress = Animatable(0f)
+    internal val dragY = Animatable(0f)
 
     suspend fun show() {
         progress.animateTo(1f, tween(durationMillis = OPEN_MS, easing = SheetEase))
@@ -84,12 +82,12 @@ internal fun rememberVcSheetState(): VcSheetState = remember { VcSheetState() }
  * Batch 1.0.106: lembar bawah BERSAMA 4 tab, dibuat sendiri (menggantikan `ModalBottomSheet` M3 yang membuat lembar hanya setinggi
  * isi = "setengah layar" dan menggeser lewat fase layout). Perubahan:
  * - TERBUKA PENUH: lembar mengisi layar dari bawah bilah status sampai dasar (sisa tinggi kosong, isi tetap tanpa scroll);
- * - MULUS (gaya iOS): geser HANYA lewat `graphicsLayer` (fase gambar, tanpa ukur ulang), kurva `cubic-bezier(0.32,0.72,0,1)`, dan
- *   animasi baru dimulai SETELAH dua bingkai pertama (komposisi + ukur + gambar perdana isi tidak memakan durasi animasi, jadi
- *   tidak ada "diam lalu lompat"); selama dua bingkai itu isi digambar pada alpha ~0 supaya lapisan luar-layar sudah terbentuk
- *   sebelum terlihat (HWUI tidak menggambar simpul di luar layar);
- * - isi digambar ke lapisan [CompositingStrategy.Offscreen]: selama bergeser GPU hanya menggeser satu tekstur;
- * - jendela Dialog tanpa redup bawaan (scrim digambar sendiri, alpha mengikuti posisi), tarik ke bawah / ketuk scrim / Back = tutup.
+ * - Batch 1.0.123: buka/tutup = FADE in/out (alpha lewat `graphicsLayer`, fase gambar tanpa ukur ulang), BUKAN menyusut/meluncur ke bawah;
+ *   animasi baru dimulai SETELAH [WARMUP_FRAMES] bingkai pertama (komposisi + ukur + gambar perdana isi tidak memakan durasi animasi);
+ *   selama itu isi digambar pada alpha ~0 supaya lapisan luar-layar sudah terbentuk (HWUI tidak menggambar simpul beralpha 0);
+ * - isi digambar ke lapisan [CompositingStrategy.Offscreen]: alpha diterapkan pada satu tekstur, bukan per-anak;
+ * - jendela Dialog tanpa redup bawaan (scrim digambar sendiri, alpha mengikuti progres), ketuk scrim / Back = tutup;
+ * - tarik ke bawah tetap menutup: lembar mengikuti jari (offset terpisah), lepas melewati ambang = fade-out dari posisi itu.
  * Isi dan logika tiap lembar TIDAK berubah.
  */
 @Composable
@@ -99,7 +97,6 @@ internal fun VcSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var ready by remember { mutableStateOf(false) }
     val dismiss: () -> Unit = {
         scope.launch {
             sheetState.hide()
@@ -108,7 +105,6 @@ internal fun VcSheet(
     }
     LaunchedEffect(Unit) {
         repeat(WARMUP_FRAMES) { withFrameNanos { } }
-        ready = true
         sheetState.show()
     }
     Dialog(
@@ -117,14 +113,13 @@ internal fun VcSheet(
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f) }
-        SheetLayers(sheetState = sheetState, ready = ready, dismiss = dismiss, content = content)
+        SheetLayers(sheetState = sheetState, dismiss = dismiss, content = content)
     }
 }
 
 @Composable
 private fun SheetLayers(
     sheetState: VcSheetState,
-    ready: Boolean,
     dismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -136,14 +131,14 @@ private fun SheetLayers(
         val heightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
         val dragState = rememberDraggableState { delta ->
             scope.launch {
-                sheetState.progress.snapTo((sheetState.progress.value - delta / heightPx).coerceIn(0f, 1f))
+                sheetState.dragY.snapTo((sheetState.dragY.value + delta).coerceIn(0f, heightPx))
             }
         }
-        // Scrim: alpha mengikuti posisi lembar (dibaca di fase gambar).
+        // Scrim: alpha mengikuti progres fade + tarikan jari (dibaca di fase gambar).
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = SHEET_SCRIM_ALPHA * sheetState.progress.value }
+                .graphicsLayer { alpha = SHEET_SCRIM_ALPHA * sheetState.progress.value * dragFade(sheetState.dragY.value, heightPx) }
                 .background(Color.Black)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -161,22 +156,19 @@ private fun SheetLayers(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        if (ready) {
-                            translationY = (1f - sheetState.progress.value) * heightPx
-                        } else {
-                            alpha = WARMUP_ALPHA
-                        }
+                        // Fade: alpha = progres (0 sebelum animasi mulai); lantai WARMUP_ALPHA menjaga simpul tetap digambar selama pemanasan.
+                        alpha = maxOf(sheetState.progress.value * dragFade(sheetState.dragY.value, heightPx), WARMUP_ALPHA)
+                        translationY = sheetState.dragY.value
                     }
                     .draggable(
                         state = dragState,
                         orientation = Orientation.Vertical,
                         onDragStopped = { velocity ->
                             scope.launch {
-                                if (velocity > FLING_DISMISS_PX_S || sheetState.progress.value < DRAG_DISMISS_BELOW) {
-                                    sheetState.hide()
+                                if (velocity > FLING_DISMISS_PX_S || sheetState.dragY.value > heightPx * DRAG_DISMISS_FRACTION) {
                                     dismiss()
                                 } else {
-                                    sheetState.show()
+                                    sheetState.dragY.animateTo(0f, tween(durationMillis = SNAP_BACK_MS, easing = SheetEase))
                                 }
                             }
                         }
@@ -254,19 +246,23 @@ private const val SHEET_TOP_GAP_DP = 8
 /** Kegelapan scrim di belakang lembar saat terbuka penuh. */
 private const val SHEET_SCRIM_ALPHA = 0.6f
 
-/** Alpha selama dua bingkai pemanasan (hampir 0 tapi bukan 0, agar simpul tetap digambar dan lapisan luar-layar terbentuk). */
+/** Alpha minimum (hampir 0 tapi bukan 0, agar simpul tetap digambar dan lapisan luar-layar terbentuk selama pemanasan). */
 private const val WARMUP_ALPHA = 0.004f
 
 /** Bingkai pemanasan sebelum animasi mulai: komposisi + ukur + gambar perdana (bayangan, shader, bitmap) selesai dulu. */
 private const val WARMUP_FRAMES = 4
 
-/** Durasi buka/tutup (ms). */
-private const val OPEN_MS = 420
-private const val CLOSE_MS = 300
+/** Durasi fade in/out (ms) dan kembali-ke-posisi setelah tarikan dibatalkan. */
+private const val OPEN_MS = 260
+private const val CLOSE_MS = 200
+private const val SNAP_BACK_MS = 180
 
-/** Tutup bila dilepas dgn kecepatan turun > ini (px/dtk) atau lembar sudah turun di bawah 75%. */
+/** Tutup bila dilepas dgn kecepatan turun > ini (px/dtk) atau lembar sudah ditarik lebih dari 25% tinggi. */
 private const val FLING_DISMISS_PX_S = 1500f
-private const val DRAG_DISMISS_BELOW = 0.75f
+private const val DRAG_DISMISS_FRACTION = 0.25f
 
-/** Kurva iOS (cubic-bezier 0.32, 0.72, 0, 1): start cepat, mendarat lembut. */
-private val SheetEase = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+/** Kurva standar (cubic-bezier 0.4, 0, 0.2, 1): mulai lembut, mendarat lembut; cocok untuk fade. */
+private val SheetEase = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+
+/** Pengali alpha dari tarikan jari: 1 saat diam, memudar sampai 0 di tarikan sepanjang layar. */
+private fun dragFade(dragY: Float, heightPx: Float): Float = 1f - (dragY / heightPx).coerceIn(0f, 1f)
