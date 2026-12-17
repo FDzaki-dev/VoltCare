@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import com.voltcare.app.data.db.entity.RuleEntity
+import com.voltcare.app.ui.components.SheetPaneFade
 import com.voltcare.app.ui.components.SheetPager
 import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcIconBadge
@@ -433,174 +434,176 @@ private fun RuleEditor(existing: RuleEntity?, onCancel: () -> Unit, onSave: Rule
         onSelect = { pane = it }
     )
 
-    if (pane == 0) {
-        OutlinedTextField(
-            value = label,
-            onValueChange = { label = it.take(RULE_LABEL_MAX_CHARS) },
-            label = { Text("Nama aturan") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        ExposedDropdownMenuBox(
-            expanded = conditionMenuOpen,
-            onExpandedChange = { conditionMenuOpen = it }
-        ) {
+    SheetPaneFade(pane) { shown ->
+        if (shown == 0) {
             OutlinedTextField(
-                value = condition.label,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Kondisi") },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = conditionMenuOpen) },
-                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                value = label,
+                onValueChange = { label = it.take(RULE_LABEL_MAX_CHARS) },
+                label = { Text("Nama aturan") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
             )
-            DropdownMenu(
+
+            ExposedDropdownMenuBox(
                 expanded = conditionMenuOpen,
-                onDismissRequest = { conditionMenuOpen = false }
+                onExpandedChange = { conditionMenuOpen = it }
             ) {
-                RuleCondition.entries.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option.label) },
-                        onClick = { condition = option; conditionMenuOpen = false }
-                    )
-                }
-            }
-        }
-
-        OutlinedTextField(
-            value = valueText,
-            onValueChange = { valueText = it },
-            label = { Text("Nilai ambang (${condition.unit})") },
-            singleLine = true,
-            isError = valueText.isNotEmpty() && parsedValue == null,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Hanya saat charging")
-            Switch(checked = requireCharging, onCheckedChange = { requireCharging = it })
-        }
-        // Fix (Batch 63): peringatan eksplisit untuk kombinasi kontradiktif yang jadi
-        // root cause "alarm gak ke-trigger walaupun ambang batas terpenuhi" - baterai
-        // lemah SAAT charging nyaris tidak pernah terjadi bersamaan.
-        if (condition == RuleCondition.PERCENT_BELOW && requireCharging) {
-            Text(
-                "⚠ Kombinasi ini nyaris tidak pernah terpenuhi: baterai jarang \"lemah\" " +
-                    "SAAT sedang di-charge. Matikan switch di atas kalau aturan ini untuk " +
-                    "peringatan baterai lemah biasa (tidak charging).",
-                style = MaterialTheme.typography.bodySmall,
-                color = VcAmber
-            )
-        }
-    } else {
-        ExposedDropdownMenuBox(
-            expanded = actionMenuOpen,
-            onExpandedChange = { actionMenuOpen = it }
-        ) {
-            OutlinedTextField(
-                value = action.label,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Aksi") },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = actionMenuOpen) },
-                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
-            )
-            DropdownMenu(
-                expanded = actionMenuOpen,
-                onDismissRequest = { actionMenuOpen = false }
-            ) {
-                RuleAction.entries.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option.label) },
-                        onClick = { action = option; actionMenuOpen = false }
-                    )
-                }
-            }
-        }
-
-        if (action == RuleAction.ALARM) {
-            RulesActionButton(
-                modifier = Modifier.fillMaxWidth(),
-                style = RulesButtonStyle.TEXT,
-                onClick = {
-                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                        alarmSoundUri?.let { putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, it.toUri()) }
-                    }
-                    ringtonePickerLauncher.launch(intent)
-                }
-            ) {
-                Text(
-                    if (alarmSoundUri == null) "Pilih Nada Alarm (default sistem)"
-                    else "Nada Alarm: ${alarmSoundTitle ?: "Custom"} ✓",
-                    modifier = Modifier.fillMaxWidth()
+                OutlinedTextField(
+                    value = condition.label,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Kondisi") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = conditionMenuOpen) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
                 )
+                DropdownMenu(
+                    expanded = conditionMenuOpen,
+                    onDismissRequest = { conditionMenuOpen = false }
+                ) {
+                    RuleCondition.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            onClick = { condition = option; conditionMenuOpen = false }
+                        )
+                    }
+                }
             }
+
+            OutlinedTextField(
+                value = valueText,
+                onValueChange = { valueText = it },
+                label = { Text("Nilai ambang (${condition.unit})") },
+                singleLine = true,
+                isError = valueText.isNotEmpty() && parsedValue == null,
+                modifier = Modifier.fillMaxWidth()
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Batch 76: Text tanpa weight() diukur pakai lebar penuh Row duluan saat
-                // wrap 2 baris -> Switch kedorong keluar border kanan (screenshot user).
-                // weight(1f) reservasi sisa lebar buat Switch dulu, baru Text wrap sisanya.
-                Text("Ulangi terus sampai dimatikan manual", modifier = Modifier.weight(1f))
-                Switch(checked = alarmLoop, onCheckedChange = { alarmLoop = it })
+                Text("Hanya saat charging")
+                Switch(checked = requireCharging, onCheckedChange = { requireCharging = it })
             }
-            Text("Hari Aktif")
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+            // Fix (Batch 63): peringatan eksplisit untuk kombinasi kontradiktif yang jadi
+            // root cause "alarm gak ke-trigger walaupun ambang batas terpenuhi" - baterai
+            // lemah SAAT charging nyaris tidak pernah terjadi bersamaan.
+            if (condition == RuleCondition.PERCENT_BELOW && requireCharging) {
+                Text(
+                    "⚠ Kombinasi ini nyaris tidak pernah terpenuhi: baterai jarang \"lemah\" " +
+                        "SAAT sedang di-charge. Matikan switch di atas kalau aturan ini untuk " +
+                        "peringatan baterai lemah biasa (tidak charging).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VcAmber
+                )
+            }
+        } else {
+            ExposedDropdownMenuBox(
+                expanded = actionMenuOpen,
+                onExpandedChange = { actionMenuOpen = it }
             ) {
-                dayShortLabels().forEach { (value, dayLabel) ->
-                    val selectedDay = activeDaySet.contains(value)
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (selectedDay) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            )
-                            .clickable {
-                                activeDaySet =
-                                    if (selectedDay) activeDaySet - value else activeDaySet + value
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            dayLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (selectedDay) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onSurfaceVariant
+                OutlinedTextField(
+                    value = action.label,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Aksi") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = actionMenuOpen) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                )
+                DropdownMenu(
+                    expanded = actionMenuOpen,
+                    onDismissRequest = { actionMenuOpen = false }
+                ) {
+                    RuleAction.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            onClick = { action = option; actionMenuOpen = false }
                         )
                     }
                 }
             }
-            // Batch 77: circle hari doang gak ada feedback rangkuman -> user bingung
-            // status "beneran kesimpen" apa belum, apalagi kalau semua di-nonaktifin
-            // (silently fallback ke semua hari pas save, tanpa user sadar).
-            val dayNameMap = mapOf(
-                "1" to "Minggu", "2" to "Senin", "3" to "Selasa", "4" to "Rabu",
-                "5" to "Kamis", "6" to "Jumat", "7" to "Sabtu"
-            )
-            val daysSummary = when {
-                activeDaySet.size == 7 -> "Aktif setiap hari"
-                activeDaySet.isEmpty() -> "⚠️ Belum ada hari dipilih - otomatis di-set ke SEMUA hari saat disimpan"
-                else -> "Aktif: " + activeDaySet.sorted().joinToString(", ") { dayNameMap[it] ?: it }
+
+            if (action == RuleAction.ALARM) {
+                RulesActionButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    style = RulesButtonStyle.TEXT,
+                    onClick = {
+                        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                            alarmSoundUri?.let { putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, it.toUri()) }
+                        }
+                        ringtonePickerLauncher.launch(intent)
+                    }
+                ) {
+                    Text(
+                        if (alarmSoundUri == null) "Pilih Nada Alarm (default sistem)"
+                        else "Nada Alarm: ${alarmSoundTitle ?: "Custom"} ✓",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Batch 76: Text tanpa weight() diukur pakai lebar penuh Row duluan saat
+                    // wrap 2 baris -> Switch kedorong keluar border kanan (screenshot user).
+                    // weight(1f) reservasi sisa lebar buat Switch dulu, baru Text wrap sisanya.
+                    Text("Ulangi terus sampai dimatikan manual", modifier = Modifier.weight(1f))
+                    Switch(checked = alarmLoop, onCheckedChange = { alarmLoop = it })
+                }
+                Text("Hari Aktif")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    dayShortLabels().forEach { (value, dayLabel) ->
+                        val selectedDay = activeDaySet.contains(value)
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (selectedDay) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                .clickable {
+                                    activeDaySet =
+                                        if (selectedDay) activeDaySet - value else activeDaySet + value
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                dayLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selectedDay) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                // Batch 77: circle hari doang gak ada feedback rangkuman -> user bingung
+                // status "beneran kesimpen" apa belum, apalagi kalau semua di-nonaktifin
+                // (silently fallback ke semua hari pas save, tanpa user sadar).
+                val dayNameMap = mapOf(
+                    "1" to "Minggu", "2" to "Senin", "3" to "Selasa", "4" to "Rabu",
+                    "5" to "Kamis", "6" to "Jumat", "7" to "Sabtu"
+                )
+                val daysSummary = when {
+                    activeDaySet.size == 7 -> "Aktif setiap hari"
+                    activeDaySet.isEmpty() -> "⚠️ Belum ada hari dipilih - otomatis di-set ke SEMUA hari saat disimpan"
+                    else -> "Aktif: " + activeDaySet.sorted().joinToString(", ") { dayNameMap[it] ?: it }
+                }
+                Text(
+                    daysSummary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (activeDaySet.isEmpty()) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Text(
-                daysSummary,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (activeDaySet.isEmpty()) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

@@ -39,8 +39,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -111,6 +114,37 @@ internal class SheetPaneRegistry {
         val target = SheetPaneMath.target(index, count, totalDx, thresholdPx) ?: return false
         select(target)
         return true
+    }
+}
+
+/**
+ * Batch 1.0.139: peralihan panel = FADE (selaras animasi lembar: fade in/out, bukan geser). Isi lama memudar keluar ([PANE_FADE_OUT_MS]),
+ * panel diganti saat alpha 0, isi baru memudar masuk ([PANE_FADE_IN_MS]). Berurutan (hanya SATU panel tersusun pada satu waktu, tidak
+ * dua sekaligus seperti `Crossfade`) supaya murah di GPU Phosphor. Alpha lewat `graphicsLayer` (fase gambar, tanpa ukur ulang) pada lapisan
+ * Offscreen. [pane] = panel terpilih (pil berganti seketika); [content] menerima panel yang sedang TAMPIL. Ganti cepat berulang aman:
+ * efek baru memudar dari alpha saat itu, dan kembali ke panel semula tetap memulihkan alpha penuh.
+ */
+@Composable
+internal fun SheetPaneFade(pane: Int, content: @Composable (Int) -> Unit) {
+    var shown by remember { mutableIntStateOf(pane) }
+    val alpha = remember { Animatable(1f) }
+    LaunchedEffect(pane) {
+        if (pane != shown) {
+            alpha.animateTo(0f, tween(durationMillis = PANE_FADE_OUT_MS, easing = SheetEase))
+            shown = pane
+        }
+        alpha.animateTo(1f, tween(durationMillis = PANE_FADE_IN_MS, easing = SheetEase))
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                this.alpha = alpha.value
+                compositingStrategy = CompositingStrategy.Offscreen
+            },
+        verticalArrangement = Arrangement.spacedBy(PANE_GAP_DP.dp)
+    ) {
+        content(shown)
     }
 }
 
@@ -335,6 +369,11 @@ private const val PAGER_ARROW_DP = 64
 
 /** Jarak geser horizontal minimum (dp) agar gestur memindah panel; di bawahnya = diabaikan (ketukan/geser tak sengaja). */
 private const val PANE_SWIPE_DP = 56
+
+/** Durasi fade keluar/masuk saat panel berganti (ms) dan jarak antar blok di dalam panel (dp; sama dgn jarak antar blok lembar). */
+private const val PANE_FADE_OUT_MS = 90
+private const val PANE_FADE_IN_MS = 140
+private const val PANE_GAP_DP = 12
 
 /** Radius sudut atas lembar (dp). */
 private const val SHEET_CORNER_DP = 20

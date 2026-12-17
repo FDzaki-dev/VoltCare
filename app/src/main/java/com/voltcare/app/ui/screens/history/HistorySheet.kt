@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.voltcare.app.ui.components.SheetPaneFade
 import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcDivider
 import com.voltcare.app.ui.components.VcIconBadge
@@ -93,11 +94,13 @@ internal fun HistorySheet(
                 selectedIndex = pane,
                 onSelect = { pane = it }
             )
-            if (pane == 0) {
-                InsightsCard(state = state, healthColor = healthColor, tempColor = tempColor)
-                StatsCard(state = state)
-            } else {
-                ExportCard(state = state, exportState = exportState, onExport = onExport, onReset = onExportReset)
+            SheetPaneFade(pane) { shown ->
+                if (shown == 0) {
+                    InsightsCard(state = state, healthColor = healthColor, tempColor = tempColor)
+                    StatsCard(state = state)
+                } else {
+                    ExportCard(state = state, exportState = exportState, onExport = onExport, onReset = onExportReset)
+                }
             }
         }
     }

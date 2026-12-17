@@ -136,4 +136,23 @@ class SheetSwipeAndTestTimerTest {
         assertTrue(settings.contains("AlarmTestCard()"))
         assertTrue("tanpa elips di kartu uji", !settings.substringAfter("private fun AlarmTestCard()").contains("TextOverflow.Ellipsis"))
     }
+
+    // ---- Batch 1.0.139: perbaikan laporan user ----
+
+    @Test
+    fun peralihanPanelMemudarDiSemuaLembar() {
+        assertTrue(source("ui/components/VcSheet.kt").contains("internal fun SheetPaneFade("))
+        listOf("ui/screens/history/HistorySheet.kt", "ui/screens/drain/DrainSheet.kt", "ui/screens/rules/RulesSheet.kt").forEach { file ->
+            assertTrue("$file wajib memakai SheetPaneFade", source(file).contains("SheetPaneFade(pane) { shown ->"))
+        }
+    }
+
+    @Test
+    fun timerUjiPakaiAlarmClockAgarTidakDitundaSaatTerkunci() {
+        val code = source("util/AlarmTestTimer.kt")
+        assertTrue("jadwal utama wajib setAlarmClock (tidak ditunda Doze/OEM)", code.contains("manager.setAlarmClock("))
+        assertTrue("startActivity langsung selalu dicoba", code.contains("context.startActivity(intent)"))
+        assertTrue("notifikasi full-screen ikut bila app tidak di depan", code.contains("if (!started || !isAppInFront()) postFullScreenNotification"))
+        assertTrue("layar uji dimatikan = notifikasi uji dibatalkan", source("AlarmActivity.kt").contains("cancel(AlarmTestTimer.NOTIF_ID)"))
+    }
 }

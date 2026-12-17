@@ -77,6 +77,7 @@ import com.voltcare.app.ui.theme.phosphorScreen
 import com.voltcare.app.ui.theme.vcIsKlein
 import com.voltcare.app.ui.theme.vcIsPhosphor
 import com.voltcare.app.util.AlarmPlayer
+import com.voltcare.app.util.AlarmTestTimer
 import kotlin.math.roundToInt
 
 /**
@@ -168,6 +169,9 @@ class AlarmActivity : ComponentActivity() {
             if (ruleId >= 0) {
                 getSystemService(NotificationManager::class.java)
                     ?.cancel(ALERT_NOTIF_BASE_ID + ruleId.toInt())
+            } else if (ruleId == AlarmTestTimer.TEST_RULE_ID) {
+                // Batch 1.0.139: layar uji dimatikan -> notifikasi full-screen-intent timer uji ikut hilang.
+                getSystemService(NotificationManager::class.java)?.cancel(AlarmTestTimer.NOTIF_ID)
             }
         } catch (e: Throwable) {
             // Fail-safe: gagal stop/cancel tidak boleh menjebak user di layar ini.

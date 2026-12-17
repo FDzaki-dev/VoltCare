@@ -8,10 +8,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
 import com.voltcare.app.AlarmActivity
+import com.voltcare.app.MainActivity
 import com.voltcare.app.VoltCareApplication
 
 /**
@@ -20,12 +20,15 @@ import com.voltcare.app.VoltCareApplication
  *
  * - Berdiri SENDIRI, tidak menyentuh jalur alarm sungguhan: tanpa aturan di Room, tanpa `AlarmPlayer`/service, TANPA suara (yang diuji
  *   hanya tampilan). Satu timer pada satu waktu; memulai lagi menimpa yang lama.
- * - Dijadwalkan lewat `AlarmManager.setExactAndAllowWhileIdle` (ELAPSED_REALTIME_WAKEUP) ke [AlarmTestReceiver]: tetap jalan saat app
- *   ditutup atau layar terkunci (jatuh ke inexact bila izin exact ditolak). Akhir timer (jam dinding) disimpan di SharedPreferences
- *   supaya hitung mundur di Pengaturan tahan rotasi/proses dimulai ulang.
- * - Cara layar muncul: app tampil di depan (proses TOP) = `startActivity` langsung; selain itu notifikasi full-screen-intent di channel
- *   alarm (layar terkunci/mati = layar alarm penuh; layar menyala di app lain = notifikasi, ketuk untuk membuka), pola sama dgn alarm
- *   sungguhan. Aman: [AlarmActivity] sudah ber-task sendiri (Batch 1.0.137), mematikannya (geser) tidak menyingkap app.
+ * - Dijadwalkan lewat `AlarmManager.setAlarmClock` (RTC_WAKEUP) ke [AlarmTestReceiver], pola sama dgn rantai alarm sungguhan (Batch 87).
+ *   Batch 1.0.139 (laporan user: timer baru "aktif" setelah layar dibuka + masuk app): `setExactAndAllowWhileIdle` pada Doze/hemat daya OEM
+ *   (Transsion) DITUNDA sampai perangkat dipakai lagi; `setAlarmClock` dikecualikan dari penundaan itu dan membangunkan perangkat tepat
+ *   waktu (harga: ikon jam alarm di status bar selama timer berjalan). Jatuh ke exact-idle lalu inexact bila izin exact ditolak. Akhir timer
+ *   (jam dinding) disimpan di SharedPreferences supaya hitung mundur di Pengaturan tahan rotasi/proses dimulai ulang.
+ * - Cara layar muncul: `startActivity` langsung SELALU dicoba (app di depan pasti boleh; dari latar sistem boleh menolak tanpa galat), dan
+ *   bila app tidak di depan atau start gagal, notifikasi full-screen-intent di channel alarm ikut dikirim (layar terkunci/mati = layar alarm
+ *   penuh; layar menyala di app lain = notifikasi, ketuk untuk membuka), pola sama dgn alarm sungguhan. Notifikasi dibatalkan saat layar
+ *   alarm dimatikan ([NOTIF_ID], `AlarmActivity.dismissAlarm`). Aman: [AlarmActivity] sudah ber-task sendiri (Batch 1.0.137).
  * - [AlarmActivity.dismissAlarm] memanggil `AlarmPlayer.stop(ctx, TEST_RULE_ID)`; id negatif = berhenti tanpa syarat (hanya mematikan
  *   dering sungguhan bila kebetulan sedang berbunyi bersamaan; tak ada dering = tak berefek).
  *
@@ -42,6 +45,9 @@ object AlarmTestTimer {
     const val TEST_RULE_ID = -2L
     const val TEST_LABEL = "Uji tema alarm"
 
+    /** Id notifikasi uji (dibatalkan `AlarmActivity` saat layar alarm uji dimatikan). */
+    const val NOTIF_ID = 2600
+
     /** Nama extra `AlarmActivity`; salinan literal dari `BatteryMonitorService.EXTRA_RULE_ID`/`EXTRA_RULE_LABEL` (dikunci tes). */
     const val EXTRA_RULE_ID = "extra_rule_id"
     const val EXTRA_RULE_LABEL = "extra_rule_label"
@@ -49,7 +55,6 @@ object AlarmTestTimer {
     private const val PREFS_NAME = "voltcare_alarm_test"
     private const val KEY_END_AT = "end_at_ms"
     private const val REQUEST_CODE = 9101
-    private const val NOTIF_ID = 2600
     private const val NOTIF_TIMEOUT_MS = 20_000L
     private const val MS_PER_SECOND = 1000L
     private const val SECONDS_PER_MINUTE = 60
@@ -94,18 +99,30 @@ object AlarmTestTimer {
         val manager = app.getSystemService(AlarmManager::class.java) ?: return 0L
         val total = seconds.coerceIn(MIN_SECONDS, MAX_SECONDS)
         val delayMs = total * MS_PER_SECOND
-        val triggerAt = SystemClock.elapsedRealtime() + delayMs
-        val operation = alarmPendingIntent(app)
-        try {
-            manager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, operation)
-        } catch (e: SecurityException) {
-            // Izin exact alarm dicabut: jatuh ke inexact (uji tema tak butuh presisi detik).
-            CrashLogger.logCaught(app, "AlarmTestTimer.start", e)
-            manager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, operation)
-        }
         val endAt = System.currentTimeMillis() + delayMs
+        val operation = alarmPendingIntent(app)
+        schedule(app, manager, endAt, operation)
         prefs(app).edit { putLong(KEY_END_AT, endAt) }
         return endAt
+    }
+
+    /** Jadwal paling tepat yang diizinkan: alarm-clock, lalu exact-idle, lalu inexact-idle (tiap penolakan izin dicatat). */
+    private fun schedule(context: Context, manager: AlarmManager, endAt: Long, operation: PendingIntent) {
+        try {
+            val show = PendingIntent.getActivity(
+                context, REQUEST_CODE, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+            )
+            manager.setAlarmClock(AlarmManager.AlarmClockInfo(endAt, show), operation)
+            return
+        } catch (e: SecurityException) {
+            CrashLogger.logCaught(context, "AlarmTestTimer.setAlarmClock", e)
+        }
+        try {
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, operation)
+        } catch (e: SecurityException) {
+            CrashLogger.logCaught(context, "AlarmTestTimer.setExact", e)
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, operation)
+        }
     }
 
     /** Batalkan timer yang berjalan (aman dipanggil kapan pun). */
@@ -122,15 +139,15 @@ object AlarmTestTimer {
     /** Tampilkan layar alarm uji sekarang (dipanggil [AlarmTestReceiver] saat waktu habis). */
     internal fun present(context: Context) {
         val intent = alarmIntent(context)
-        if (isAppInFront()) {
-            try {
-                context.startActivity(intent)
-                return
-            } catch (e: Throwable) {
-                CrashLogger.logCaught(context, "AlarmTestTimer.present", e)
-            }
+        var started = false
+        try {
+            context.startActivity(intent)
+            started = true
+        } catch (e: Throwable) {
+            CrashLogger.logCaught(context, "AlarmTestTimer.present", e)
         }
-        postFullScreenNotification(context, intent)
+        // Dari latar sistem menolak `startActivity` TANPA galat, jadi tanpa app di depan notifikasi full-screen-intent selalu ikut.
+        if (!started || !isAppInFront()) postFullScreenNotification(context, intent)
     }
 
     private fun prefs(context: Context) =

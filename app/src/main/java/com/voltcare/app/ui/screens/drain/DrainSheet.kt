@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.vcIsPhosphor
+import com.voltcare.app.ui.components.SheetPaneFade
 import com.voltcare.app.ui.components.SheetPager
 import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcDivider
@@ -112,10 +113,12 @@ internal fun DrainSheet(data: DrainSheetData, actions: DrainSheetActions) {
                     selectedIndex = pane,
                     onSelect = { pane = it }
                 )
-                if (pane == 0) {
-                    SettingsPane(data = data, actions = actions)
-                } else {
-                    ListPane(data = data, actions = actions, page = page, onPage = { page = it })
+                SheetPaneFade(pane) { shown ->
+                    if (shown == 0) {
+                        SettingsPane(data = data, actions = actions)
+                    } else {
+                        ListPane(data = data, actions = actions, page = page, onPage = { page = it })
+                    }
                 }
             }
         }

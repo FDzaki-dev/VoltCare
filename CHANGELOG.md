@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.139] - 2026-12-17
+### Fixed
+- Peralihan panel lembar kini beranimasi: isi lama memudar keluar (90 ms), panel diganti, isi baru memudar masuk (140 ms), selaras animasi lembar (fade). Berlaku untuk geser DAN ketuk pil di lembar Riwayat, Penguras, dan editor Aturan (`SheetPaneFade` di `VcSheet.kt`; hanya satu panel tersusun pada satu waktu).
+- Timer Uji Alarm tidak lagi menunggu app dibuka saat layar terkunci: dijadwalkan lewat `setAlarmClock` (pola alarm sungguhan; `setExactAndAllowWhileIdle` ditunda Doze/OEM sampai perangkat dipakai). `startActivity` langsung selalu dicoba dan notifikasi full-screen-intent ikut bila app tidak di depan; notifikasi dibatalkan saat layar uji dimatikan. Harga: ikon jam alarm di status bar selama timer berjalan.
+### Note
+- NOT VERIFIED: kompilasi/CI dan perangkat (layar terkunci: timer 10 dtk lalu kunci layar HARUS menampilkan layar alarm tema aktif tepat waktu). 2 tes baru di `SheetSwipeAndTestTimerTest`.
+
 ## [v1.0.58-batch1.0.138] - 2026-12-17
 ### Added
 - Gestur geser antar panel di semua lembar bawah: geser ke kiri = panel berikutnya, ke kanan = sebelumnya (Riwayat: Kesimpulan | Simpan Data; Penguras: Pengaturan | Daftar App; editor Aturan: Kondisi | Aksi). Geser di seluruh isi lembar (juga ruang kosong), minimal 56 dp, satu perpindahan per gestur, tidak berputar di ujung, getar ketukan tegas saat panel berpindah. Mekanisme bersama: `HistorySegmented` mendaftar ke `VcSheet` (`SheetPaneRegistry`), jadi tiap lembar otomatis ikut; lembar/tampilan tanpa pilihan panel (Dashboard, aksi satu app, rincian aturan) tidak bereaksi.
