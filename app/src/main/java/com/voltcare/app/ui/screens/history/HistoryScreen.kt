@@ -1,13 +1,10 @@
 package com.voltcare.app.ui.screens.history
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,25 +15,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Autorenew
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Thermostat
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -56,10 +46,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -79,12 +69,12 @@ import com.voltcare.app.ui.theme.vcIsKlein
 import com.voltcare.app.ui.theme.vcIsPhosphor
 
 /**
- * Tab Riwayat (Batch 1.0.89, refactor "padat + bisa ditindaklanjuti"; sebelumnya Batch 83 / 1.0.23):
+ * Tab Riwayat (Batch 1.0.89, refactor "padat + bisa ditindaklanjuti"; Batch 1.0.102 FASE 2/4 refactor TANPA SCROLL): satu layar tetap.
  * - Atas: judul + pilihan periode (24 Jam / 7 Hari / 30 Hari) yang langsung mengganti seluruh isi tab.
- * - SATU kartu ringkasan: cincin kesehatan + suhu + siklus charge + jumlah catatan (sebelumnya 3 kartu terpisah).
- * - SATU kartu kesimpulan berisi dua baris (sebelumnya 2 kartu besar).
- * - SATU kartu tren dengan sakelar Kesehatan/Suhu + arah tren + min/rata-rata/maks (sebelumnya 2 grafik bertumpuk).
- * - Kartu "Simpan Data ke Berkas": penjelasan awam (bisa dibuka di Excel/Google Sheets), lalu tombol Bagikan setelah tersimpan.
+ * - SATU kartu ringkasan: cincin kesehatan + status kesehatan + suhu rata-rata.
+ * - SATU kartu tren dengan sakelar Kesehatan/Suhu + arah tren + (layar lega) min/rata-rata/maks; tinggi grafik = sisa tinggi layar.
+ * - Satu baris pintu yang membuka [HistorySheet] (lembar bawah MILIK tab ini): kesimpulan, angka pendukung, Simpan Data ke Berkas.
+ * Ukuran grafik + mode ringkas dihitung dari tinggi tersedia ([historyLayoutFor]); tanpa `verticalScroll`.
  * Logika murni (format angka, rentang sumbu, tren, teks) ada di HistoryPresentation.kt dan diuji di JVM.
  */
 @Composable
@@ -93,90 +83,169 @@ fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
     val period by viewModel.period.collectAsStateWithLifecycle()
     val exportState by viewModel.exportState.collectAsStateWithLifecycle()
     val hasLogs = !state.isLoading && state.logs.isNotEmpty()
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
 
     Scaffold { padding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            VcScreenHeader(
-                title = "Riwayat Baterai",
-                subtitle = if (hasLogs) "Menampilkan data dari ${state.spanLabel}" else null
-            )
-            HistorySegmented(
-                labels = HistoryPeriod.entries.map { it.chipLabel },
-                selectedIndex = period.ordinal,
-                onSelect = { index -> viewModel.selectPeriod(HistoryPeriod.entries[index]) }
-            )
+            val layout = historyLayoutFor(maxHeight.value)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+                    .padding(horizontal = 16.dp, vertical = HIST_PAD_V_DP.dp),
+                verticalArrangement = Arrangement.spacedBy(layout.gapDp.dp)
+            ) {
+                VcScreenHeader(
+                    title = "Riwayat Baterai",
+                    subtitle = if (hasLogs && !layout.compact) "Menampilkan data dari ${state.spanLabel}" else null
+                )
+                HistorySegmented(
+                    labels = HistoryPeriod.entries.map { it.chipLabel },
+                    selectedIndex = period.ordinal,
+                    onSelect = { index -> viewModel.selectPeriod(HistoryPeriod.entries[index]) }
+                )
 
-            when {
-                state.isLoading -> VcInsightCard(
-                    icon = Icons.Filled.Info,
-                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
-                    title = "Memuat...",
-                    body = "Mengambil riwayat baterai."
-                )
-                state.logs.isEmpty() -> VcInsightCard(
-                    icon = Icons.Filled.Info,
-                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
-                    title = "Belum ada data",
-                    body = "Tidak ada catatan dalam ${period.phrase}. Riwayat terisi otomatis begitu monitoring berjalan; " +
-                        "coba pilih periode yang lebih panjang."
-                )
-                else -> HistoryContent(
-                    state = state,
-                    exportState = exportState,
-                    onExport = { viewModel.exportCsv() },
-                    onExportReset = { viewModel.resetExport() }
-                )
+                when {
+                    state.isLoading -> VcInsightCard(
+                        icon = Icons.Filled.Info,
+                        accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                        title = "Memuat...",
+                        body = "Mengambil riwayat baterai."
+                    )
+                    state.logs.isEmpty() -> VcInsightCard(
+                        icon = Icons.Filled.Info,
+                        accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                        title = "Belum ada data",
+                        body = "Tidak ada catatan dalam ${period.phrase}. Riwayat terisi otomatis begitu monitoring berjalan; " +
+                            "coba pilih periode yang lebih panjang."
+                    )
+                    else -> HistoryContent(
+                        state = state,
+                        layout = layout,
+                        onOpenSheet = { sheetOpen = true }
+                    )
+                }
             }
         }
     }
+
+    if (sheetOpen && hasLogs) {
+        HistorySheet(
+            state = state,
+            exportState = exportState,
+            onExport = { viewModel.exportCsv() },
+            onExportReset = { viewModel.resetExport() },
+            onDismiss = { sheetOpen = false }
+        )
+    }
+}
+
+/** Padding vertikal atas/bawah layar Riwayat (dp). */
+private const val HIST_PAD_V_DP = 12
+
+/**
+ * Anggaran tinggi (dp) layar tanpa scroll = jumlah tinggi SEMUA blok selain grafik (header, pilihan periode, kartu ringkasan, bagian
+ * tetap kartu tren, baris pintu lembar, jarak antar blok, padding). Mode lega bila grafik >= [CHART_ROOMY_MIN_DP]; di bawah itu mode
+ * ringkas (tanpa subjudul, cincin 72 dp tanpa rentang, tanpa baris min/rata-rata/maks). Angka = perkiraan desk-check, BUKAN hasil ukur
+ * di perangkat; layar lebih pendek dari anggaran ringkas dipotong (`clipToBounds`), tidak menggulir.
+ */
+private const val HIST_FIXED_ROOMY_DP = 620
+private const val HIST_FIXED_COMPACT_DP = 446
+private const val CHART_ROOMY_MIN_DP = 90
+private const val CHART_ROOMY_MAX_DP = 220
+private const val CHART_COMPACT_MIN_DP = 64
+private const val CHART_COMPACT_MAX_DP = 140
+private const val ENTRY_ROW_DP = 60
+
+/** Ukuran yang menentukan Riwayat muat satu layar: mode ringkas + tinggi grafik (dp). */
+internal class HistoryLayout(val compact: Boolean, val chartDp: Int) {
+    val gapDp: Int get() = if (compact) 8 else 12
+}
+
+/** Murni (tanpa Compose): [heightDp] = tinggi area tab dari `BoxWithConstraints` -> mode + tinggi grafik. */
+internal fun historyLayoutFor(heightDp: Float): HistoryLayout {
+    val roomyChart = (heightDp - HIST_FIXED_ROOMY_DP).toInt()
+    if (roomyChart >= CHART_ROOMY_MIN_DP) {
+        return HistoryLayout(compact = false, chartDp = roomyChart.coerceAtMost(CHART_ROOMY_MAX_DP))
+    }
+    val compactChart = (heightDp - HIST_FIXED_COMPACT_DP).toInt()
+    return HistoryLayout(compact = true, chartDp = compactChart.coerceIn(CHART_COMPACT_MIN_DP, CHART_COMPACT_MAX_DP))
 }
 
 @Composable
 private fun HistoryContent(
     state: HistoryUiState,
-    exportState: ExportState,
-    onExport: () -> Unit,
-    onExportReset: () -> Unit
+    layout: HistoryLayout,
+    onOpenSheet: () -> Unit
 ) {
     val healthColor = vcStatusColor(state.healthStatusLabel)
     val tempColor = vcStatusColor(state.tempStatusLabel)
-    SummaryCard(state = state, healthColor = healthColor, tempColor = tempColor)
-    InsightsCard(state = state, healthColor = healthColor, tempColor = tempColor)
-    TrendCard(state = state, healthColor = healthColor, tempColor = tempColor)
-    ExportCard(state = state, exportState = exportState, onExport = onExport, onReset = onExportReset)
+    SummaryCard(state = state, healthColor = healthColor, tempColor = tempColor, compact = layout.compact)
+    TrendCard(state = state, healthColor = healthColor, tempColor = tempColor, layout = layout)
+    SheetEntryCard(onClick = onOpenSheet)
+}
+
+/** Baris pintu lembar: ikon + judul + keterangan + panah naik; seluruh kartu bisa disentuh. */
+@Composable
+private fun SheetEntryCard(onClick: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    VcCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = ENTRY_ROW_DP.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            VcIconBadge(icon = Icons.Filled.FileDownload, tint = MaterialTheme.colorScheme.primary)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Kesimpulan & Simpan Data",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Kesimpulan, angka pendukung, simpan ke berkas",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowUp,
+                contentDescription = "Buka kesimpulan dan simpan data",
+                tint = muted
+            )
+        }
+    }
 }
 
 @Composable
-private fun historyChipShape(): Shape = when {
+internal fun historyChipShape(): Shape = when {
     vcIsKlein() -> KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette)
     vcIsPhosphor() -> PhosphorShapes.Control
     else -> RoundedCornerShape(50)
 }
 
-@Composable
-private fun historyButtonShape(): Shape = when {
-    vcIsKlein() -> KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette)
-    vcIsPhosphor() -> PhosphorShapes.Control
-    else -> ButtonDefaults.shape
-}
-
 /**
- * Pilihan satu-dari-banyak (pil sejajar, lebar sama). Seluruh pil bisa disentuh (tinggi >= 44 dp), TalkBack membaca
- * "tab terpilih/tidak" lewat `selectable(role = Role.Tab)`.
+ * Pilihan satu-dari-banyak (pil sejajar, lebar sama). Seluruh pil bisa disentuh (tinggi >= [minHeight]), TalkBack membaca
+ * "tab terpilih/tidak" lewat `selectable(role = Role.Tab)`. Dipakai juga oleh [HistorySheet].
  */
 @Composable
-private fun HistorySegmented(
+internal fun HistorySegmented(
     labels: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    minHeight: Dp = 44.dp
 ) {
     val shape = historyChipShape()
     val scheme = MaterialTheme.colorScheme
@@ -191,7 +260,7 @@ private fun HistorySegmented(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = minHeight)
                     .clip(shape)
                     .background(if (selected) scheme.primary else scheme.onSurface.copy(alpha = 0.08f))
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
@@ -210,60 +279,63 @@ private fun HistorySegmented(
     }
 }
 
-/** Satu kartu ringkasan: cincin kesehatan di kiri, suhu di kanan, lalu dua angka pendukung di baris bawah. */
+/**
+ * Satu kartu ringkasan: cincin kesehatan di kiri; kanan = kesehatan (chip + rentang) dan suhu rata-rata (chip + nilai + rentang).
+ * [compact]: cincin 72 dp, tanpa rentang, suhu rata-rata di label (siklus charge + jumlah catatan + rentang ada di [HistorySheet]).
+ */
 @Composable
-private fun SummaryCard(state: HistoryUiState, healthColor: Color, tempColor: Color) {
+private fun SummaryCard(state: HistoryUiState, healthColor: Color, tempColor: Color, compact: Boolean) {
     VcCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 16.dp, vertical = if (compact) 10.dp else 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+            HealthRing(
+                percent = state.avgHealthPercent,
+                color = healthColor,
+                compact = compact,
+                modifier = Modifier.size(if (compact) 72.dp else 96.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)
             ) {
-                HealthRing(percent = state.avgHealthPercent, color = healthColor, modifier = Modifier.size(96.dp))
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MetricHeader(label = "Kesehatan baterai", chipText = state.healthStatusLabel, chipColor = healthColor)
+                MetricHeader(label = "Kesehatan baterai", chipText = state.healthStatusLabel, chipColor = healthColor)
+                if (!compact) {
                     Text(
                         text = HistoryFormat.healthRange(state.minHealthPercent, state.maxHealthPercent),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    VcDivider()
-                    MetricHeader(label = "Suhu rata-rata", chipText = state.tempStatusLabel, chipColor = tempColor)
-                    Text(
-                        text = HistoryFormat.celsius(state.avgTemperatureC),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = HistoryFormat.temperatureRange(state.minTemperatureC, state.maxTemperatureC),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
-            }
-            VcDivider()
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MiniStat(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.Autorenew,
-                    label = "Siklus charge",
-                    value = "${state.cyclesInPeriod}×"
+                VcDivider()
+                MetricHeader(
+                    label = if (compact) "Suhu ${HistoryFormat.celsius(state.avgTemperatureC)}" else "Suhu rata-rata",
+                    chipText = state.tempStatusLabel,
+                    chipColor = tempColor
                 )
-                MiniStat(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.BarChart,
-                    label = "Catatan data",
-                    value = HistoryFormat.count(state.logs.size)
-                )
+                if (!compact) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Text(
+                            text = HistoryFormat.celsius(state.avgTemperatureC),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = HistoryFormat.temperatureRange(state.minTemperatureC, state.maxTemperatureC),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }
@@ -285,42 +357,13 @@ private fun MetricHeader(label: String, chipText: String, chipColor: Color) {
     }
 }
 
-@Composable
-private fun MiniStat(icon: ImageVector, label: String, value: String, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        VcIconBadge(
-            icon = icon,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            size = 32.dp
-        )
-        Column {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-        }
-    }
-}
-
 /** Cincin kesehatan: lintasan redup + busur berwarna status (dua `drawArc` datar, tanpa blur/shader). */
 @Composable
-private fun HealthRing(percent: Int, color: Color, modifier: Modifier = Modifier) {
+private fun HealthRing(percent: Int, color: Color, compact: Boolean, modifier: Modifier = Modifier) {
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val stroke = 10.dp.toPx()
+            val stroke = (if (compact) 8 else 10).dp.toPx()
             val topLeft = Offset(stroke / 2f, stroke / 2f)
             val arcSize = Size(size.width - stroke, size.height - stroke)
             drawArc(
@@ -345,7 +388,7 @@ private fun HealthRing(percent: Int, color: Color, modifier: Modifier = Modifier
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = "$percent%",
-                style = MaterialTheme.typography.titleLarge,
+                style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
@@ -359,58 +402,9 @@ private fun HealthRing(percent: Int, color: Color, modifier: Modifier = Modifier
     }
 }
 
-/** Kesimpulan kesehatan + suhu dalam SATU kartu (dua baris dipisah garis tipis). */
+/** Satu kartu tren: sakelar Kesehatan/Suhu, nilai terbaru, arah tren, grafik, lalu (layar lega saja) terendah/rata-rata/tertinggi. */
 @Composable
-private fun InsightsCard(state: HistoryUiState, healthColor: Color, tempColor: Color) {
-    VcCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            InsightRow(
-                icon = Icons.Filled.Favorite,
-                accent = healthColor,
-                title = "Kesehatan baterai ${state.healthStatusLabel.lowercase()} (${state.avgHealthPercent}%)",
-                body = state.healthInsightText
-            )
-            VcDivider()
-            InsightRow(
-                icon = Icons.Filled.Thermostat,
-                accent = tempColor,
-                title = "Suhu ${state.tempStatusLabel.lowercase()} (rata-rata ${HistoryFormat.celsius(state.avgTemperatureC)})",
-                body = state.tempInsightText
-            )
-        }
-    }
-}
-
-@Composable
-private fun InsightRow(icon: ImageVector, accent: Color, title: String, body: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        VcIconBadge(icon = icon, tint = accent, size = 32.dp)
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-/** Satu kartu tren: sakelar Kesehatan/Suhu, nilai terbaru, arah tren, grafik, lalu terendah/rata-rata/tertinggi. */
-@Composable
-private fun TrendCard(state: HistoryUiState, healthColor: Color, tempColor: Color) {
+private fun TrendCard(state: HistoryUiState, healthColor: Color, tempColor: Color, layout: HistoryLayout) {
     var metric by rememberSaveable { mutableIntStateOf(0) }
     val isHealth = metric == 0
     val values = state.dailyStats.map { if (isHealth) it.avgHealthPercent else it.avgTemperatureC }
@@ -438,8 +432,8 @@ private fun TrendCard(state: HistoryUiState, healthColor: Color, tempColor: Colo
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(if (layout.compact) 12.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (layout.compact) 8.dp else 12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -465,7 +459,8 @@ private fun TrendCard(state: HistoryUiState, healthColor: Color, tempColor: Colo
             HistorySegmented(
                 labels = listOf("Kesehatan", "Suhu"),
                 selectedIndex = metric,
-                onSelect = { metric = it }
+                onSelect = { metric = it },
+                minHeight = 36.dp
             )
             if (trend != null) {
                 val toneColor = when (trend.tone) {
@@ -486,172 +481,31 @@ private fun TrendCard(state: HistoryUiState, healthColor: Color, tempColor: Colo
                 minValue = range.lo,
                 maxValue = range.hi,
                 color = color,
-                valueFormat = axisFormat
+                valueFormat = axisFormat,
+                chartHeight = layout.chartDp.dp
             )
-            VcDivider()
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                stats.forEach { (label, value) ->
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = value,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Kartu "Simpan Data ke Berkas": menjelaskan hasilnya (tabel yang bisa dibuka di Excel/Google Sheets, bukan istilah teknis),
- * lalu tombol Simpan. Setelah tersimpan: nama berkas + lokasi folder + tombol Bagikan (lembar berbagi Android).
- */
-@Composable
-private fun ExportCard(state: HistoryUiState, exportState: ExportState, onExport: () -> Unit, onReset: () -> Unit) {
-    val context = LocalContext.current
-    var shareNotice by remember { mutableStateOf<String?>(null) }
-    val buttonShape = historyButtonShape()
-
-    VcCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                VcIconBadge(icon = Icons.Filled.FileDownload, tint = MaterialTheme.colorScheme.primary)
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = HistoryExportCopy.TITLE,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = HistoryExportCopy.description(state.logs.size, state.spanLabel),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            when (exportState) {
-                ExportState.Idle -> Button(
-                    onClick = onExport,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = buttonShape
-                ) { Text(HistoryExportCopy.ACTION_SAVE) }
-
-                ExportState.Saving -> Button(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = buttonShape
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(HistoryExportCopy.ACTION_SAVING)
-                }
-
-                is ExportState.Saved -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = HistoryExportCopy.SAVED_HEADLINE,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = vcTextTint(vcStatusColor("Baik"))
-                        )
-                        Text(
-                            text = HistoryExportCopy.savedDetail(exportState.fileName, exportState.rowCount),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            text = HistoryExportCopy.savedLocation(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        val notice = shareNotice
-                        if (notice != null) {
+            if (!layout.compact) {
+                VcDivider()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    stats.forEach { (label, value) ->
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = notice,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                text = value,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
                             )
                         }
                     }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val uri = exportState.uri
-                        if (uri != null) {
-                            Button(
-                                onClick = {
-                                    shareNotice = if (shareCsv(context, uri, exportState.fileName)) {
-                                        null
-                                    } else {
-                                        HistoryExportCopy.NO_SHARE_APP
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = buttonShape
-                            ) { Text(HistoryExportCopy.ACTION_SHARE) }
-                        }
-                        TextButton(
-                            onClick = {
-                                shareNotice = null
-                                onExport()
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text(HistoryExportCopy.ACTION_AGAIN) }
-                    }
-                }
-
-                is ExportState.Failed -> {
-                    Text(
-                        text = HistoryExportCopy.failure(exportState.reason),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    Button(
-                        onClick = onExport,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = buttonShape
-                    ) { Text(HistoryExportCopy.ACTION_RETRY) }
-                    TextButton(
-                        onClick = onReset,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Tutup") }
                 }
             }
         }
-    }
-}
-
-/** Membuka lembar berbagi Android untuk berkas CSV; false bila tak ada aplikasi penerima. Pola sama dengan DebugReportCard. */
-private fun shareCsv(context: Context, uri: Uri, fileName: String): Boolean {
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/csv"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "Data baterai VoltCare $fileName")
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    return try {
-        context.startActivity(Intent.createChooser(send, "Bagikan data baterai").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    } catch (e: ActivityNotFoundException) {
-        false
     }
 }
 
@@ -668,7 +522,8 @@ private fun HistoryLineChart(
     minValue: Float,
     maxValue: Float,
     color: Color,
-    valueFormat: (Float) -> String
+    valueFormat: (Float) -> String,
+    chartHeight: Dp
 ) {
     val fillBrush = remember(color) {
         Brush.verticalGradient(listOf(color.copy(alpha = 0.28f), Color.Transparent))
@@ -681,7 +536,7 @@ private fun HistoryLineChart(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(120.dp),
+                .height(chartHeight),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -696,7 +551,7 @@ private fun HistoryLineChart(
                 Column(
                     modifier = Modifier
                         .width(yAxisWidth)
-                        .height(120.dp),
+                        .height(chartHeight),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(valueFormat(maxValue), style = MaterialTheme.typography.labelSmall, maxLines = 1)
@@ -707,7 +562,7 @@ private fun HistoryLineChart(
                 Canvas(
                     modifier = Modifier
                         .weight(1f)
-                        .height(120.dp)
+                        .height(chartHeight)
                 ) {
                     val gridColor = Color.Gray.copy(alpha = 0.25f)
                     listOf(0f, 0.5f, 1f).forEach { fraction ->

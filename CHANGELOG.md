@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.102] - 2026-12-17
+### Changed
+- Refactor tanpa scroll FASE 2/4 (tab Riwayat): layar tidak lagi menggulir. Mode lega/ringkas + tinggi grafik (64-220 dp) dihitung dari tinggi tersedia (`historyLayoutFor`); kartu ringkasan jadi cincin + kesehatan + suhu (siklus charge, jumlah catatan, rentang pindah ke sheet); kartu tren menampilkan min/rata-rata/maks hanya di layar lega.
+- Komponen sheet milik tab Riwayat: `HistorySheet.kt` (`ModalBottomSheet`, tanpa scroll, dua panel: Kesimpulan | Simpan Data) dibuka dari baris "Kesimpulan & Simpan Data". Kartu kesimpulan, angka pendukung, dan ekspor CSV + Bagikan dipindah dari layar ke berkas sheet.
+### Note
+- NOT VERIFIED: kompilasi, anggaran tinggi layar (konstanta perkiraan), tampilan sheet di 5 tema. Dikerjakan sebelum laporan CI run 101 ada (perintah eksplisit user "Next"). Penguras/Aturan menyusul satu per giliran.
+
 ## [v1.0.58-batch1.0.101] - 2026-12-17
 ### Changed
 - Refactor tanpa scroll FASE 1/4 (tab Dashboard): layar tidak lagi menggulir. Ukuran cincin level (88-160 dp), jarak blok, dan mode ringkas dihitung dari tinggi tersedia (`dashLayoutFor`); hero mengisi sisa tinggi; kartu Kondisi Baterai = grid 2 x 2 (Siklus Charge pindah ke sheet).
