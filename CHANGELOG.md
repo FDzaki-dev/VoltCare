@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.104] - 2026-12-17
+### Changed
+- Refactor tanpa scroll FASE 4/4 (tab Aturan): layar tidak lagi menggulir (`LazyColumn` dan FAB dihapus). Jumlah baris aturan (1-5) + mode lega/ringkas dihitung dari tinggi tersedia (`rulesLayoutFor`); baris aturan ringkas (ikon aksi, nama, ringkasan, saklar aktif) dan bisa diketuk; kartu Preset Cepat tetap di layar; tombol dasar "Tambah Aturan" dan "Semua Aturan".
+- Komponen sheet milik tab Aturan: `RulesSheet.kt` (`ModalBottomSheet`, tanpa scroll): daftar aturan berhalaman (4/halaman), rincian aturan (JIKA/MAKA/HARI, saklar, Edit, Hapus), dan editor dua panel Kondisi | Aksi yang menggantikan dialog ber-`verticalScroll` (Batal/Simpan di baris atas). Isi field, nilai bawaan, validasi, dan hasil simpan sama dengan dialog lama; tombol hari aktif 32 -> 40 dp. `RulesViewModel` tidak berubah.
+### Note
+- NOT VERIFIED: kompilasi, anggaran tinggi layar (konstanta perkiraan), editor + keyboard di layar pendek, tampilan lembar di 5 tema. Dikerjakan sebelum laporan CI run 101-103 ada (perintah eksplisit user). Keempat tab kini tanpa scroll.
+
 ## [v1.0.58-batch1.0.103] - 2026-12-17
 ### Changed
 - Refactor tanpa scroll FASE 3/4 (tab Penguras): layar tidak lagi menggulir (`LazyColumn` dihapus). Jumlah baris app (1-6) + mode lega/ringkas dihitung dari tinggi tersedia (`drainLayoutFor`); baris app ringkas (avatar, nama, waktu pakai + mAh riil, bar porsi) dan bisa diketuk; kartu izin Akses Penggunaan tetap di layar.
