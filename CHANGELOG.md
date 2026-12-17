@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.137] - 2026-12-17
+### Fixed
+- Setelah alarm dimatikan dan layar dibuka kunci, VoltCare tidak lagi "mental" muncul ke depan: `AlarmActivity` kini berjalan di task sendiri (`android:taskAffinity=""`, sebelumnya menumpang di atas task app) dan menutup seluruh task lewat `finishAndRemoveTask()`.
+- Layar alarm tidak lagi terlalu besar: skala `AlarmSize` (ikon 48 dp, blok lonceng relief 68 dp, judul 18 sp, nama aturan 15 sp, bantalan panel lebih tipis) seragam di tema Phosphor, relief, dan bawaan.
+### Note
+- NOT VERIFIED: kompilasi/CI dan perangkat. 2 tes baru di `AlarmEdgeTest` (skala + pagar manifest/`finishAndRemoveTask`).
+
 ## [v1.0.58-batch1.0.136] - 2026-12-17
 ### Added
 - Layar alarm penuh tema relief (Klein + varian Burgundy/Emerald/Monokrom) didesain ulang (`ReliefAlarmScreen`): lencana `ALARM AKTIF` bersudut potong dengan lampu persegi berkedip, lempeng timbul berwash merah (ekstrusi + ornamen keluarga) berisi blok lonceng aksen, judul Alabaster, batang merah, dan nama aturan; kontrol geser bergaya relief (jalur cekung, kenop timbul berekstrusi aksen).

@@ -16,7 +16,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeNotNull
 import org.junit.Test
+import java.io.File
 
 /**
  * Tes unit Batch 1.0.25 (murni JVM): keputusan edge-trigger alarm (akar "spam tiap app dibuka") dan temuan rantai alarm.
@@ -248,5 +250,26 @@ class AlarmEdgeTest {
             assertTrue("${family.key}: merah naik", r(face) > r(raised))
             assertTrue("${family.key}: masih gelap (wash <= 14%)", r(face) < r(raised) + 0x28)
         }
+    }
+
+    // Batch 1.0.137: layar alarm lebih kecil + task alarm terpisah dari task app.
+
+    @Test
+    fun skalaLayarAlarmRingkasDanBerjenjang() {
+        assertTrue(AlarmSize.ICON_DP <= 48 && AlarmSize.RELIEF_BLOCK_DP <= 72 && AlarmSize.RELIEF_ICON_DP < AlarmSize.RELIEF_BLOCK_DP)
+        assertTrue(AlarmSize.TITLE_SP <= 20 && AlarmSize.RULE_SP < AlarmSize.TITLE_SP && AlarmSize.CAPTION_SP < AlarmSize.RULE_SP)
+        assertTrue(AlarmSize.GAP_XS_DP < AlarmSize.GAP_S_DP && AlarmSize.GAP_S_DP < AlarmSize.GAP_M_DP)
+        assertTrue(AlarmSize.GAP_M_DP < AlarmSize.GAP_L_DP && AlarmSize.GAP_L_DP < AlarmSize.GAP_XL_DP)
+    }
+
+    @Test
+    fun alarmActivityBerTaskSendiriAgarTidakMentalKeApp() {
+        val module = listOf(File("."), File("app")).firstOrNull { File(it, "src/main/java").isDirectory }
+        assumeNotNull(module)
+        val manifest = File(module, "src/main/AndroidManifest.xml").readText()
+        val block = manifest.substringAfter("android:name=\".AlarmActivity\"").substringBefore("/>")
+        assertTrue("AlarmActivity wajib taskAffinity kosong", block.contains("android:taskAffinity=\"\""))
+        val code = File(module, "src/main/java/com/voltcare/app/AlarmActivity.kt").readText()
+        assertTrue("tutup seluruh task alarm", code.contains("finishAndRemoveTask()"))
     }
 }

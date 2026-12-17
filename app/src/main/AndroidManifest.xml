@@ -53,12 +53,14 @@
         </activity>
 
         <!-- Pending Queue #43 (Batch 93): layar "Alarm Berbunyi!" full-screen ala alarm clock -
-             lihat KDoc AlarmActivity.kt utk alasan tiap atribut. -->
+             lihat KDoc AlarmActivity.kt utk alasan tiap atribut.
+             Batch 1.0.137: taskAffinity kosong = task SENDIRI, bukan di atas task VoltCare (dulu: setelah alarm dimatikan + layar dibuka kunci, app muncul). -->
         <activity
             android:name=".AlarmActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
+            android:taskAffinity=""
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:theme="@style/Theme.VoltCare" />

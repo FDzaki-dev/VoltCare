@@ -122,3 +122,4 @@ Batch 1.0.110 (diubah): AndroidManifest.xml; docs: PROJECT_STATE.md, FILE_MANIFE
 Batch 1.0.111 (docs-saja, atas perintah eksplisit user): PROJECT_STATE.md (restrukturisasi), docs/archive/PROJECT_STATE_full-snapshot_Batch1.0.110.md (baru), FILE_MANIFEST.txt
 Batch 1.0.135 (baru): ui/components/SlideToDismiss.kt; (diubah): AlarmActivity.kt, test/.../AlarmEdgeTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.136 (diubah): AlarmActivity.kt, ui/components/SlideToDismiss.kt, test/.../AlarmEdgeTest.kt, config/spotbugs/exclude.xml; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
+Batch 1.0.137 (diubah): AlarmActivity.kt, AndroidManifest.xml, test/.../AlarmEdgeTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt

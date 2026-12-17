@@ -108,6 +108,10 @@ import kotlin.math.roundToInt
  * ornamen keluarga aktif, lencana bersudut potong, kontrol geser bergaya relief (jalur cekung, kenop timbul berekstrusi mengikuti bentuk
  * kenop). Cosmic Orange, Glass Burgundy, dan Klasik masih [DefaultAlarmScreen].
  *
+ * Batch 1.0.137: (1) layar mengecil (skala [AlarmSize]); (2) akar "mental ke app setelah buka kunci": activity ini dulu berafinitas SAMA dgn app, jadi
+ * `FLAG_ACTIVITY_NEW_TASK` menaruhnya DI ATAS task VoltCare yang sudah ada; begitu `finish()`, `MainActivity` di bawahnya tampil saat layar dibuka kunci.
+ * Kini `taskAffinity=""` (manifest) = task sendiri + `finishAndRemoveTask()`.
+ *
  * Aksi "Matikan Alarm" di sini SENGAJA reuse persis `AlarmPlayer.stop(ruleId)` + cancel
  * notifikasi yang sama dgn `BatteryMonitorService.handleDismissAlarm()` - konsisten, bukan
  * implementasi kedua yang bisa drift beda perilaku dari tombol aksi di notifikasi.
@@ -168,7 +172,8 @@ class AlarmActivity : ComponentActivity() {
         } catch (e: Throwable) {
             // Fail-safe: gagal stop/cancel tidak boleh menjebak user di layar ini.
         } finally {
-            finish()
+            // Batch 1.0.137: tutup SELURUH task alarm (task sendiri lewat taskAffinity kosong di manifest) supaya setelah buka kunci tidak mental ke VoltCare.
+            finishAndRemoveTask()
         }
     }
 
@@ -236,25 +241,25 @@ private fun DefaultAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () ->
             Icon(
                 imageVector = Icons.Filled.NotificationsActive,
                 contentDescription = null,
-                modifier = Modifier.size(96.dp),
+                modifier = Modifier.size(AlarmSize.ICON_DP.dp),
                 tint = scheme.onError
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(AlarmSize.GAP_L_DP.dp))
             Text(
                 text = "Alarm Berbunyi!",
-                fontSize = 28.sp,
+                fontSize = AlarmSize.TITLE_SP.sp,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onError,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(AlarmSize.GAP_S_DP.dp))
             Text(
                 text = ruleLabel,
-                fontSize = 18.sp,
+                fontSize = AlarmSize.RULE_SP.sp,
                 color = scheme.onError,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(48.dp))
+            Spacer(modifier = Modifier.height(AlarmSize.GAP_XL_DP.dp))
             SlideToDismiss(
                 label = "Geser untuk matikan alarm",
                 actionDescription = ALARM_ACTION_DESCRIPTION,
@@ -293,13 +298,14 @@ private fun PhosphorAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -
         TextStyle(
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
+            fontSize = AlarmSize.TITLE_SP.sp,
+            letterSpacing = 1.sp,
             textAlign = TextAlign.Center,
             shadow = Shadow(color = danger.copy(alpha = PhosphorTone.GLOW_ALPHA), offset = Offset.Zero, blurRadius = glowPx)
         )
     }
     val labelStyle = remember {
-        TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.5.sp)
+        TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = AlarmSize.CAPTION_SP.sp, letterSpacing = 0.5.sp)
     }
     val slideStyle = remember {
         SlideToDismissStyle(
@@ -343,25 +349,25 @@ private fun PhosphorAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -
             modifier = Modifier
                 .fillMaxWidth()
                 .phosphorScreen()
-                .padding(horizontal = 20.dp, vertical = 32.dp),
+                .padding(horizontal = AlarmSize.PANEL_H_DP.dp, vertical = AlarmSize.PANEL_V_DP.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
                 imageVector = Icons.Filled.NotificationsActive,
                 contentDescription = null,
-                modifier = Modifier.size(80.dp),
+                modifier = Modifier.size(AlarmSize.ICON_DP.dp),
                 tint = danger
             )
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(AlarmSize.GAP_M_DP.dp))
             Text(text = "ALARM BERBUNYI!", style = titleStyle, color = danger)
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(AlarmSize.GAP_S_DP.dp))
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).phosphorRule())
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(AlarmSize.GAP_S_DP.dp))
             Text(text = "ATURAN", style = labelStyle, color = ink)
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(AlarmSize.GAP_XS_DP.dp))
             Text(
                 text = ruleLabel,
-                style = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp),
+                style = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = AlarmSize.RULE_SP.sp),
                 color = bright,
                 textAlign = TextAlign.Center
             )
@@ -375,6 +381,26 @@ private fun PhosphorAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -
             resetKey = ruleId
         )
     }
+}
+
+/**
+ * Skala ukuran layar alarm (Batch 1.0.137: layar sebelumnya terlalu besar/"jumbo": ikon 80-96 dp, judul 24-28 sp, bantalan panel 28-32 dp). Satu sumber
+ * untuk ketiga tata letak (Phosphor, relief, bawaan) supaya proporsinya seragam; angka murni, dikunci tes di `AlarmEdgeTest`.
+ */
+internal object AlarmSize {
+    const val ICON_DP = 48
+    const val RELIEF_BLOCK_DP = 68
+    const val RELIEF_ICON_DP = 40
+    const val TITLE_SP = 18
+    const val RULE_SP = 15
+    const val CAPTION_SP = 12
+    const val PANEL_H_DP = 16
+    const val PANEL_V_DP = 22
+    const val GAP_XS_DP = 4
+    const val GAP_S_DP = 10
+    const val GAP_M_DP = 14
+    const val GAP_L_DP = 20
+    const val GAP_XL_DP = 40
 }
 
 /** Periode kedip lampu merah lencana alarm (ms per setengah siklus). */
@@ -444,7 +470,7 @@ private fun ReliefAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> 
             iconColor = alabaster,
             iconActiveColor = alabaster,
             labelColor = alabaster,
-            labelStyle = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 1.sp),
+            labelStyle = TextStyle(fontWeight = FontWeight.Bold, fontSize = AlarmSize.CAPTION_SP.sp, letterSpacing = 1.sp),
             trackShape = plate,
             thumbShape = plate,
             wallColor = KleinTone.color(family.accent.wall),
@@ -464,7 +490,7 @@ private fun ReliefAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> 
                 .clip(plate)
                 .background(dangerBase)
                 .border(2.dp, danger, plate)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -476,7 +502,7 @@ private fun ReliefAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> 
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "ALARM AKTIF",
-                style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.5.sp),
+                style = TextStyle(fontWeight = FontWeight.Bold, fontSize = AlarmSize.CAPTION_SP.sp, letterSpacing = 1.5.sp),
                 color = onDanger
             )
         }
@@ -489,12 +515,12 @@ private fun ReliefAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> 
                 .kleinSlab(danger, ReliefAlarmSpec.SLAB_SEED, family)
                 .absolutePadding(right = extrude, bottom = extrude)
                 .clip(card)
-                .padding(horizontal = 20.dp, vertical = 28.dp),
+                .padding(horizontal = AlarmSize.PANEL_H_DP.dp, vertical = AlarmSize.PANEL_V_DP.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = Modifier
-                    .size(96.dp)
+                    .size(AlarmSize.RELIEF_BLOCK_DP.dp)
                     .clip(plate)
                     .background(accent)
                     .border(2.dp, accentRim, plate),
@@ -503,28 +529,28 @@ private fun ReliefAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> 
                 Icon(
                     imageVector = Icons.Filled.NotificationsActive,
                     contentDescription = null,
-                    modifier = Modifier.size(56.dp),
+                    modifier = Modifier.size(AlarmSize.RELIEF_ICON_DP.dp),
                     tint = alabaster
                 )
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(AlarmSize.GAP_M_DP.dp))
             Text(
                 text = "ALARM BERBUNYI!",
-                style = TextStyle(fontWeight = FontWeight.Black, fontSize = 24.sp, letterSpacing = 1.sp, textAlign = TextAlign.Center),
+                style = TextStyle(fontWeight = FontWeight.Black, fontSize = AlarmSize.TITLE_SP.sp, letterSpacing = 1.sp, textAlign = TextAlign.Center),
                 color = alabaster
             )
-            Spacer(modifier = Modifier.height(14.dp))
-            Box(modifier = Modifier.width(56.dp).height(4.dp).background(danger))
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(AlarmSize.GAP_S_DP.dp))
+            Box(modifier = Modifier.width(40.dp).height(3.dp).background(danger))
+            Spacer(modifier = Modifier.height(AlarmSize.GAP_S_DP.dp))
             Text(
                 text = "ATURAN",
-                style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 2.sp),
+                style = TextStyle(fontWeight = FontWeight.Bold, fontSize = AlarmSize.CAPTION_SP.sp, letterSpacing = 2.sp),
                 color = muted
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(AlarmSize.GAP_XS_DP.dp))
             Text(
                 text = ruleLabel,
-                style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, textAlign = TextAlign.Center),
+                style = TextStyle(fontWeight = FontWeight.Bold, fontSize = AlarmSize.RULE_SP.sp, textAlign = TextAlign.Center),
                 color = alabaster
             )
         }
