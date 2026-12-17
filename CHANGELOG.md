@@ -1,6 +1,16 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.146] - 2026-12-17
+### Changed
+- Kartu Uji Alarm dirombak lebih premium: kepala berlencana ikon, panel waktu cekung berangka besar MM:SS (saat berjalan: sisa waktu + batang progres), 4 pil preset sejajar selebar sama satu baris (tanpa riak, getar tegas), isian menit/detik berangka tebal bersudut membulat, Mulai/Batal selebar sama. Isi, timer, dan perilaku tidak berubah.
+### Added
+- Geser horizontal memindah HALAMAN di semua lembar berhalaman (Tampilan/Pengaturan, Izin, Aturan, Penguras) tanpa harus lewat gagang atau panah: `SheetPager` mendaftar ke `SheetPaneRegistry`; halaman lebih dulu, bila sudah di ujung lanjut ke panel.
+### Fixed
+- Pil preset Uji Alarm tidak lagi terdaftar sebagai panel lembar (geser horizontal sebelumnya bisa mengganti preset tanpa sengaja).
+### Note
+- Berkas kode: `SettingsScreen.kt`, `VcSheet.kt`. NOT VERIFIED: kompilasi/CI (sandbox tanpa Android SDK/Maven; hanya tinjauan statis) dan tampilan/gestur di perangkat. Tes unit `SheetPaneRegistry.swipe` belum dibuat (batas 1-2 berkas kode per sesi).
+
 ## [v1.0.58-batch1.0.145] - 2026-12-17
 ### Fixed
 - Kompilasi Batch 1.0.144 gagal di CI run 232 (4 galat): `Settings.ACTION_NOTIFICATION_POLICY_ACCESS_DETAIL_SETTINGS` tidak tersedia -> diganti string aksi `android.settings.NOTIFICATION_POLICY_ACCESS_DETAIL_SETTINGS` (cadangan ke daftar umum tetap); impor `isEm`/`isSp` dihapus (anggota `TextUnit`, bukan ekstensi top-level). Fitur 1.0.144 tidak berubah.

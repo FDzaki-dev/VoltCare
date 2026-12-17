@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -83,7 +84,7 @@ internal object SheetPaneMath {
 }
 
 /**
- * Batch 1.0.138: titik temu panel lembar. Pilihan panel ([com.voltcare.app.ui.screens.history.HistorySegmented]) di dalam lembar MENDAFTAR
+ * Batch 1.0.138: titik temu panel lembar (Batch 1.0.146: + halaman pager). Pilihan panel ([com.voltcare.app.ui.screens.history.HistorySegmented]) di dalam lembar MENDAFTAR
  * di sini (jumlah, indeks aktif, pemilih); [VcSheet] membaca geseran horizontal di seluruh isi lembar dan memanggil [swipe]. Jadi tiap
  * lembar (Riwayat, Penguras, editor Aturan) mendapat gestur tanpa mengubah berkasnya, dan lembar/tampilan tanpa pilihan panel
  * (mis. aksi satu app, rincian aturan, Dashboard) tidak bereaksi pada geseran. Semua dipanggil dari main thread.
@@ -93,6 +94,11 @@ internal class SheetPaneRegistry {
     private var count = 0
     private var index = 0
     private var select: (Int) -> Unit = {}
+
+    private var pagerOwner: Any? = null
+    private var pagerCount = 0
+    private var pagerIndex = 0
+    private var pagerSelect: (Int) -> Unit = {}
 
     fun register(owner: Any, count: Int, index: Int, select: (Int) -> Unit) {
         this.owner = owner
@@ -109,8 +115,32 @@ internal class SheetPaneRegistry {
         }
     }
 
-    /** Pindah panel menurut [totalDx]; true bila panel berpindah. */
+    /** Batch 1.0.146: pager halaman ([SheetPager]) mendaftar di sini; geser horizontal memindah HALAMAN lebih dulu. */
+    fun registerPager(owner: Any, pages: Int, current: Int, select: (Int) -> Unit) {
+        pagerOwner = owner
+        pagerCount = pages
+        pagerIndex = current
+        pagerSelect = select
+    }
+
+    /** Lepas pager hanya bila [owner] masih pemegang. */
+    fun releasePager(owner: Any) {
+        if (pagerOwner === owner) {
+            pagerOwner = null
+            pagerCount = 0
+        }
+    }
+
+    /**
+     * Pindah menurut [totalDx]; true bila ada yang berpindah. Urutan (Batch 1.0.146): halaman pager lebih dulu; bila pager sudah di
+     * ujung (atau tak ada), lanjut ke panel. Satu gestur = satu perpindahan.
+     */
     fun swipe(totalDx: Float, thresholdPx: Float): Boolean {
+        val page = SheetPaneMath.target(pagerIndex, pagerCount, totalDx, thresholdPx)
+        if (page != null) {
+            pagerSelect(page)
+            return true
+        }
         val target = SheetPaneMath.target(index, count, totalDx, thresholdPx) ?: return false
         select(target)
         return true
@@ -317,12 +347,19 @@ private fun SheetHandle(lineColor: Color) {
 }
 
 /**
- * Kontrol halaman seragam untuk daftar berhalaman di lembar: tombol panah kiri/kanan SELEBAR dan SETINGGI sama (simetris), label
+ * Kontrol halaman seragam untuk daftar berhalaman di lembar (Batch 1.0.146: halaman juga bisa digeser horizontal di seluruh lembar): tombol panah kiri/kanan SELEBAR dan SETINGGI sama (simetris), label
  * "Hal. n dari m" di tengah. Batch 1.0.125: tanpa `TextOverflow.Ellipsis`/`maxLines` (label tidak pernah terpotong) dan tanpa riak M3 di
  * Phosphor (panah = `PhosphorButton`, depth 3D seketika); tema lain tetap `IconButton` M3.
  */
 @Composable
 internal fun SheetPager(current: Int, pages: Int, onPage: (Int) -> Unit) {
+    // Batch 1.0.146: di dalam lembar, daftarkan pager supaya geser horizontal di mana saja pada lembar memindah halaman (tanpa gagang).
+    val panes = LocalSheetPanes.current
+    if (panes != null) {
+        val owner = remember { Any() }
+        SideEffect { panes.registerPager(owner, pages, current, onPage) }
+        DisposableEffect(panes, owner) { onDispose { panes.releasePager(owner) } }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

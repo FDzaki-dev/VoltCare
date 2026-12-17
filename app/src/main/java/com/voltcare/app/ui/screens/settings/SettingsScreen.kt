@@ -2,6 +2,8 @@ package com.voltcare.app.ui.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,10 +14,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -43,7 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -52,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.voltcare.app.ui.components.SheetPager
 import com.voltcare.app.ui.components.VcActionRow
 import com.voltcare.app.ui.components.VcCard
@@ -63,7 +71,6 @@ import com.voltcare.app.ui.components.VcToggleRow
 import com.voltcare.app.ui.components.rememberVcSheetState
 import com.voltcare.app.ui.components.vcButtonShape
 import com.voltcare.app.ui.screens.debug.DebugReportCard
-import com.voltcare.app.ui.screens.history.HistorySegmented
 import com.voltcare.app.ui.screens.history.SheetPaging
 import com.voltcare.app.ui.screens.history.lineHeightDp
 import com.voltcare.app.ui.theme.LocalVcThemeController
@@ -311,15 +318,17 @@ private fun RowScope.ThemeOptionContent(option: VcThemeId, selected: Boolean) {
     RadioButton(selected = selected, onClick = null)
 }
 
-/** Preset cepat timer uji: label + total detik (urut naik; label pendek supaya tak membungkus di fontScale 1,15). */
+/** Preset cepat timer uji: label + total detik (urut naik; label pendek, satu baris, supaya muat di fontScale 1,15). */
 private val TEST_PRESET_LABELS = listOf("10 dtk", "30 dtk", "1 mnt", "5 mnt")
 private val TEST_PRESET_SECONDS = listOf(10, 30, 60, 300)
 
 /**
- * Menu "Uji Alarm" (Batch 1.0.138): timer custom untuk menguji TEMA layar alarm. Atur menit + detik (atau preset), Mulai; saat waktu
- * habis layar alarm tampil dengan tema yang sedang aktif, tanpa suara, tanpa aturan sungguhan (lihat [AlarmTestTimer]). Hitung mundur
- * dibaca dari akhir timer yang disimpan, jadi tahan rotasi dan tetap benar bila Pengaturan dibuka ulang saat timer berjalan.
- * Tombol Mulai/Batal selebar sama; Phosphor = `PhosphorButton` (depth 3D seketika, tanpa riak M3).
+ * Menu "Uji Alarm" (Batch 1.0.138; kartu dirombak Batch 1.0.146 agar lebih premium): timer custom untuk menguji TEMA layar alarm.
+ * Urutan: kepala (lencana ikon + judul), panel waktu cekung (angka besar MM:SS; saat berjalan = sisa waktu + batang progres),
+ * preset sejajar 4 pil selebar sama, isian menit/detik, tombol Mulai/Batal selebar sama, catatan. Saat waktu habis layar alarm tampil
+ * dengan tema yang sedang aktif, tanpa suara, tanpa aturan sungguhan (lihat [AlarmTestTimer]). Hitung mundur dibaca dari akhir timer
+ * yang disimpan, jadi tahan rotasi dan tetap benar bila Pengaturan dibuka ulang saat timer berjalan. Permukaan hanya gradien tipis +
+ * garis tepi (tanpa blur/shader/bayangan ganda); pil preset tanpa riak M3 (ditekan = warna bergeser seketika) dan bergetar tegas.
  */
 @Composable
 private fun AlarmTestCard() {
@@ -328,6 +337,7 @@ private fun AlarmTestCard() {
     var seconds by rememberSaveable { mutableStateOf("10") }
     var endAt by remember { mutableLongStateOf(AlarmTestTimer.endAtMs(context)) }
     var remainingMs by remember { mutableLongStateOf(endAt - System.currentTimeMillis()) }
+    var totalMs by rememberSaveable { mutableLongStateOf(0L) }
     val running = endAt > 0L
     val parsed = AlarmTestTimer.parseSeconds(minutes, seconds)
 
@@ -349,43 +359,42 @@ private fun AlarmTestCard() {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = "Atur waktu lalu Mulai. Saat waktu habis, layar alarm tampil dengan tema yang sedang aktif " +
-                    "(tanpa suara, tanpa aturan sungguhan). Biarkan app terbuka atau kunci layar; bila layar menyala " +
-                    "di app lain, layar alarm muncul sebagai notifikasi (ketuk untuk membuka).",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            AlarmTestHeader()
+            AlarmTimeDisplay(
+                running = running,
+                timeText = when {
+                    running -> AlarmTestTimer.formatRemaining(remainingMs)
+                    parsed != null -> AlarmTestTimer.formatRemaining(parsed * TICK_MS)
+                    else -> "--:--"
+                },
+                progress = if (running && totalMs > 0L) (remainingMs.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f) else null,
+                invalid = !running && parsed == null
             )
-            if (running) {
-                Text(
-                    text = "Sisa " + AlarmTestTimer.formatRemaining(remainingMs),
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
-                )
-            } else {
-                HistorySegmented(
-                    labels = TEST_PRESET_LABELS,
-                    selectedIndex = parsed?.let { TEST_PRESET_SECONDS.indexOf(it) } ?: -1,
-                    onSelect = { index ->
-                        val total = TEST_PRESET_SECONDS[index]
-                        minutes = (total / SECONDS_PER_MINUTE).toString()
-                        seconds = (total % SECONDS_PER_MINUTE).toString()
+            if (!running) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TEST_PRESET_LABELS.forEachIndexed { index, label ->
+                        PresetChip(
+                            label = label,
+                            selected = parsed != null && parsed == TEST_PRESET_SECONDS[index],
+                            onClick = {
+                                val total = TEST_PRESET_SECONDS[index]
+                                minutes = (total / SECONDS_PER_MINUTE).toString()
+                                seconds = (total % SECONDS_PER_MINUTE).toString()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TimerField(label = "Menit", value = minutes, onValueChange = { minutes = it }, modifier = Modifier.weight(1f))
                     TimerField(label = "Detik", value = seconds, onValueChange = { seconds = it }, modifier = Modifier.weight(1f))
-                }
-                if (parsed == null) {
-                    Text(
-                        text = "Isi minimal 3 detik (maksimal 99 menit 59 detik).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -393,6 +402,7 @@ private fun AlarmTestCard() {
                     onClick = {
                         if (parsed != null) {
                             endAt = AlarmTestTimer.start(context, parsed)
+                            totalMs = parsed * TICK_MS
                             remainingMs = endAt - System.currentTimeMillis()
                         }
                     },
@@ -410,7 +420,157 @@ private fun AlarmTestCard() {
                     modifier = Modifier.weight(1f)
                 ) { Text("Batal") }
             }
+            Text(
+                text = "Biarkan app terbuka atau kunci layar. Bila layar menyala di app lain, layar alarm muncul " +
+                    "sebagai notifikasi (ketuk untuk membuka).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
+    }
+}
+
+/** Kepala kartu Uji Alarm: lencana ikon bulat (gradien tipis + garis tepi) + judul + keterangan satu baris. */
+@Composable
+private fun AlarmTestHeader() {
+    val primary = MaterialTheme.colorScheme.primary
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(BADGE_DP.dp)
+                .background(
+                    Brush.linearGradient(listOf(primary.copy(alpha = 0.30f), primary.copy(alpha = 0.10f))),
+                    CircleShape
+                )
+                .border(1.dp, primary.copy(alpha = 0.45f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Alarm, contentDescription = null, tint = primary)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Pratinjau layar alarm",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = "Tema aktif, tanpa suara",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * Panel waktu cekung: angka besar MM:SS (digit lebar tetap supaya tidak bergoyang saat berdetak), label di atas, dan di bawah
+ * batang progres (saat berjalan) atau keterangan (saat diam / isian tak sah). [progress] null = tanpa batang.
+ */
+@Composable
+private fun AlarmTimeDisplay(running: Boolean, timeText: String, progress: Float?, invalid: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(DISPLAY_CORNER_DP.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(listOf(colors.onSurface.copy(alpha = 0.10f), colors.onSurface.copy(alpha = 0.03f))),
+                shape
+            )
+            .border(
+                1.dp,
+                Brush.verticalGradient(listOf(colors.outline.copy(alpha = 0.90f), colors.outline.copy(alpha = 0.25f))),
+                shape
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = if (running) "SISA WAKTU" else "DURASI UJI",
+            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = LABEL_SPACING_SP.sp),
+            color = colors.onSurfaceVariant
+        )
+        Text(
+            text = timeText,
+            style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Bold,
+            color = if (running) colors.primary else colors.onSurface,
+            textAlign = TextAlign.Center
+        )
+        if (progress != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(PROGRESS_DP.dp)
+                    .background(colors.onSurface.copy(alpha = 0.12f), CircleShape)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .height(PROGRESS_DP.dp)
+                        .background(
+                            Brush.horizontalGradient(listOf(colors.primary, lerp(colors.primary, Color.White, 0.35f))),
+                            CircleShape
+                        )
+                )
+            }
+        } else {
+            Text(
+                text = if (invalid) "Isi minimal 3 detik (maksimal 99 menit 59 detik)." else "Pilih preset atau atur manual",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (invalid) colors.error else colors.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+/**
+ * Satu pil preset: terpilih = gradien warna utama + tepi terang; tidak = gradien netral tipis + garis tepi. TANPA riak M3
+ * (`indication = null`): ditekan = warna bergeser SEKETIKA; getar ketukan tegas ([HapticHelper.tap]). Label satu baris, tak dipotong.
+ */
+@Composable
+private fun PresetChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val shape = RoundedCornerShape(CHIP_CORNER_DP.dp)
+    val brush = when {
+        selected && pressed -> Brush.verticalGradient(listOf(lerp(colors.primary, Color.Black, 0.20f), lerp(colors.primary, Color.Black, 0.20f)))
+        selected -> Brush.verticalGradient(listOf(lerp(colors.primary, Color.White, 0.18f), colors.primary))
+        pressed -> Brush.verticalGradient(listOf(colors.onSurface.copy(alpha = 0.20f), colors.onSurface.copy(alpha = 0.20f)))
+        else -> Brush.verticalGradient(listOf(colors.onSurface.copy(alpha = 0.10f), colors.onSurface.copy(alpha = 0.05f)))
+    }
+    val edge = if (selected) lerp(colors.primary, Color.White, 0.35f) else colors.outline.copy(alpha = 0.50f)
+    Box(
+        modifier = modifier
+            .height(CHIP_HEIGHT_DP.dp)
+            .background(brush, shape)
+            .border(1.dp, edge, shape)
+            .selectable(
+                selected = selected,
+                interactionSource = source,
+                indication = null,
+                role = Role.RadioButton,
+                onClick = {
+                    HapticHelper.tap(context)
+                    onClick()
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) colors.onPrimary else colors.onSurface,
+            softWrap = false
+        )
     }
 }
 
@@ -422,6 +582,8 @@ private fun TimerField(label: String, value: String, onValueChange: (String) -> 
         onValueChange = { onValueChange(it.filter { ch -> ch in '0'..'9' }.take(TIMER_FIELD_MAX_DIGITS)) },
         label = { Text(label) },
         singleLine = true,
+        shape = RoundedCornerShape(CHIP_CORNER_DP.dp),
+        textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier
     )
@@ -458,3 +620,9 @@ private fun TestTimerButton(
 private const val TICK_MS = 1000L
 private const val SECONDS_PER_MINUTE = 60
 private const val TIMER_FIELD_MAX_DIGITS = 2
+private const val BADGE_DP = 40
+private const val DISPLAY_CORNER_DP = 20
+private const val CHIP_CORNER_DP = 14
+private const val CHIP_HEIGHT_DP = 44
+private const val PROGRESS_DP = 6
+private const val LABEL_SPACING_SP = 1.5f
