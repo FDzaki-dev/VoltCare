@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.150] - 2026-12-17
+### Fixed
+- Penguras: anggaran tinggi layar tanpa-scroll tidak lagi konstanta satu fontScale (1,15). `drainLayoutFor` mengalikan blok tetap dan tinggi baris app dengan pengali anggaran teks dari fontScale perangkat; teks lebih besar memuat lebih sedikit baris app (baris pintu lembar tetap utuh), teks lebih kecil memuat lebih banyak (maks 6). Pada fontScale 1,15 hasil identik dengan sebelumnya.
+### Added
+- Tes unit `DrainLayoutBudgetTest`.
+### Note
+- Berkas kode: `DrainScreen.kt`, `DrainLayoutBudgetTest.kt` (baru). NOT VERIFIED: kompilasi/CI (sandbox tanpa Android SDK/Maven) dan tampilan di perangkat. Aturan tab (`rulesLayoutFor`) belum diubah (antrean berikutnya).
+
 ## [v1.0.58-batch1.0.149] - 2026-12-17
 ### Added
 - Tes unit `SheetPagingPermissionTest`: pembagi halaman lembar (`SheetPaging.plan`: halaman seimbang, ruang sempit = satu baris per halaman, masukan liar aman, tak ada halaman kosong), pengali anggaran teks (`textBudgetFactor`: 1 di fontScale 1,15, monoton, berbatas), daftar izin menurut API (29/31/34+) dan ringkasan izin penting.

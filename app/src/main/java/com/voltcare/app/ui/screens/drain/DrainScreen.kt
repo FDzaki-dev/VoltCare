@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -55,6 +56,7 @@ import com.voltcare.app.ui.components.VcInsightCard
 import com.voltcare.app.ui.components.VcScreenHeader
 import com.voltcare.app.ui.components.VcSectionLabel
 import com.voltcare.app.ui.components.vcTextTint
+import com.voltcare.app.ui.screens.history.textBudgetFactor
 import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.PhosphorListRow
 import com.voltcare.app.ui.theme.VcAmber
@@ -141,7 +143,7 @@ fun DrainScreen() {
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            val layout = drainLayoutFor(maxHeight.value)
+            val layout = drainLayoutFor(maxHeight.value, LocalDensity.current.fontScale)
             // Batch 1.0.113 (laporan user: baris pintu lembar tumpang tindih/terpotong): anggaran tinggi di bawah hanya perkiraan dan
             // tidak memperhitungkan fontScale perangkat (1,15) -> daftar melebihi ruang dan baris pintu (anak terakhir Column) ikut
             // diperas/ditimpa. Sekarang isi atas = Column berbobot yang dipotong, baris pintu DI LUAR dan diukur lebih dulu: yang
@@ -390,13 +392,22 @@ internal class DrainLayout(val compact: Boolean, val rows: Int) {
     val gapDp: Int get() = if (compact) DRAIN_COMPACT_GAP_DP else DRAIN_ROOMY_GAP_DP
 }
 
-/** Murni (tanpa Compose): [heightDp] = tinggi area tab dari `BoxWithConstraints` -> mode + jumlah baris app (1..6). */
-internal fun drainLayoutFor(heightDp: Float): DrainLayout {
-    val roomyRows = ((heightDp - DRAIN_FIXED_ROOMY_DP) / (DRAIN_ROW_DP + DRAIN_ROOMY_GAP_DP)).toInt()
+/** fontScale dasar anggaran Penguras (perangkat uji user); pada nilai ini [textBudgetFactor] = 1 dan hasil sama dgn anggaran lama. */
+private const val DRAIN_BUDGET_FONT_SCALE = 1.15f
+
+/**
+ * Murni (tanpa Compose): [heightDp] = tinggi area tab dari `BoxWithConstraints` -> mode + jumlah baris app (1..6). Batch 1.0.150:
+ * blok tetap (header, label, baris pintu) dan tinggi tiap baris app dikali [textBudgetFactor] dari [fontScale] (pola Riwayat/Dashboard),
+ * jadi teks lebih besar memuat lebih sedikit baris (bukan memotong baris pintu/baris app) dan teks lebih kecil memuat lebih banyak.
+ */
+internal fun drainLayoutFor(heightDp: Float, fontScale: Float = DRAIN_BUDGET_FONT_SCALE): DrainLayout {
+    val budget = textBudgetFactor(fontScale)
+    val rowDp = DRAIN_ROW_DP * budget
+    val roomyRows = ((heightDp - DRAIN_FIXED_ROOMY_DP * budget) / (rowDp + DRAIN_ROOMY_GAP_DP)).toInt()
     if (roomyRows >= DRAIN_ROOMY_MIN_ROWS) {
         return DrainLayout(compact = false, rows = roomyRows.coerceAtMost(DRAIN_MAX_ROWS))
     }
-    val compactRows = ((heightDp - DRAIN_FIXED_COMPACT_DP) / (DRAIN_ROW_DP + DRAIN_COMPACT_GAP_DP)).toInt()
+    val compactRows = ((heightDp - DRAIN_FIXED_COMPACT_DP * budget) / (rowDp + DRAIN_COMPACT_GAP_DP)).toInt()
     return DrainLayout(compact = true, rows = compactRows.coerceIn(1, DRAIN_MAX_ROWS))
 }
 
