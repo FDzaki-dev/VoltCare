@@ -2,12 +2,16 @@ package com.voltcare.app.ui.screens.history
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,7 +52,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -113,7 +116,7 @@ fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
                     state.isLoading -> VcInsightCard(
                         icon = Icons.Filled.Info,
                         accent = MaterialTheme.colorScheme.onSurfaceVariant,
-                        title = "Memuat...",
+                        title = "Memuat",
                         body = "Mengambil riwayat baterai."
                     )
                     state.logs.isEmpty() -> VcInsightCard(
@@ -205,18 +208,14 @@ private fun SheetEntryCard(onClick: () -> Unit) {
             VcIconBadge(icon = Icons.Filled.FileDownload, tint = MaterialTheme.colorScheme.primary)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Kesimpulan & Simpan Data",
+                    text = "Kesimpulan & Simpan",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Kesimpulan, angka pendukung, simpan ke berkas",
+                    text = "Angka dan simpan ke berkas",
                     style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = muted
                 )
             }
             Icon(
@@ -248,36 +247,74 @@ internal fun HistorySegmented(
     minHeight: Dp = 44.dp
 ) {
     val shape = historyChipShape()
-    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         labels.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = minHeight)
-                    .clip(shape)
-                    .background(if (selected) scheme.primary else scheme.onSurface.copy(alpha = 0.08f))
-                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
+            HistorySegment(
+                label = label,
+                selected = index == selectedIndex,
+                onClick = { onSelect(index) },
+                shape = shape,
+                minHeight = minHeight,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
+
+/**
+ * Satu pil di [HistorySegmented]. TANPA riak M3 (`indication = null`): ditekan = warna pil bergeser SEKETIKA (tanpa animasi),
+ * selaras tombol Phosphor. Semua pil satu baris sama tinggi (`fillMaxHeight` di bawah `IntrinsicSize.Min`), label tak dipotong.
+ */
+@Composable
+private fun HistorySegment(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    shape: Shape,
+    minHeight: Dp,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val fill = when {
+        selected -> scheme.primary.copy(alpha = if (pressed) SEGMENT_SELECTED_PRESSED_ALPHA else 1f)
+        else -> scheme.onSurface.copy(alpha = if (pressed) SEGMENT_PRESSED_ALPHA else SEGMENT_IDLE_ALPHA)
+    }
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .heightIn(min = minHeight)
+            .clip(shape)
+            .background(fill)
+            .selectable(
+                selected = selected,
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant
+        )
+    }
+}
+
+private const val SEGMENT_IDLE_ALPHA = 0.08f
+private const val SEGMENT_PRESSED_ALPHA = 0.18f
+private const val SEGMENT_SELECTED_PRESSED_ALPHA = 0.85f
 
 /**
  * Satu kartu ringkasan: cincin kesehatan di kiri; kanan = kesehatan (chip + rentang) dan suhu rata-rata (chip + nilai + rentang).

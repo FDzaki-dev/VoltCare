@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.119] - 2026-12-17
+### Fixed
+- Layar Riwayat bebas ellipsis/riak/asimetri: pil `HistorySegmented` (dipakai juga lembar Riwayat/Aturan/Penguras) tanpa riak M3 (ditekan = warna bergeser seketika), semua pil satu baris sama tinggi, label tak dipotong; baris pintu lembar jadi "Kesimpulan & Simpan" / "Angka dan simpan ke berkas" tanpa `TextOverflow.Ellipsis`; "Memuat..." jadi "Memuat".
+### Note
+- NOT VERIFIED: kompilasi/CI dan tampilan di perangkat. Tab Riwayat (layar + lembar) selesai disapu; sisa Penguras, Dashboard.
+
 ## [v1.0.58-batch1.0.118] - 2026-12-17
 ### Fixed
 - Lembar Riwayat bebas ellipsis/riak/asimetri: kartu "Simpan Data" memakai `HistoryActionButton` (Phosphor = `PhosphorButton`, depth 3D seketika tanpa riak M3; tema lain = `Button` M3); Bagikan/Simpan Lagi dan Coba Lagi/Tutup kini satu gaya, selebar dan setinggi sama (sebelumnya Button terisi + TextButton). Teks "Menyimpan..." jadi "Menyimpan"; statistik (Siklus charge, Catatan data) tak lagi dipotong `maxLines = 1`.
