@@ -46,15 +46,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.voltcare.app.ui.theme.LocalPhosphorLite
+import com.voltcare.app.ui.theme.PhosphorButton
+import com.voltcare.app.ui.theme.vcIsPhosphor
 import kotlinx.coroutines.launch
 
 /**
@@ -209,8 +211,9 @@ private fun SheetHandle(lineColor: Color) {
 }
 
 /**
- * Kontrol halaman seragam untuk daftar berhalaman di lembar: tombol panah 48 dp di kiri/kanan, label "Hal. n dari m" di tengah
- * (satu baris). Menggantikan tombol teks "Sebelumnya"/"Berikutnya" yang terbungkus ("Berikutn/ya") pada font lebar.
+ * Kontrol halaman seragam untuk daftar berhalaman di lembar: tombol panah kiri/kanan SELEBAR dan SETINGGI sama (simetris), label
+ * "Hal. n dari m" di tengah. Batch 1.0.125: tanpa `TextOverflow.Ellipsis`/`maxLines` (label tidak pernah terpotong) dan tanpa riak M3 di
+ * Phosphor (panah = `PhosphorButton`, depth 3D seketika); tema lain tetap `IconButton` M3.
  */
 @Composable
 internal fun SheetPager(current: Int, pages: Int, onPage: (Int) -> Unit) {
@@ -219,23 +222,44 @@ internal fun SheetPager(current: Int, pages: Int, onPage: (Int) -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = { onPage(current - 1) }, enabled = current > 0) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Halaman sebelumnya")
-        }
+        PagerArrow(
+            icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+            description = "Halaman sebelumnya",
+            enabled = current > 0,
+            onClick = { onPage(current - 1) }
+        )
         Text(
             text = "Hal. ${current + 1} dari $pages",
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            textAlign = TextAlign.Center
         )
-        IconButton(onClick = { onPage(current + 1) }, enabled = current < pages - 1) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Halaman berikutnya")
+        PagerArrow(
+            icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            description = "Halaman berikutnya",
+            enabled = current < pages - 1,
+            onClick = { onPage(current + 1) }
+        )
+    }
+}
+
+/** Satu tombol panah pager: ukuran tetap [PAGER_ARROW_DP] di kedua sisi supaya pasangan simetris. */
+@Composable
+private fun PagerArrow(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+    if (vcIsPhosphor()) {
+        PhosphorButton(onClick = onClick, enabled = enabled, modifier = Modifier.width(PAGER_ARROW_DP.dp)) {
+            Icon(icon, contentDescription = description)
+        }
+    } else {
+        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.width(PAGER_ARROW_DP.dp)) {
+            Icon(icon, contentDescription = description)
         }
     }
 }
+
+/** Lebar tombol panah pager (dp), sama kiri dan kanan. */
+private const val PAGER_ARROW_DP = 64
 
 /** Radius sudut atas lembar (dp). */
 private const val SHEET_CORNER_DP = 20

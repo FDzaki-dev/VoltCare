@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.125] - 2026-12-17
+### Fixed
+- `SheetPager` (kontrol halaman semua lembar) bebas ellipsis/riak/asimetri: label "Hal. n dari m" tanpa `TextOverflow.Ellipsis` dan `maxLines`; panah kiri/kanan selebar sama (64 dp); di Phosphor panah = `PhosphorButton` (tanpa riak M3, depth 3D seketika), tema lain tetap `IconButton`.
+### Note
+- NOT VERIFIED: kompilasi/CI dan tampilan di perangkat. Sisa sapuan: Switch M3 (`VcToggleRow`), ikon Shizuku/Update di `NavGraph.kt`.
+
 ## [v1.0.58-batch1.0.124] - 2026-12-17
 ### Fixed
 - Lembar Dashboard (`DashboardSheet.kt`) bebas ellipsis/riak/asimetri: judul ubin Aksi Cepat dan teks tombol ubin tidak lagi dibatasi `maxLines` (tak ada teks terpotong); dua ubin Tes Baterai + Kalibrasi tetap selebar dan setinggi sama dengan tombol sejajar; tombol Phosphor tanpa riak dengan depth 3D seketika (Batch 1.0.123).
