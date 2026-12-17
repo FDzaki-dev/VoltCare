@@ -2,6 +2,10 @@ package com.voltcare.app.ui.screens.dashboard
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,7 +30,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -49,11 +53,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -119,9 +123,7 @@ fun DashboardScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         startAction()
                         endAction()
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Filled.Settings, contentDescription = "Pengaturan")
-                        }
+                        SettingsIconButton(onClick = onOpenSettings)
                     }
                 }
             )
@@ -160,21 +162,22 @@ private const val RING_MIN_DP = 88
 private const val RING_TICKS = 50
 
 /**
- * Anggaran tinggi (dp) layar tanpa scroll, hasil hitung komponen (header ~56, kartu Kondisi Baterai 2 baris, baris pintu lembar 60,
+ * Anggaran tinggi (dp) layar tanpa scroll, hasil hitung komponen (header ~56, kartu Kondisi Baterai 2 baris, baris pintu lembar 84,
  * padding atas+bawah 24, jarak antar blok). Mode lega = cincin >= [RING_ROOMY_MIN_DP]; di bawah itu mode ringkas (tanpa chip/keterangan
  * kecil, jarak 10 dp). Angka = perkiraan desk-check, BUKAN hasil ukur di perangkat; layar lebih pendek dari anggaran ringkas
  * dipotong (`clipToBounds`), tidak menggulir.
  */
-private const val DASH_FIXED_ROOMY_DP = 372
+private const val DASH_FIXED_ROOMY_DP = 396
 private const val DASH_HERO_CHROME_ROOMY_DP = 122
 private const val RING_ROOMY_MIN_DP = 120
-private const val DASH_FIXED_COMPACT_DP = 314
+private const val DASH_FIXED_COMPACT_DP = 338
 private const val DASH_HERO_CHROME_COMPACT_DP = 82
 private const val DASH_GAP_ROOMY_DP = 14
 private const val DASH_GAP_COMPACT_DP = 10
 private const val VITALS_ROOMY_DP = 190
 private const val VITALS_COMPACT_DP = 144
-private const val ENTRY_ROW_DP = 60
+/** Tinggi baris pintu lembar: judul saran boleh 2 baris (tanpa elipsis) + keterangan 1 baris pada fontScale 1,15 = 10+10+46+18. */
+private const val ENTRY_ROW_DP = 84
 
 /** Ukuran yang menentukan Dashboard muat satu layar: diameter cincin, mode ringkas, jarak blok, tinggi kartu Kondisi Baterai. */
 internal class DashLayout(val ringDp: Int, val compact: Boolean) {
@@ -253,15 +256,12 @@ private fun SheetEntryCard(advice: DashboardAdvice?, onClick: () -> Unit) {
                     text = advice?.title ?: "Saran & Aksi Cepat",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = ENTRY_TITLE_MAX_LINES
                 )
                 Text(
-                    text = if (advice != null) "Ketuk untuk saran dan aksi cepat" else "Tes Baterai, Kalibrasi, Siklus Charge",
+                    text = if (advice != null) "Ketuk untuk saran & aksi" else "Tes Baterai & Kalibrasi",
                     style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = muted
                 )
             }
             Icon(
@@ -272,6 +272,31 @@ private fun SheetEntryCard(advice: DashboardAdvice?, onClick: () -> Unit) {
         }
     }
 }
+
+/** Judul baris pintu lembar maks 2 baris (judul saran memuat angka, mis. "Baterai terlalu panas (41.5°C)"); tanpa elipsis. */
+private const val ENTRY_TITLE_MAX_LINES = 2
+
+/**
+ * Ikon Pengaturan di header, TANPA riak M3 (`indication = null`): ditekan = lingkaran tipis muncul seketika (tanpa animasi).
+ * Ikon Shizuku/Update di sebelahnya dibuat di `NavGraph.kt` (berkas terlindungi, belum disapu).
+ */
+@Composable
+private fun SettingsIconButton(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        modifier = Modifier
+            .size(SETTINGS_ICON_BOX_DP.dp)
+            .clip(CircleShape)
+            .background(if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f) else Color.Transparent)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(Icons.Filled.Settings, contentDescription = "Pengaturan")
+    }
+}
+
+private const val SETTINGS_ICON_BOX_DP = 48
 
 private fun temperatureStatus(celsius: Float): String = when {
     celsius < 35f -> "Normal"
@@ -325,7 +350,7 @@ private fun HeroCard(state: DashboardUiState, layout: DashLayout, modifier: Modi
                 HeroSummary(state = state, compact = layout.compact)
             } else {
                 Text(
-                    text = "Menunggu data baterai pertama...",
+                    text = "Menunggu data baterai pertama",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

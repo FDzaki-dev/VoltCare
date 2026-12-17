@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.122] - 2026-12-17
+### Fixed
+- Layar Dashboard bebas ellipsis/riak/asimetri: baris pintu lembar (`SheetEntryCard`) tanpa `TextOverflow.Ellipsis` - judul saran boleh 2 baris, keterangan diperpendek ("Ketuk untuk saran & aksi", "Tes Baterai & Kalibrasi"), tinggi baris 60 -> 84 dp dan anggaran layar (`DASH_FIXED_*`) +24 dp (cincin hero sedikit mengecil); ikon Pengaturan di header tanpa riak M3 (ditekan = lingkaran tipis seketika); "Menunggu data baterai pertama..." jadi tanpa titik-titik.
+### Note
+- NOT VERIFIED: kompilasi/CI dan tampilan di perangkat (ukuran cincin hero). Ikon Shizuku/Update di header (NavGraph.kt, terlindungi) dan `DashboardSheet.kt` belum disapu.
+
 ## [v1.0.58-batch1.0.121] - 2026-12-17
 ### Fixed
 - Lembar Penguras bebas ellipsis/riak/asimetri: tombol Kembali, Force Stop, dan Pengaturan App memakai `DrainSheetButton` (Phosphor = `PhosphorButton`, depth 3D seketika tanpa riak M3; tema lain = tombol M3 seperti sebelumnya); pasangan Force Stop + Pengaturan App selebar dan setinggi sama (`IntrinsicSize.Min`), label tidak dipotong (`maxLines = 1` dihapus); baris centang Hibernate tanpa riak M3 (`indication = null`); "< Kembali" jadi "Kembali".
