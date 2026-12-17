@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.129] - 2026-12-17
+### Fixed
+- Layar Riwayat: baris pintu lembar "Kesimpulan & Simpan" tidak lagi terpotong di dasar layar pada fontScale 1,15: tinggi baris 60 -> 84 dp (judul boleh 2 baris), anggaran layar (`HIST_FIXED_*`) +24 dp (grafik sedikit lebih pendek), keterangan jadi "Angka & simpan data".
+### Note
+- NOT VERIFIED: kompilasi/CI dan ukur di perangkat (angka anggaran = perkiraan).
+
 ## [v1.0.58-batch1.0.128] - 2026-12-17
 ### Fixed
 - Teks dialog Update bebas titik-titik: "Mengecek pembaruan", "Mengunduh %1$d%%", "Memasang update" (sebelumnya berakhiran "…") di `strings.xml`. Sapuan ellipsis/riak/asimetri seluruh layar, lembar, header, dan dialog kini selesai.

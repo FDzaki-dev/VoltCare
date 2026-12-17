@@ -156,13 +156,14 @@ private const val HIST_PAD_V_DP = 12
  * ringkas (tanpa subjudul, cincin 72 dp tanpa rentang, tanpa baris min/rata-rata/maks). Angka = perkiraan desk-check, BUKAN hasil ukur
  * di perangkat; layar lebih pendek dari anggaran ringkas dipotong (`clipToBounds`), tidak menggulir.
  */
-private const val HIST_FIXED_ROOMY_DP = 620
-private const val HIST_FIXED_COMPACT_DP = 446
+private const val HIST_FIXED_ROOMY_DP = 644
+private const val HIST_FIXED_COMPACT_DP = 470
 private const val CHART_ROOMY_MIN_DP = 90
 private const val CHART_ROOMY_MAX_DP = 220
 private const val CHART_COMPACT_MIN_DP = 64
 private const val CHART_COMPACT_MAX_DP = 140
-private const val ENTRY_ROW_DP = 60
+/** Tinggi baris pintu lembar: judul boleh 2 baris (tanpa elipsis) + keterangan 1 baris pada fontScale 1,15 = 10+10+46+18 (sama dengan Dashboard). */
+private const val ENTRY_ROW_DP = 84
 
 /** Ukuran yang menentukan Riwayat muat satu layar: mode ringkas + tinggi grafik (dp). */
 internal class HistoryLayout(val compact: Boolean, val chartDp: Int) {
@@ -213,7 +214,7 @@ private fun SheetEntryCard(onClick: () -> Unit) {
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Angka dan simpan ke berkas",
+                    text = "Angka & simpan data",
                     style = MaterialTheme.typography.bodySmall,
                     color = muted
                 )
