@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.140] - 2026-12-17
+### Added
+- Layar alarm tema Cosmic Orange didesain ulang (`CosmicAlarmScreen`, berkas baru): lencana `ALARM AKTIF` pil merah tua dengan lampu bulat berkedip, garis pemisah memudar di kedua ujung, panel kartu Cosmic (tint indigo + rim hangat-dingin) berisi orb lonceng oranye timbul berdinding ember di tengah dua cincin orbit, judul, batang merah, dan nama aturan; kontrol geser pil oranye (jalur gelap berbingkai oranye, kenop timbul). Semua terpusat dan simetris; nama aturan panjang membungkus tanpa ellipsis; tanpa riak, blur, atau shader.
+### Note
+- Konfirmasi user: animasi fade lembar dan timer Uji Alarm (1.0.139) sudah sesuai. detekt lokal lulus (0 temuan). NOT VERIFIED: kompilasi/CI dan tampilan di perangkat. Glass Burgundy dan Klasik masih tata letak lama.
+
 ## [v1.0.58-batch1.0.139] - 2026-12-17
 ### Fixed
 - Peralihan panel lembar kini beranimasi: isi lama memudar keluar (90 ms), panel diganti, isi baru memudar masuk (140 ms), selaras animasi lembar (fade). Berlaku untuk geser DAN ketuk pil di lembar Riwayat, Penguras, dan editor Aturan (`SheetPaneFade` di `VcSheet.kt`; hanya satu panel tersusun pada satu waktu).
