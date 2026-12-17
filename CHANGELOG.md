@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.121] - 2026-12-17
+### Fixed
+- Lembar Penguras bebas ellipsis/riak/asimetri: tombol Kembali, Force Stop, dan Pengaturan App memakai `DrainSheetButton` (Phosphor = `PhosphorButton`, depth 3D seketika tanpa riak M3; tema lain = tombol M3 seperti sebelumnya); pasangan Force Stop + Pengaturan App selebar dan setinggi sama (`IntrinsicSize.Min`), label tidak dipotong (`maxLines = 1` dihapus); baris centang Hibernate tanpa riak M3 (`indication = null`); "< Kembali" jadi "Kembali".
+### Note
+- NOT VERIFIED: kompilasi/CI dan tampilan di perangkat. Tab Penguras (layar + lembar) selesai disapu; sisa Dashboard, `VcSheet.kt` baris 240, Switch M3.
+
 ## [v1.0.58-batch1.0.120] - 2026-12-17
 ### Fixed
 - Layar Penguras bebas ellipsis/riak/asimetri: tombol dialog (Aktifkan/Hentikan + Batal) dan kartu izin memakai `DrainActionButton` (Phosphor = `PhosphorButton`, depth 3D seketika tanpa riak M3; tema lain = `Button`/`TextButton` M3); tiga tombol kartu izin kini satu gaya (sebelumnya terisi + outline + teks), pasangan dialog selebar sama (min 96 dp). Baris app: nama dan keterangan boleh 2 baris tanpa elipsis, anggaran tinggi `DRAIN_ROW_DP` 70 -> 92; baris pintu lembar jadi "Daftar App & Opsi" tanpa elipsis; teks petunjuk daftar tanpa elipsis.

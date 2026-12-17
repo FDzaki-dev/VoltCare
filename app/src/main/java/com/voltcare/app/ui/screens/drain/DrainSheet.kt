@@ -1,13 +1,19 @@
 package com.voltcare.app.ui.screens.drain
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
@@ -24,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.voltcare.app.ui.theme.PhosphorButton
+import com.voltcare.app.ui.theme.vcIsPhosphor
 import com.voltcare.app.ui.components.SheetPager
 import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcDivider
@@ -186,7 +195,11 @@ private fun ListPane(data: DrainSheetData, actions: DrainSheetActions, page: Int
 private fun AppActionsPane(app: AppUsageInfo, data: DrainSheetData, actions: DrainSheetActions) {
     val actionable = isActionable(app.packageName)
     val whitelisted = data.whitelist.contains(app.packageName)
-    TextButton(onClick = { actions.onSelectPackage(null) }) { Text("< Kembali") }
+    DrainSheetButton(
+        onClick = { actions.onSelectPackage(null) },
+        modifier = Modifier.widthIn(min = DRAIN_SHEET_BACK_DP.dp),
+        style = DrainSheetButtonStyle.TEXT
+    ) { Text("Kembali") }
     VcCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -231,40 +244,91 @@ private fun AppActionsPane(app: AppUsageInfo, data: DrainSheetData, actions: Dra
         }
     }
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (actionable) {
-            OutlinedButton(
+            DrainSheetButton(
                 onClick = { actions.onForceStop(app) },
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                style = DrainSheetButtonStyle.DANGER_OUTLINED
             ) {
-                Text("Force Stop", maxLines = 1)
+                Text("Force Stop")
             }
         }
         // Pending #13 (FEATURE_PARITY_GOALS.md): best-effort shortcut ke App Info bawaan Android per app, TIDAK
         // otomatis. Selalu tampil utk SEMUA app (TIDAK digate isActionable): murni navigasi ke Settings sistem.
-        FilledTonalButton(
+        DrainSheetButton(
             onClick = { actions.onOpenAppSettings(app.packageName) },
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 12.dp)
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
         ) {
-            Text("Pengaturan App", maxLines = 1)
+            Text("Pengaturan App")
         }
     }
 }
 
-/** Baris centang whitelist Hibernate: seluruh baris bisa disentuh (>= 48 dp), satu kontrol bagi TalkBack. */
+/** Lebar minimum (dp) tombol Kembali. */
+private const val DRAIN_SHEET_BACK_DP = 96
+
+/** Gaya cadangan tombol lembar Penguras untuk tema non-Phosphor. */
+private enum class DrainSheetButtonStyle { TONAL, DANGER_OUTLINED, TEXT }
+
+/**
+ * Tombol aksi lembar Penguras (aturan wajib "bebas riak + simetris", Batch 1.0.121). Phosphor = `PhosphorButton` (ditekan = kedalaman 3D
+ * seketika, TANPA riak M3); tema lain = tombol M3 menurut [style]. Pasangan tombol dibuat sama lebar (`weight`) dan sama tinggi
+ * (`IntrinsicSize.Min` + `fillMaxHeight`) oleh pemanggil; label tidak dipotong.
+ */
+@Composable
+private fun DrainSheetButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: DrainSheetButtonStyle = DrainSheetButtonStyle.TONAL,
+    content: @Composable RowScope.() -> Unit
+) {
+    if (vcIsPhosphor()) {
+        PhosphorButton(onClick = onClick, modifier = modifier, content = content)
+        return
+    }
+    val padding = PaddingValues(horizontal = 12.dp)
+    when (style) {
+        DrainSheetButtonStyle.TONAL -> FilledTonalButton(
+            onClick = onClick,
+            modifier = modifier,
+            contentPadding = padding,
+            content = content
+        )
+        DrainSheetButtonStyle.DANGER_OUTLINED -> OutlinedButton(
+            onClick = onClick,
+            modifier = modifier,
+            contentPadding = padding,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+            content = content
+        )
+        DrainSheetButtonStyle.TEXT -> TextButton(onClick = onClick, modifier = modifier, content = content)
+    }
+}
+
+/** Baris centang whitelist Hibernate: seluruh baris bisa disentuh (>= 48 dp), satu kontrol bagi TalkBack; tanpa riak M3 (`indication = null`). */
 @Composable
 private fun HibernateRow(whitelisted: Boolean, onToggle: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .toggleable(value = whitelisted, role = Role.Checkbox, onValueChange = { onToggle() }),
+            .toggleable(
+                value = whitelisted,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Checkbox,
+                onValueChange = { onToggle() }
+            ),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
