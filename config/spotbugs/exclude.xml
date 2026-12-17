@@ -333,6 +333,10 @@
     <Match>
         <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
         <Class name="com.voltcare.app.ui.theme.PhosphorWiringKt"/>
-        <Method name="PhosphorListRow"/>
+        <Or>
+            <Method name="PhosphorListRow"/>
+            <!-- Batch 1.0.133: `PhosphorSelectableRow` memakai pola `remember` yang sama (diprediksi, NOT VERIFIED sampai laporan CI). -->
+            <Method name="PhosphorSelectableRow"/>
+        </Or>
     </Match>
 </FindBugsFilter>

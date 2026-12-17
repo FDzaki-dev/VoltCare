@@ -5,7 +5,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,7 +48,9 @@ import com.voltcare.app.ui.components.VcSectionLabel
 import com.voltcare.app.ui.components.VcToggleRow
 import com.voltcare.app.ui.screens.debug.DebugReportCard
 import com.voltcare.app.ui.theme.LocalVcThemeController
+import com.voltcare.app.ui.theme.PhosphorSelectableRow
 import com.voltcare.app.ui.theme.VcThemeId
+import com.voltcare.app.ui.theme.vcIsPhosphor
 import com.voltcare.app.util.HapticHelper
 import com.voltcare.app.util.RecentsHelper
 
@@ -171,38 +175,56 @@ private fun ThemePickerCard() {
 
 @Composable
 private fun ThemeOptionRow(option: VcThemeId, selected: Boolean, onPick: () -> Unit) {
-    val outline = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onPick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            option.swatchArgb.forEach { argb ->
-                Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(Color(argb))
-                        .border(1.dp, outline, CircleShape)
-                )
-            }
+    // Batch 1.0.133: tema Phosphor = baris pilihan `.crt-list` (wash seketika + rel fosfor saat terpilih); tema lain tetap `selectable` M3.
+    if (vcIsPhosphor()) {
+        PhosphorSelectableRow(
+            selected = selected,
+            onClick = onPick,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            ThemeOptionContent(option, selected)
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = option.label,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = option.tagline,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onPick)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ThemeOptionContent(option, selected)
         }
-        RadioButton(selected = selected, onClick = null)
     }
+}
+
+/** Isi baris pemilih tema: tiga swatch + nama + tagline + radio. Dipakai bersama oleh baris M3 dan baris `.crt-list` Phosphor. */
+@Composable
+private fun RowScope.ThemeOptionContent(option: VcThemeId, selected: Boolean) {
+    val outline = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        option.swatchArgb.forEach { argb ->
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(Color(argb))
+                    .border(1.dp, outline, CircleShape)
+            )
+        }
+    }
+    Column(modifier = Modifier.weight(1f)) {
+        Text(
+            text = option.label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = option.tagline,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    RadioButton(selected = selected, onClick = null)
 }

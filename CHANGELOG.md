@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.133] - 2026-12-17
+### Added
+- Tema Phosphor `.crt-list` fase 3: pemilih tema di Pengaturan memakai `PhosphorSelectableRow` (wash fosfor seketika saat ditekan, rel fosfor pada tema terpilih, tanpa riak M3); tema lain tidak berubah.
+### Note
+- Riwayat tidak punya daftar interaktif (hanya pintu lembar), jadi tidak ada fase Riwayat. Filter SpotBugs ditambah untuk `PhosphorSelectableRow` (prediksi). NOT VERIFIED: kompilasi/CI dan perangkat.
+
 ## [v1.0.58-batch1.0.132] - 2026-12-17
 ### Fixed
 - Getar ketukan tegas dan merata di tema Phosphor: `HapticHelper.tap` (satu denyut 55 ms, amplitudo penuh lewat `Vibrator` langsung) saat klik sah pada `PhosphorButton`, `PhosphorCard` ber-onClick, dan `PhosphorListRow`; tidak lagi bergantung efek haptic bawaan yang lemah.

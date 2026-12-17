@@ -6,9 +6,11 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Shapes
@@ -506,9 +509,60 @@ private fun Modifier.phosphorListFace(state: PhosphorPressState): Modifier = dra
     }
 }
 
+/**
+ * `.crt-list` pilihan tunggal (mis. pemilih tema): baris di DALAM panel, tanpa wajah/garis sendiri. Ditekan = SEKETIKA wash fosfor
+ * di belakang isi; terpilih = rel fosfor 3 dp di kiri. Tanpa riak M3 (peran RadioButton). Getar saat memilih diatur pemanggil.
+ */
+@Composable
+internal fun PhosphorSelectableRow(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    content: @Composable RowScope.() -> Unit
+) {
+    val pressState = remember { PhosphorPressState() }
+    Row(
+        modifier = modifier
+            .phosphorListMark(pressState, selected)
+            .pointerInput(pressState) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    pressState.pressed = true
+                    waitForUpOrCancellation()
+                    pressState.pressed = false
+                }
+            }
+            .selectable(
+                selected = selected,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.RadioButton,
+                onClick = onClick
+            )
+            .padding(contentPadding),
+        horizontalArrangement = Arrangement.spacedBy(LIST_SELECTABLE_GAP_DP.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
+}
+
+/** Penanda baris pilihan: wash fosfor saat ditekan (di belakang isi), rel fosfor saat terpilih (di depan isi). */
+private fun Modifier.phosphorListMark(state: PhosphorPressState, selected: Boolean): Modifier = drawWithCache {
+    val wash = rgb(PhosphorTone.PHOSPHOR_WASH)
+    val railLit = rgb(PhosphorTone.ACCENT_PHOSPHOR)
+    val railSize = Size(LIST_RAIL_DP * density, size.height)
+    onDrawWithContent {
+        if (state.pressed) drawRect(wash)
+        drawContent()
+        if (selected) drawRect(railLit, size = railSize)
+    }
+}
+
 private const val LIST_BORDER_DP = 1f
 private const val LIST_RAIL_DP = 3f
 private const val LIST_PRESS_SHIFT_DP = 1f
+private const val LIST_SELECTABLE_GAP_DP = 12
 
 /** Tahan tampilan tekan tombol setelah jari diangkat (ms), agar ketukan cepat tetap terlihat menekan. */
 private const val BUTTON_PRESS_HOLD_MS = 90L
