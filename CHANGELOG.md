@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.148] - 2026-12-17
+### Fixed
+- Dashboard: anggaran tinggi layar tanpa-scroll tidak lagi konstanta satu fontScale (1,15). `dashLayoutFor` mengalikan blok tetap (kartu Kondisi Baterai, pintu lembar, chrome hero) dengan pengali anggaran teks dari fontScale perangkat; teks lebih besar menyusutkan cincin lebih dulu (mode ringkas bila perlu) sehingga kartu tidak terpotong, teks lebih kecil memberi cincin lebih besar. Pada fontScale 1,15 hasil identik dengan sebelumnya. Spacer tahap-komposisi dan tinggi minimum kartu pintu lembar memakai angka yang sama (hero tidak berubah ukuran antar-tahap).
+### Added
+- Tes unit `DashLayoutBudgetTest` (anggaran Dashboard menurut fontScale; batas cincin 88-160 dp; mode ringkas pada layar sangat pendek).
+### Note
+- Berkas kode: `DashboardScreen.kt`, `DashLayoutBudgetTest.kt` (baru). NOT VERIFIED: kompilasi/CI (sandbox tanpa Android SDK/Maven) dan tampilan di perangkat.
+
 ## [v1.0.58-batch1.0.147] - 2026-12-17
 ### Fixed
 - Panah pager lembar (`SheetPager`) di tema non-Phosphor tidak bergetar saat diketuk; kini memakai getar ketukan tegas (`HapticHelper.tap`) seperti kontrol lain.

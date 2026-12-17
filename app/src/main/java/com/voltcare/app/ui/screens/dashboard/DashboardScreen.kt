@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +68,7 @@ import com.voltcare.app.ui.components.VcIconBadge
 import com.voltcare.app.ui.components.VcScreenHeader
 import com.voltcare.app.ui.components.VcStatusChip
 import com.voltcare.app.ui.components.vcStatusColor
+import com.voltcare.app.ui.screens.history.textBudgetFactor
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
 import com.voltcare.app.ui.theme.VcRed
@@ -78,6 +80,7 @@ import com.voltcare.app.ui.theme.phosphorDisplay
 import com.voltcare.app.ui.theme.phosphorScreen
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -107,7 +110,7 @@ fun DashboardScreen(
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val layout = dashLayoutFor(maxHeight.value)
+        val layout = dashLayoutFor(maxHeight.value, LocalDensity.current.fontScale)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -179,18 +182,31 @@ private const val VITALS_COMPACT_DP = 144
 /** Tinggi baris pintu lembar: judul saran boleh 2 baris (tanpa elipsis) + keterangan 1 baris pada fontScale 1,15 = 10+10+46+18. */
 private const val ENTRY_ROW_DP = 84
 
-/** Ukuran yang menentukan Dashboard muat satu layar: diameter cincin, mode ringkas, jarak blok, tinggi kartu Kondisi Baterai. */
-internal class DashLayout(val ringDp: Int, val compact: Boolean) {
+/**
+ * Ukuran yang menentukan Dashboard muat satu layar: diameter cincin, mode ringkas, jarak blok, tinggi kartu Kondisi Baterai, tinggi
+ * baris pintu lembar. Batch 1.0.148: [budget] = pengali anggaran teks dari fontScale perangkat ([textBudgetFactor]; 1,0 pada fontScale
+ * 1,15 = dasar desk-check), supaya tinggi blok bertambah/berkurang mengikuti ukuran teks nyata (bukan konstanta satu fontScale).
+ */
+internal class DashLayout(val ringDp: Int, val compact: Boolean, val budget: Float = 1f) {
     val gapDp: Int get() = if (compact) DASH_GAP_COMPACT_DP else DASH_GAP_ROOMY_DP
-    val vitalsDp: Int get() = if (compact) VITALS_COMPACT_DP else VITALS_ROOMY_DP
+    val vitalsDp: Int get() = ((if (compact) VITALS_COMPACT_DP else VITALS_ROOMY_DP) * budget).roundToInt()
+    val entryDp: Int get() = (ENTRY_ROW_DP * budget).roundToInt()
 }
 
-/** Murni (tanpa Compose): [heightDp] = tinggi area tab dari `BoxWithConstraints` -> ukuran cincin + mode. */
-internal fun dashLayoutFor(heightDp: Float): DashLayout {
-    val roomyRing = (heightDp - DASH_FIXED_ROOMY_DP - DASH_HERO_CHROME_ROOMY_DP).toInt()
-    if (roomyRing >= RING_ROOMY_MIN_DP) return DashLayout(roomyRing.coerceAtMost(RING_MAX_DP), compact = false)
-    val compactRing = (heightDp - DASH_FIXED_COMPACT_DP - DASH_HERO_CHROME_COMPACT_DP).toInt()
-    return DashLayout(compactRing.coerceIn(RING_MIN_DP, RING_MAX_DP), compact = true)
+/** fontScale dasar anggaran Dashboard (perangkat uji user); pada nilai ini [textBudgetFactor] = 1 dan hasil sama dgn anggaran lama. */
+private const val DASH_BUDGET_FONT_SCALE = 1.15f
+
+/**
+ * Murni (tanpa Compose): [heightDp] = tinggi area tab dari `BoxWithConstraints` -> ukuran cincin + mode. Batch 1.0.148: anggaran
+ * tinggi tetap (blok teks + hero) dikali [textBudgetFactor] dari [fontScale] (pola yang sama dgn Riwayat), jadi teks lebih besar
+ * menyusutkan cincin lebih dulu (mode ringkas bila perlu) dan teks lebih kecil memberi cincin lebih besar; kartu tidak terpotong.
+ */
+internal fun dashLayoutFor(heightDp: Float, fontScale: Float = DASH_BUDGET_FONT_SCALE): DashLayout {
+    val budget = textBudgetFactor(fontScale)
+    val roomyRing = (heightDp - (DASH_FIXED_ROOMY_DP + DASH_HERO_CHROME_ROOMY_DP) * budget).roundToInt()
+    if (roomyRing >= RING_ROOMY_MIN_DP) return DashLayout(roomyRing.coerceAtMost(RING_MAX_DP), compact = false, budget = budget)
+    val compactRing = (heightDp - (DASH_FIXED_COMPACT_DP + DASH_HERO_CHROME_COMPACT_DP) * budget).roundToInt()
+    return DashLayout(compactRing.coerceIn(RING_MIN_DP, RING_MAX_DP), compact = true, budget = budget)
 }
 
 /** Batch 1.0.35 (diubah 1.0.80, 1.0.101): jumlah tahap komposisi bertahap bagian bawah Dashboard (satu bagian per frame). */
@@ -227,9 +243,9 @@ private fun DashboardLowerSections(
         Spacer(modifier = Modifier.height(layout.vitalsDp.dp))
     }
     if (stage >= 2) {
-        SheetEntryCard(advice = advice, onClick = onOpenSheet)
+        SheetEntryCard(advice = advice, minHeightDp = layout.entryDp, onClick = onOpenSheet)
     } else {
-        Spacer(modifier = Modifier.height(ENTRY_ROW_DP.dp))
+        Spacer(modifier = Modifier.height(layout.entryDp.dp))
     }
 }
 
@@ -238,14 +254,14 @@ private fun DashboardLowerSections(
  * tidak ada -> kartu biasa "Saran & Aksi Cepat". Seluruh kartu bisa disentuh.
  */
 @Composable
-private fun SheetEntryCard(advice: DashboardAdvice?, onClick: () -> Unit) {
+private fun SheetEntryCard(advice: DashboardAdvice?, minHeightDp: Int, onClick: () -> Unit) {
     val accent = advice?.accent ?: MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     VcCard(modifier = Modifier.fillMaxWidth(), accent = advice?.accent, onClick = onClick) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = ENTRY_ROW_DP.dp)
+                .heightIn(min = minHeightDp.dp)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
