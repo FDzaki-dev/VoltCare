@@ -244,6 +244,33 @@ class PhosphorDepthTest {
             assertFalse("$name tak merujuk adaptor Phosphor", other.contains("PhosphorDepth") || other.contains("PhosphorPanel"))
         }
         val wiring = source("PhosphorWiring.kt") ?: return
-        assertFalse("belum tersambung (fase 2)", wiring.contains("PhosphorDepth"))
+        assertTrue("wiring Phosphor memakai adaptor mesin sendiri (fase 2 sudah tersambung sejak Batch 1.0.99)", wiring.contains("PhosphorDepthTier"))
+        for (forbidden in listOf("ReliefFamil", "kleinSlab", "drawKlein", "KleinWiring")) {
+            assertFalse("PhosphorWiring.kt tak boleh memakai $forbidden (pelukis mesin milik Phosphor sendiri)", wiring.contains(forbidden))
+        }
+    }
+
+    // ---- Keterlihatan kedalaman di atas kanvas layar sebenarnya (Batch 1.0.100) ----
+
+    @Test
+    fun dindingEkstrusiTerlihatDiAtasKanvasLayarDanWajahPanel() {
+        assertEquals("dinding = konstanta adaptor", PhosphorDepth.WALL_RGB, d.wall)
+        assertTrue("dinding vs kanvas layar (token panduan)", contrast(d.wall, PhosphorTone.BG_CANVAS) >= 1.4)
+        assertTrue("dinding vs wajah panel", contrast(d.wall, PhosphorTone.BG_SURFACE) >= 1.3)
+        assertTrue("dinding vs sisi gelap bingkai", contrast(d.wall, d.cavity) >= 1.4)
+        assertTrue("dinding lebih terang dari kanvas layar", ReliefLadder.lightness(d.wall) > ReliefLadder.lightness(PhosphorTone.BG_CANVAS) + 4f)
+        assertTrue("garis kunci tetap lebih terang dari dinding", ReliefLadder.lightness(d.rim) > ReliefLadder.lightness(d.wall))
+        assertTrue("dinding aksen vs kanvas layar", contrast(a.wall, PhosphorTone.BG_CANVAS) >= 1.4)
+    }
+
+    @Test
+    fun tinggiEkstrusiTiapJenisTerbacaDiAtasKanvasLayar() {
+        for (tier in PhosphorDepthTier.entries) {
+            val bands = tier.bands()
+            val wall = bands[1].rgb
+            assertTrue("${tier.name} dinding vs kanvas layar", contrast(wall, PhosphorTone.BG_CANVAS) >= 1.4)
+            assertTrue("${tier.name} kunci vs kanvas layar", contrast(bands[0].rgb, PhosphorTone.BG_CANVAS) >= 1.5)
+            assertTrue("${tier.name} ketebalan >= 3 dp", tier.relief.extrudeDp >= ReliefSpec.PUSH_EXTRUDE_DP)
+        }
     }
 }

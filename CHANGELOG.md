@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.100] - 2026-12-17
+### Changed
+- Tema Phosphor CRT: efek depth 3D kini terlihat di atas kanvas gelap. Dinding ekstrusi netral `PhosphorDepth.WALL_RGB` `070C0A` -> `22352D` (sebelumnya 1,02:1 dari kanvas layar `0B0F0E` = tersamarkan; kini 1,48:1 vs kanvas, 1,37:1 vs wajah panel). Rumus ekstrusi mesin bersama tidak berubah.
+### Fixed
+- CI run 99: `PhosphorDepthTest.berkasMurniMandiriDanBelumTersambungKeUi` (pagar usang \"belum tersambung\" diganti pagar wiring Phosphor memakai `PhosphorDepthTier`, tanpa API Klein). Tes baru: `dindingEkstrusiTerlihatDiAtasKanvasLayarDanWajahPanel`, `tinggiEkstrusiTiapJenisTerbacaDiAtasKanvasLayar`.
+### Note
+- NOT VERIFIED: kompilasi + tes + tampilan di perangkat. SpotBugs 1 temuan terbuka `FL_FLOATS_AS_LOOP_COUNTERS` `PhosphorWiring.kt:228` (giliran berikutnya).
+
 ## [v1.0.58-batch1.0.99] - 2026-12-17
 ### Changed
 - Tema Phosphor CRT FASE 2/2 pada mesin depth 3D BERSAMA: panel `.crt-panel` memakai ekstrusi + bingkai bevel mesin (tier PANEL/HERO) dengan bentuk 5 titik `PhosphorPanelGeometry`; tombol `.crt-btn` memakai ekstrusi tier ACTION + keadaan tekan `ReliefPush`. Pelukis mesin milik Phosphor di `PhosphorWiring.kt`; dekorasi (grid/siku/skala/lampu/scanline/vignette) tetap lapisan terpisah di atas wajah. Wajah panel tetap `BG_SURFACE`.

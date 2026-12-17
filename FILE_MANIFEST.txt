@@ -113,3 +113,4 @@ Batch 1.0.96 (diubah): ui/components/VcComponents.kt, test/.../PhosphorCrtTest.k
 Batch 1.0.97 (DIBATALKAN di Batch 1.0.98; tidak ada berkas tersisa)
 Batch 1.0.98 (baru): ui/theme/PhosphorDepth.kt, test/.../PhosphorDepthTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.99 (diubah): ui/theme/PhosphorWiring.kt, test/.../PhosphorCrtTest.kt, test/.../PhosphorDepthTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
+Batch 1.0.100 (diubah): ui/theme/PhosphorDepth.kt, test/.../PhosphorDepthTest.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt

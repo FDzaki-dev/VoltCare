@@ -16,13 +16,21 @@ import kotlin.math.min
  * ([PhosphorTone.INK_BRIGHT]/[PhosphorTone.INK_PRIMARY]); anggarannya diuji.
  */
 internal object PhosphorDepth {
+    /**
+     * Dinding ekstrusi netral (Batch 1.0.100, keluhan user: efek depth tak terlihat, tersamarkan latar gelap). Kanvas layar sebenarnya = token panduan
+     * [PhosphorTone.BG_CANVAS] (lightness ~5%), jadi dinding lama `070C0A` (~4%) hanya 1,02:1 darinya = kamufase. Dinding kini LEBIH TERANG dari kanvas
+     * dan wajah panel (kontras >= 1,4 vs kanvas, >= 1,3 vs wajah), tetapi tetap lebih redup dari garis kunci [PhosphorTone.BORDER_STRONG] di ujung
+     * ekstrusi dan dipisahkan dari wajah oleh sisi gelap bingkai (`cavity`), sehingga terbaca sebagai papan tebal: kanvas | kunci | dinding | sisi gelap | wajah.
+     */
+    const val WALL_RGB = 0x22352D
+
     /** Tiga slot aksen mesin: blok hijau fosfor gelap, dinding ekstrusi aksen, bibir pantul = fosfor panduan. */
     val ACCENT = ReliefAccent(accent = 0x2C5A45, wall = 0x1B3A2D, rim = PhosphorTone.ACCENT_PHOSPHOR)
 
     /** Tangga netral berona fosfor: rongga < cekung < kanvas < timbul (langkah >= 4 poin), garis kunci = garis kuat panduan. */
     val FOUNDATION = ReliefFoundation(
         cavity = 0x030504, recessed = 0x0A100D, canvas = 0x15201B, raised = 0x1F2F28, raisedHigh = 0x273A32,
-        bevelLight = 0x4F6B5E, rim = PhosphorTone.BORDER_STRONG, wall = 0x070C0A, etchShadow = 0x020403
+        bevelLight = 0x4F6B5E, rim = PhosphorTone.BORDER_STRONG, wall = WALL_RGB, etchShadow = 0x020403
     )
 
     /** Cekungan netral dari fondasi Phosphor: border gelap + inset [ReliefSpec], bibir bawah-kanan = garis kunci fondasi. */
