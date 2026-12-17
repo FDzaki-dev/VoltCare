@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.142] - 2026-12-17
+### Added
+- Layar alarm tema Klasik didesain ulang (`ClassicAlarmScreen`, berkas baru; menggantikan tata letak merah polos lama): gaya iOS datar yang mengikuti mode terang/gelap sistem. Lencana `ALARM AKTIF` pil bergaris merah berlampu bulat berkedip, garis pemisah, panel bersudut besar berisi cakram lonceng merah di tengah halo konsentris yang berdenyut, judul, batang merah, dan nama aturan; kontrol geser pil merah. Terpusat dan simetris; nama aturan panjang membungkus tanpa ellipsis; tanpa riak, blur, atau shader.
+### Changed
+- `DefaultAlarmScreen` dihapus dari `AlarmActivity.kt`: setiap tema kini punya layar alarm sendiri (Phosphor, relief, Cosmic Orange, Glass Burgundy, Klasik). Mekanik geser-untuk-matikan tidak berubah.
+### Note
+- detekt lokal lulus untuk berkas baru. NOT VERIFIED: kompilasi/CI Batch 1.0.141-1.0.142 dan tampilan di perangkat (uji mode terang DAN gelap).
+
 ## [v1.0.58-batch1.0.141] - 2026-12-17
 ### Added
 - Layar alarm tema Glass Burgundy didesain ulang (`GlassAlarmScreen`, berkas baru): lencana `ALARM AKTIF` pil merah tua berlampu bulat berkedip, garis pemisah es memudar di kedua ujung, panel kaca (tint pekat, kilau diagonal, tepi miring 3D) berisi manik kaca berikon lonceng merah (cincin terang kiri-atas + es kanan-bawah, dua kilau lengkung berseberangan), judul, batang merah, dan nama aturan; kontrol geser pil rose berbibir kaca putih dan dinding burgundy. Terpusat dan simetris; nama aturan panjang membungkus tanpa ellipsis; tanpa riak, blur, atau shader.

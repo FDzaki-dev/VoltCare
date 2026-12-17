@@ -14,7 +14,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,12 +26,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -104,12 +100,12 @@ import kotlin.math.roundToInt
  *
  * Batch 1.0.135: tombol "Matikan Alarm" DIGANTI kontrol geser ke samping ([SlideToDismiss]; sentuhan tak sengaja tidak mematikan
  * alarm, TalkBack tetap bisa lewat aksi klik semantik). Layar mengikuti tema aktif, FASE 1 = Phosphor CRT (layout terminal sendiri,
- * [PhosphorAlarmScreen]); tema lain masih memakai tata letak merah lama dengan kontrol geser bergaya token M3 ([DefaultAlarmScreen]),
+ * [PhosphorAlarmScreen]); tema lain (saat itu) masih memakai tata letak merah lama dengan kontrol geser bergaya token M3 (`DefaultAlarmScreen`, dihapus di Batch 1.0.142),
  * redesign per tema menyusul SATU TEMA PER GILIRAN.
  *
  * Batch 1.0.136: FASE 2 = tema relief (Klein + varian Burgundy/Emerald/Monokrom, [ReliefAlarmScreen]): lempeng timbul berwash merah dengan
  * ornamen keluarga aktif, lencana bersudut potong, kontrol geser bergaya relief (jalur cekung, kenop timbul berekstrusi mengikuti bentuk
- * kenop). Klasik masih [DefaultAlarmScreen].
+ * kenop).
  *
  * Batch 1.0.137: (1) layar mengecil (skala [AlarmSize]); (2) akar "mental ke app setelah buka kunci": activity ini dulu berafinitas SAMA dgn app, jadi
  * `FLAG_ACTIVITY_NEW_TASK` menaruhnya DI ATAS task VoltCare yang sudah ada; begitu `finish()`, `MainActivity` di bawahnya tampil saat layar dibuka kunci.
@@ -119,7 +115,10 @@ import kotlin.math.roundToInt
  * berdinding ember di tengah cincin orbit, panel kartu Cosmic, kontrol geser pil bergaya oranye; seluruhnya simetris, tanpa riak/ellipsis.
  *
  * Batch 1.0.141: FASE 4 = tema Glass Burgundy ([GlassAlarmScreen] di `GlassAlarmScreen.kt`, berkas sendiri): lencana, panel kaca (`glassPanel`) berisi
- * manik kaca berikon lonceng, kontrol geser pil rose berbibir kaca; simetris, tanpa riak/ellipsis. Hanya Klasik yang masih [DefaultAlarmScreen].
+ * manik kaca berikon lonceng, kontrol geser pil rose berbibir kaca; simetris, tanpa riak/ellipsis.
+ *
+ * Batch 1.0.142: FASE 5 = tema Klasik ([ClassicAlarmScreen] di `ClassicAlarmScreen.kt`, berkas sendiri; mengikuti mode terang/gelap sistem, gaya iOS datar) dan
+ * `DefaultAlarmScreen` (tata letak merah polos lama) DIHAPUS: semua tema kini punya layar alarm sendiri.
  *
  * Aksi "Matikan Alarm" di sini SENGAJA reuse persis `AlarmPlayer.stop(ruleId)` + cancel
  * notifikasi yang sama dgn `BatteryMonitorService.handleDismissAlarm()` - konsisten, bukan
@@ -197,7 +196,7 @@ class AlarmActivity : ComponentActivity() {
     }
 }
 
-/** Pemilih layar per tema (Batch 1.0.135; relief Batch 1.0.136; Cosmic Orange Batch 1.0.140; Glass Burgundy Batch 1.0.141). Tema belum didesain ulang jatuh ke [DefaultAlarmScreen]. */
+/** Pemilih layar per tema (Batch 1.0.135; relief Batch 1.0.136; Cosmic Orange Batch 1.0.140; Glass Burgundy Batch 1.0.141; Klasik Batch 1.0.142 = cabang `else`). */
 @Composable
 private fun AlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> Unit) {
     if (vcIsPhosphor()) {
@@ -209,83 +208,11 @@ private fun AlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> Unit) 
     } else if (vcIsGlass()) {
         GlassAlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = onDismiss)
     } else {
-        DefaultAlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = onDismiss)
+        ClassicAlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = onDismiss)
     }
 }
 
 internal const val ALARM_ACTION_DESCRIPTION = "Matikan alarm"
-
-/**
- * Tata letak lama (tema Klasik, belum didesain ulang). Sengaja pakai token `error`/`onError`/`surface`/`onSurface`
- * (SEMUA eksplisit dipetakan + lolos verifikasi kontras WCAG AA sejak Batch 82 - lihat KDoc Theme.kt), BUKAN
- * `errorContainer`/`onErrorContainer` - dua token itu TIDAK dipetakan eksplisit di [VoltCareTheme] (fallback ke palet baseline M3
- * generik). Batch 1.0.135: hanya tombol yang berganti kontrol geser; warna kontrol = token yang sama dengan tombol lama
- * (jalur `surface`, kenop `error`).
- */
-@Composable
-private fun DefaultAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val style = remember(scheme) {
-        SlideToDismissStyle(
-            trackColor = scheme.surface,
-            trackBorder = Color.Transparent,
-            fillColor = scheme.error.copy(alpha = 0.30f),
-            thumbColor = scheme.error,
-            thumbActiveColor = scheme.error,
-            thumbBorder = Color.Transparent,
-            thumbActiveBorder = Color.Transparent,
-            iconColor = scheme.onError,
-            iconActiveColor = scheme.onError,
-            labelColor = scheme.onSurface,
-            labelStyle = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-            trackShape = CircleShape,
-            thumbShape = CircleShape
-        )
-    }
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = scheme.error
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.NotificationsActive,
-                contentDescription = null,
-                modifier = Modifier.size(AlarmSize.ICON_DP.dp),
-                tint = scheme.onError
-            )
-            Spacer(modifier = Modifier.height(AlarmSize.GAP_L_DP.dp))
-            Text(
-                text = "Alarm Berbunyi!",
-                fontSize = AlarmSize.TITLE_SP.sp,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onError,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(AlarmSize.GAP_S_DP.dp))
-            Text(
-                text = ruleLabel,
-                fontSize = AlarmSize.RULE_SP.sp,
-                color = scheme.onError,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(AlarmSize.GAP_XL_DP.dp))
-            SlideToDismiss(
-                label = "Geser untuk matikan alarm",
-                actionDescription = ALARM_ACTION_DESCRIPTION,
-                style = style,
-                onDismiss = onDismiss,
-                resetKey = ruleId
-            )
-        }
-    }
-}
 
 /** RGB opak token Phosphor -> [Color] (token `Int` murni di `PhosphorCrt.kt`). */
 private fun phosphorRgb(value: Int): Color = Color(0xFF000000.toInt() or value)
