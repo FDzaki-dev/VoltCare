@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.101] - 2026-12-17
+### Changed
+- Refactor tanpa scroll FASE 1/4 (tab Dashboard): layar tidak lagi menggulir. Ukuran cincin level (88-160 dp), jarak blok, dan mode ringkas dihitung dari tinggi tersedia (`dashLayoutFor`); hero mengisi sisa tinggi; kartu Kondisi Baterai = grid 2 x 2 (Siklus Charge pindah ke sheet).
+- Komponen sheet milik tab Dashboard: `DashboardSheet.kt` (`ModalBottomSheet`, tanpa scroll) dibuka dari baris "Saran & Aksi Cepat": saran kontekstual, Siklus Charge, Tes Baterai, Kalibrasi. Aksi yang pindah layar/tab menutup sheet dulu. `Advice`/`adviceFor` -> `DashboardAdvice`/`adviceFor` (internal, di berkas sheet).
+### Note
+- NOT VERIFIED: kompilasi, anggaran tinggi layar (konstanta perkiraan), tampilan sheet di 5 tema. Riwayat/Penguras/Aturan menyusul satu per giliran.
+
 ## [v1.0.58-batch1.0.100] - 2026-12-17
 ### Changed
 - Tema Phosphor CRT: efek depth 3D kini terlihat di atas kanvas gelap. Dinding ekstrusi netral `PhosphorDepth.WALL_RGB` `070C0A` -> `22352D` (sebelumnya 1,02:1 dari kanvas layar `0B0F0E` = tersamarkan; kini 1,48:1 vs kanvas, 1,37:1 vs wajah panel). Rumus ekstrusi mesin bersama tidak berubah.
