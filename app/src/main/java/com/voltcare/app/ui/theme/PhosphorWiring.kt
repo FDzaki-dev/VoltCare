@@ -47,11 +47,13 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.createBitmap
@@ -71,6 +73,10 @@ import kotlin.math.max
  *  - `.crt-display` ([phosphorScreen] + [phosphorDisplay]): layar cekung berisi graticule + angka berpendar.
  *  - `.crt-btn` ([PhosphorButton]): tombol mekanis taktil; ditekan = `.is-active` (wash fosfor, bevel terbalik, lampu menyala).
  *  - pembatas ([phosphorRule]) dan kanvas layar ([PhosphorBackdrop]): grid graticule penuh + penggaris tepi + kaca CRT.
+ * Batch 1.0.99 (FASE 2/2 mesin depth 3D BERSAMA): permukaan `.crt-panel` dan `.crt-btn` kini bertumpu pada lapis ekstrusi + bingkai bevel dari mesin
+ * agnostik (`ReliefEngine.kt` lewat adaptor [PhosphorDepth]/[PhosphorDepthTier]/[PhosphorPanelGeometry]); pelukis mesin ([drawPhosphorExtrusion],
+ * [drawPhosphorFrame]) MILIK Phosphor sendiri, tanpa API/adaptor tema lain. Dekorasi (grid/siku/skala/lampu/scanline/vignette) tetap lapisan
+ * terpisah DI ATAS wajah. Wajah panel tetap BG_SURFACE (galat merah 4,12:1 di wajah mesin `raised` < 4,5).
  * Scanline/vignette hanya MENGGELAPKAN dan digambar di belakang isi (kontras teks tak turun). Tanpa blur, tanpa bayangan Compose,
  * tanpa animasi.
  */
@@ -195,6 +201,46 @@ private fun DrawScope.drawPhosphorBevel(w: Float, h: Float, bevel: PhosphorBevel
     drawRoundRect(bevel.border, Offset(line / 2f, line / 2f), Size(w - line, h - line), CornerRadius(bevel.radius), Stroke(line))
 }
 
+/** Jalur panel Phosphor (5 titik, potongan 4 dp kiri-atas; cermin di RTL) dari [PhosphorPanelGeometry]; kotak tak sah = persegi. */
+private fun phosphorPanelPath(w: Float, h: Float, unit: Float, rtl: Boolean): Path {
+    val path = Path()
+    val pts = PhosphorPanelGeometry.polygon(w, h, unit, rtl)
+    if (pts.isEmpty()) {
+        path.addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius.Zero))
+        return path
+    }
+    path.moveTo(pts[0].x, pts[0].y)
+    for (i in 1 until pts.size) path.lineTo(pts[i].x, pts[i].y)
+    path.close()
+    return path
+}
+
+/**
+ * Ekstrusi mesin (kunci terjauh + dinding), digambar DI BELAKANG wajah: salinan bentuk digeser diagonal bawah-kanan; kunci sekali di
+ * [ReliefBand.offsetDp] terjauh, dinding berlapis tiap 1 dp sampai 1 dp (jadi sapuan padat, tanpa blur/bayangan Compose).
+ */
+private fun DrawScope.drawPhosphorExtrusion(shape: Path, bands: List<ReliefBand>, unit: Float) {
+    if (bands.size < 2) return
+    val lock = bands[0]
+    translate(lock.offsetDp * unit, lock.offsetDp * unit) { drawPath(shape, rgb(lock.rgb)) }
+    val wall = bands[1]
+    var offset = wall.offsetDp
+    while (offset >= 1f) {
+        translate(offset * unit, offset * unit) { drawPath(shape, rgb(wall.rgb)) }
+        offset -= 1f
+    }
+}
+
+/** Bingkai bevel mesin (terang atas-kiri, gelap bawah-kanan), digambar DI ATAS isi dan terpotong bentuk oleh pemanggil. */
+private fun DrawScope.drawPhosphorFrame(w: Float, h: Float, frame: ReliefFrame, unit: Float) {
+    val lit = frame.litDp * unit
+    val dark = frame.darkDp * unit
+    drawRect(rgb(frame.litRgb), Offset.Zero, Size(w, lit))
+    drawRect(rgb(frame.litRgb), Offset.Zero, Size(lit, h))
+    drawRect(rgb(frame.darkRgb), Offset(0f, h - dark), Size(w, dark))
+    drawRect(rgb(frame.darkRgb), Offset(w - dark, 0f), Size(dark, h))
+}
+
 /** Warna + ukuran satu bibir bevel (piksel): [topLeft]/[bottomRight] = warna tepi, [border] = garis batas [borderPx], [radius] = sudut garis batas. */
 private class PhosphorBevel(
     val depth: Float,
@@ -263,19 +309,19 @@ internal fun Modifier.phosphorPanel(accent: Color?, seed: Int, scan: ShaderBrush
     val unit = density
     val w = size.width
     val h = size.height
-    val radius = PhosphorTone.RADIUS_MD_DP * unit
     val surface = rgb(PhosphorTone.BG_SURFACE)
     val face = if (accent != null) accent.copy(alpha = ACCENT_WASH).compositeOver(surface) else surface
     val tube = phosphorTubeBrush()
     val vignette = phosphorVignetteBrush(w, h)
     val decor = phosphorDecorPainter(w, h, unit, seed, accent)
-    val shape = Path()
-    shape.addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(radius)))
-    val dark = rgb(PhosphorSpec.BEVEL_DARK_RGB).copy(alpha = PhosphorSpec.BEVEL_DARK_ALPHA)
-    val light = rgb(PhosphorSpec.BEVEL_LIGHT_RGB).copy(alpha = PhosphorSpec.BEVEL_LIGHT_ALPHA)
+    val shape = phosphorPanelPath(w, h, unit, layoutDirection == LayoutDirection.Rtl)
+    val tier = if (accent != null) PhosphorDepthTier.HERO else PhosphorDepthTier.PANEL
+    val bands = tier.bands()
+    val frame = tier.frame()
     val border = accent?.copy(alpha = ACCENT_BORDER) ?: rgb(PhosphorTone.BORDER_STRONG)
-    val bevel = PhosphorBevel(PhosphorSpec.BEVEL_DEPTH_DP * unit, dark, light, border, radius, PhosphorFrame.BORDER_DP * unit)
+    val borderStroke = Stroke(width = PhosphorFrame.BORDER_DP * unit * 2f)
     onDrawWithContent {
+        drawPhosphorExtrusion(shape, bands, unit)
         clipPath(shape) {
             drawRect(face)
             drawRect(brush = tube)
@@ -285,7 +331,8 @@ internal fun Modifier.phosphorPanel(accent: Color?, seed: Int, scan: ShaderBrush
         }
         drawContent()
         clipPath(shape) {
-            drawPhosphorBevel(w, h, bevel)
+            drawPhosphorFrame(w, h, frame, unit)
+            drawPath(shape, border, style = borderStroke)
         }
     }
 }
@@ -545,12 +592,16 @@ internal fun PhosphorButton(
     }
 }
 
-/** Wajah tombol `.crt-btn`: diam = timbul; [active] = `.is-active` (wash fosfor, bevel terbalik, garis fosfor). */
+/**
+ * Wajah tombol `.crt-btn` di atas mesin: diam = timbul (ekstrusi [PhosphorDepthTier.ACTION] + bingkai bevel mesin); [active] = `.is-active`
+ * ([ReliefPush]: wajah masuk sejauh jarak tekan, ekstrusi habis, bevel terbalik, wash fosfor, garis fosfor).
+ */
 private fun Modifier.phosphorButtonFace(active: Boolean): Modifier = drawWithCache {
     val unit = density
     val w = size.width
     val h = size.height
     val radius = PhosphorTone.RADIUS_SM_DP * unit
+    val push = ReliefPush.state(active)
     val shape = Path()
     shape.addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(radius)))
     val face = rgb(if (active) PhosphorTone.PHOSPHOR_WASH else PhosphorTone.BG_ELEVATED)
@@ -560,18 +611,25 @@ private fun Modifier.phosphorButtonFace(active: Boolean): Modifier = drawWithCac
     val depth = PhosphorButtonSpec.BEVEL_DP * unit
     val pressedBevel = PhosphorBevel(depth, darkEdge, lightEdge, border, radius, unit)
     val raisedBevel = PhosphorBevel(depth, lightEdge, darkEdge, border, radius, unit)
+    val bands = PhosphorDepthTier.ACTION.bands()
+    val extrude = push.extrudeDp > 0f
+    // Isi sudah turun [PhosphorButtonSpec.PRESS_SHIFT_DP] lewat offset Row; sisanya dari jarak tekan mesin ditambahkan di sini.
+    val contentShift = (push.translateDp - if (active) PhosphorButtonSpec.PRESS_SHIFT_DP else 0f).coerceAtLeast(0f) * unit
     onDrawWithContent {
-        clipPath(shape) {
-            drawRect(face)
-        }
-        clipPath(shape) {
-            if (active) {
-                drawPhosphorBevel(w, h, pressedBevel)
-            } else {
-                drawPhosphorBevel(w, h, raisedBevel)
+        if (extrude) drawPhosphorExtrusion(shape, bands, unit)
+        translate(push.translateDp * unit, push.translateDp * unit) {
+            clipPath(shape) {
+                drawRect(face)
+            }
+            clipPath(shape) {
+                if (active) {
+                    drawPhosphorBevel(w, h, pressedBevel)
+                } else {
+                    drawPhosphorBevel(w, h, raisedBevel)
+                }
             }
         }
-        drawContent()
+        translate(contentShift, contentShift) { this@onDrawWithContent.drawContent() }
     }
 }
 

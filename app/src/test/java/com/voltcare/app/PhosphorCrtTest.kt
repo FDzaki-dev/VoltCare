@@ -470,14 +470,15 @@ class PhosphorCrtTest {
         }
         val start = wiring.indexOf("onDrawWithContent {", wiring.indexOf("fun Modifier.phosphorPanel("))
         val body = wiring.substring(start, wiring.indexOf("fun PhosphorCard", start))
+        val extrusion = body.indexOf("drawPhosphorExtrusion(")
         val face = body.indexOf("drawRect(face)")
         val tube = body.indexOf("drawRect(brush = tube)")
         val decor = body.indexOf("decor(this)")
         val scan = body.indexOf("drawRect(brush = scan)")
         val vignette = body.indexOf("drawRect(brush = vignette)")
         val content = body.indexOf("drawContent()")
-        val frame = body.indexOf("drawPhosphorBevel(")
-        assertTrue("urutan: wajah < tabung < hiasan < scanline < vignette < isi < bibir cekung", face in 0 until tube && tube < decor && decor < scan && scan < vignette && vignette < content && content < frame)
+        val frame = body.indexOf("drawPhosphorFrame(")
+        assertTrue("urutan: ekstrusi mesin < wajah < tabung < hiasan < scanline < vignette < isi < bingkai mesin", extrusion in 0 until face && face < tube && tube < decor && decor < scan && scan < vignette && vignette < content && content < frame)
         val card = wiring.substring(wiring.indexOf("fun PhosphorCard("))
         assertTrue("modifier kartu: panel lalu klip 4 dp", card.indexOf(".phosphorPanel(") in 0 until card.indexOf(".clip(PhosphorShapes.Panel)"))
         assertTrue("tombol tanpa riak M3, peran Button", wiring.contains("indication = null") && wiring.contains("Role.Button"))
@@ -499,5 +500,19 @@ class PhosphorCrtTest {
         assertTrue("latar Phosphor dibungkus selalu", theme.contains("PhosphorBackdrop(enabled = phosphor)"))
         val scheme = source("PhosphorTheme.kt") ?: return
         assertTrue("skema Phosphor: background transparan agar kanvas tampak", scheme.contains("background = Color.Transparent"))
+    }
+
+    @Test
+    fun wiringPhosphorMemakaiMesinDepthBersamaLewatAdaptorSendiri() {
+        val wiring = source("PhosphorWiring.kt") ?: return
+        for (api in listOf("PhosphorDepthTier.PANEL", "PhosphorDepthTier.HERO", "PhosphorDepthTier.ACTION", "PhosphorPanelGeometry.polygon(", "ReliefPush.state(", "drawPhosphorExtrusion(", "drawPhosphorFrame(")) {
+            assertTrue("PhosphorWiring.kt harus memakai $api", wiring.contains(api))
+        }
+        for (api in listOf("ReliefFamilies", "ReliefFamily", "LocalReliefFamily", "ReliefSilhouette", "ReliefMotif", "ReliefOrnament", "KleinShape", "KleinShapes", "KleinOutlineGeometry")) {
+            assertFalse("PhosphorWiring.kt tak boleh memakai $api (mesin bersama tanpa keluarga tema lain)", wiring.contains(api))
+        }
+        assertTrue("wajah panel tetap BG_SURFACE (galat merah di wajah mesin < 4,5:1)", wiring.contains("rgb(PhosphorTone.BG_SURFACE)") && !wiring.contains("PhosphorDepth.FOUNDATION.raised"))
+        val depth = source("PhosphorDepth.kt") ?: return
+        assertFalse("PhosphorDepth.kt tak merujuk Klein/keluarga relief", depth.contains("Klein") || depth.contains("ReliefFamil"))
     }
 }

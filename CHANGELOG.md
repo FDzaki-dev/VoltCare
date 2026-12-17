@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.99] - 2026-12-17
+### Changed
+- Tema Phosphor CRT FASE 2/2 pada mesin depth 3D BERSAMA: panel `.crt-panel` memakai ekstrusi + bingkai bevel mesin (tier PANEL/HERO) dengan bentuk 5 titik `PhosphorPanelGeometry`; tombol `.crt-btn` memakai ekstrusi tier ACTION + keadaan tekan `ReliefPush`. Pelukis mesin milik Phosphor di `PhosphorWiring.kt`; dekorasi (grid/siku/skala/lampu/scanline/vignette) tetap lapisan terpisah di atas wajah. Wajah panel tetap `BG_SURFACE`.
+### Fixed
+- CI run 98: `PhosphorDepthTest.panelLimaTitikDiDalamKotakSearahJarumJamDanCerminRtl` (luas cermin bertanda negatif; asersi diperbaiki, geometri tak berubah).
+### Note
+- NOT VERIFIED: kompilasi + tampilan di perangkat. Navbar belum memakai mesin (kandidat berikutnya).
+
 ## [v1.0.58-batch1.0.98] - 2026-12-17
 ### Changed
 - Tema Phosphor CRT dipasang ulang ke mesin depth 3D BERSAMA, FASE 1/2 (belum tersambung ke UI): `PhosphorDepth.kt` baru = adaptor Phosphor yang memakai tipe `ReliefEngine.kt` langsung (`PhosphorDepth.ACCENT`/`FOUNDATION` tangga netral rona fosfor langkah >= 4 poin, `PhosphorDepthTier` PANEL/HERO/NAV/ACTION -> `ReliefTier`, `recess()`, `PhosphorPanelGeometry` panel 5 titik); tanpa ornamen/motif bawaan. `PhosphorDepthTest` baru (16 tes, termasuk pagar sumber).

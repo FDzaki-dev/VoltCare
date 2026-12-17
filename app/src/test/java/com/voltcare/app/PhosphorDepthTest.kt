@@ -205,7 +205,8 @@ class PhosphorDepthTest {
                 val ratio = signedArea(pts) / (bw.toDouble() * bh)
                 assertTrue("$tag luas $ratio", ratio > 0.8 && ratio < 1.0)
                 val mirrored = PhosphorPanelGeometry.polygon(bw, bh, density, rtl = true)
-                assertEquals("$tag luas cermin", signedArea(pts), signedArea(mirrored), 0.001 * signedArea(pts) + 0.001)
+                assertTrue("$tag cermin berbalik arah (berlawanan jarum jam)", signedArea(mirrored) < 0.0)
+                assertEquals("$tag luas cermin", signedArea(pts), -signedArea(mirrored), 0.001 * signedArea(pts) + 0.001)
                 assertEquals("$tag titik pertama dicermin", bw - pts[0].x, mirrored[0].x, 0.001f)
             }
         }
