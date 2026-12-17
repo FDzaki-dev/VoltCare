@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -199,6 +201,7 @@ fun vcIsKlein(): Boolean = LocalVcThemeController.current.id.reliefFamily != nul
 @Composable
 fun vcIsPhosphor(): Boolean = LocalVcThemeController.current.id == VcThemeId.PHOSPHOR_CRT
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoltCareTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -232,6 +235,9 @@ fun VoltCareTheme(
     // Batch 1.0.91: tile scanline Phosphor dibake SEKALI per densitas (byte-an) dan hanya saat tema itu aktif.
     val density = LocalDensity.current.density
     val scan = if (phosphor) remember(density) { phosphorScanBrush(density) } else null
+    // Batch 1.0.126: aturan "tanpa riak M3". Phosphor menonaktifkan riak SEMUA komponen M3 (Switch thumb, IconButton, dst.) lewat satu titik;
+    // umpan balik sentuh Phosphor = depth 3D sendiri (PhosphorButton/PhosphorCard). Tema lain memakai nilai bawaan (TIDAK berubah).
+    val rippleConfig = if (phosphor) null else LocalRippleConfiguration.current
     CompositionLocalProvider(
         LocalVcThemeController provides controller,
         // Batch 1.0.93: Phosphor TIDAK memakai mesin relief (pelukis datar sendiri); keluarga relief bawaan hanya cadangan nilai.
@@ -252,9 +258,11 @@ fun VoltCareTheme(
             },
             // Empat pembungkus selalu ada (hanya yang aktif menggambar): struktur komposisi sama di semua tema.
             content = {
-                GlassBackdrop(enabled = glass) {
-                    CosmicBackdrop(enabled = cosmic) {
-                        PhosphorBackdrop(enabled = phosphor) { KleinBackdrop(enabled = klein, content = content) }
+                CompositionLocalProvider(LocalRippleConfiguration provides rippleConfig) {
+                    GlassBackdrop(enabled = glass) {
+                        CosmicBackdrop(enabled = cosmic) {
+                            PhosphorBackdrop(enabled = phosphor) { KleinBackdrop(enabled = klein, content = content) }
+                        }
                     }
                 }
             }

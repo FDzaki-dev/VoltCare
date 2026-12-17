@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.126] - 2026-12-17
+### Fixed
+- Tema Phosphor bebas riak M3 di seluruh app lewat satu titik (`VoltCareTheme`): `LocalRippleConfiguration` = null di dalam `MaterialTheme` saat Phosphor aktif, sehingga riak thumb Switch M3 (`VcToggleRow`, Aturan), `IconButton`, dan komponen M3 lain hilang. Tema lain tidak berubah.
+### Note
+- NOT VERIFIED: kompilasi/CI (API `LocalRippleConfiguration`, opt-in experimental material3 1.3.1) dan perangkat. Sisa: ikon Shizuku/Update di `NavGraph.kt`.
+
 ## [v1.0.58-batch1.0.125] - 2026-12-17
 ### Fixed
 - `SheetPager` (kontrol halaman semua lembar) bebas ellipsis/riak/asimetri: label "Hal. n dari m" tanpa `TextOverflow.Ellipsis` dan `maxLines`; panah kiri/kanan selebar sama (64 dp); di Phosphor panah = `PhosphorButton` (tanpa riak M3, depth 3D seketika), tema lain tetap `IconButton`.
