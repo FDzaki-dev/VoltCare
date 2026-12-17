@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -36,6 +35,7 @@ import com.voltcare.app.ui.components.SheetPager
 import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcDivider
 import com.voltcare.app.ui.components.VcSheet
+import com.voltcare.app.ui.components.rememberVcSheetState
 import com.voltcare.app.ui.components.VcToggleRow
 import com.voltcare.app.ui.screens.history.HistorySegmented
 import com.voltcare.app.util.AppUsageInfo
@@ -80,7 +80,7 @@ internal class DrainSheetActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DrainSheet(data: DrainSheetData, actions: DrainSheetActions) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberVcSheetState()
     var pane by rememberSaveable { mutableIntStateOf(0) }
     var page by rememberSaveable { mutableIntStateOf(0) }
     val selected = data.apps.firstOrNull { it.packageName == data.selectedPackage }

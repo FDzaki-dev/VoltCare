@@ -25,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,6 +44,7 @@ import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcDivider
 import com.voltcare.app.ui.components.VcIconBadge
 import com.voltcare.app.ui.components.VcSheet
+import com.voltcare.app.ui.components.rememberVcSheetState
 import com.voltcare.app.ui.components.vcStatusColor
 import com.voltcare.app.ui.components.vcTextTint
 import com.voltcare.app.ui.theme.KleinShapeKind
@@ -69,7 +69,7 @@ internal fun HistorySheet(
     onExportReset: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberVcSheetState()
     var pane by rememberSaveable { mutableIntStateOf(0) }
     val healthColor = vcStatusColor(state.healthStatusLabel)
     val tempColor = vcStatusColor(state.tempStatusLabel)

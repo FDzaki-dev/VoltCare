@@ -22,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -35,6 +34,7 @@ import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcIconBadge
 import com.voltcare.app.ui.components.VcInsightCard
 import com.voltcare.app.ui.components.VcSheet
+import com.voltcare.app.ui.components.rememberVcSheetState
 import com.voltcare.app.ui.theme.KleinPushButton
 import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.VcAmber
@@ -64,7 +64,7 @@ internal fun DashboardSheet(
     onStartCalibration: () -> Unit,
     onOpenStressTest: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberVcSheetState()
     val scope = rememberCoroutineScope()
     // Tutup dengan animasi, lalu (setelah selesai) lepas komposisi lembar dan jalankan aksi lanjutan.
     val closeThen: (() -> Unit) -> Unit = { after ->

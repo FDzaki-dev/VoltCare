@@ -37,7 +37,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,6 +61,7 @@ import com.voltcare.app.ui.components.SheetPager
 import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcIconBadge
 import com.voltcare.app.ui.components.VcSheet
+import com.voltcare.app.ui.components.rememberVcSheetState
 import com.voltcare.app.ui.components.vcTextTint
 import com.voltcare.app.ui.screens.history.HistorySegmented
 import com.voltcare.app.ui.theme.VcAmber
@@ -117,7 +117,7 @@ internal class RulesSheetActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RulesSheet(data: RulesSheetData, actions: RulesSheetActions) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberVcSheetState()
     var page by rememberSaveable { mutableIntStateOf(0) }
     val selected = data.rules.firstOrNull { it.id == data.selectedRuleId }
 
