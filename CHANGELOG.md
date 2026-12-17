@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.103] - 2026-12-17
+### Changed
+- Refactor tanpa scroll FASE 3/4 (tab Penguras): layar tidak lagi menggulir (`LazyColumn` dihapus). Jumlah baris app (1-6) + mode lega/ringkas dihitung dari tinggi tersedia (`drainLayoutFor`); baris app ringkas (avatar, nama, waktu pakai + mAh riil, bar porsi) dan bisa diketuk; kartu izin Akses Penggunaan tetap di layar.
+- Komponen sheet milik tab Penguras: `DrainSheet.kt` (`ModalBottomSheet`, tanpa scroll) dibuka dari baris "Pengaturan & Daftar App" atau dari ketukan baris app. Panel Pengaturan (Auto-Hibernate Terjadwal, Tampilkan Semua App), panel Daftar App (berhalaman 4 app/halaman), dan aksi per app (centang Hibernate, Force Stop, Pengaturan App). Dialog konfirmasi dan logika data tidak berubah; Force Stop dikonfirmasi menutup lembar supaya snackbar hasil terlihat.
+### Note
+- NOT VERIFIED: kompilasi, anggaran tinggi layar (konstanta perkiraan), tampilan lembar di 5 tema. Dikerjakan sebelum laporan CI run 101-102 ada (perintah eksplisit user). Aturan menyusul (FASE 4/4).
+
 ## [v1.0.58-batch1.0.102] - 2026-12-17
 ### Changed
 - Refactor tanpa scroll FASE 2/4 (tab Riwayat): layar tidak lagi menggulir. Mode lega/ringkas + tinggi grafik (64-220 dp) dihitung dari tinggi tersedia (`historyLayoutFor`); kartu ringkasan jadi cincin + kesehatan + suhu (siklus charge, jumlah catatan, rentang pindah ke sheet); kartu tren menampilkan min/rata-rata/maks hanya di layar lega.

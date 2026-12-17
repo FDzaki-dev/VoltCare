@@ -1,32 +1,28 @@
 package com.voltcare.app.ui.screens.drain
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -37,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,18 +43,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.voltcare.app.ui.components.VcCard
-import com.voltcare.app.ui.components.VcDivider
 import com.voltcare.app.ui.components.VcIconBadge
 import com.voltcare.app.ui.components.VcInsightCard
 import com.voltcare.app.ui.components.VcScreenHeader
 import com.voltcare.app.ui.components.VcSectionLabel
-import com.voltcare.app.ui.components.VcToggleRow
 import com.voltcare.app.ui.components.vcTextTint
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.util.AppUsageInfo
@@ -73,6 +69,12 @@ import kotlinx.coroutines.withContext
  * Tab Penguras (Drain Analyzer): top app berdasarkan waktu pemakaian foreground 24 jam
  * terakhir (via UsageStatsManager) + aksi "Force Stop" best-effort per app.
  * Lihat catatan keterbatasan API publik di UsageStatsHelper.kt.
+ *
+ * Batch 1.0.103 (FASE 3/4 refactor tanpa-scroll, tab Penguras): layar TIDAK lagi menggulir (tanpa `LazyColumn`/`verticalScroll`).
+ * Layar = judul + SATU daftar ringkas "top app" sebanyak yang muat ([drainLayoutFor], dari `BoxWithConstraints`) + satu baris
+ * pintu ke [DrainSheet] (lembar bawah MILIK tab ini: Pengaturan [Auto-Hibernate, Semua App], Daftar App berhalaman, dan aksi per app
+ * [whitelist Hibernate, Force Stop, Pengaturan App]). Mengetuk baris app membuka lembar langsung di aksi app itu. Logika data
+ * (pemuatan `UsageStatsHelper`, dumpsys via Shizuku, whitelist, dialog konfirmasi) TIDAK berubah.
  */
 @Composable
 fun DrainScreen() {
@@ -93,8 +95,11 @@ fun DrainScreen() {
     // di-parse jadi minimal 1 baris mAh riil - menentukan apakah hint "data riil" ditampilkan.
     var hasRealDrainData by remember { mutableStateOf(false) }
     // Batch 54 (permintaan user): toggle "Tampilkan Semua App" - hanya efektif kalau
-    // hasRealDrainData true (lihat gating `enabled` di Switch-nya di bawah).
+    // hasRealDrainData true (lihat gating `enabled` di saklarnya di DrainSheet).
     var showAllDrainApps by remember { mutableStateOf(false) }
+    // Batch 1.0.103: lembar bawah milik tab ini. `sheetPackage` != null = lembar langsung di aksi app itu.
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    var sheetPackage by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -125,123 +130,37 @@ fun DrainScreen() {
     val useMahBasis = remember(apps) { apps.any { (it.mahEstimate ?: 0.0) > 0.0 } }
     val maxMah = remember(apps) { apps.maxOfOrNull { it.mahEstimate ?: 0.0 } ?: 0.0 }
     val maxForegroundMs = remember(apps) { apps.maxOfOrNull { it.totalForegroundMs } ?: 0L }
+    val showAllActive = showAllDrainApps && hasRealDrainData
 
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
-        // Satu LazyColumn datar untuk seluruh isi layar (Batch 55): header/kartu/hint = item{}, baris app = items(apps){}.
-        // Batch 1.0.23: jarak tepi lewat contentPadding (konten ikut ter-scroll sampai tepi layar, tidak terpotong).
-        LazyColumn(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(padding)
         ) {
-            item {
+            val layout = drainLayoutFor(maxHeight.value)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+                    .padding(horizontal = 16.dp, vertical = DRAIN_PAD_V_DP.dp),
+                verticalArrangement = Arrangement.spacedBy(layout.gapDp.dp)
+            ) {
                 VcScreenHeader(
                     title = "Drain Analyzer",
-                    subtitle = "App yang paling banyak memakai baterai"
+                    subtitle = if (layout.compact) null else "App yang paling banyak memakai baterai"
                 )
-            }
-
-            // Pengaturan dikelompokkan dalam SATU kartu (gaya daftar grouped). Isi/logika kedua saklar tidak berubah:
-            // Pending #12 Auto-Hibernate Terjadwal (WorkManager, hanya app whitelist) dan Batch 54 "Tampilkan Semua App"
-            // (aktif hanya bila ada data mAh riil dari dumpsys).
-            item {
-                VcCard(modifier = Modifier.fillMaxWidth()) {
-                    VcToggleRow(
-                        title = "Auto-Hibernate Terjadwal",
-                        subtitle = if (whitelist.isEmpty()) {
-                            "Belum ada app di whitelist (centang \"Hibernate\" pada app di bawah)"
-                        } else {
-                            "Tiap 30 menit, force-stop ${whitelist.size} app whitelist"
+                when {
+                    !showAllDrainApps && !hasPermission -> PermissionCard(
+                        canGrantViaShizuku = ShizukuManager.hasPermission(),
+                        onOpenSettings = { UsageStatsHelper.openUsageAccessSettings(context) },
+                        onGrantViaShizuku = {
+                            ShizukuManager.autoGrantUsageAccess(context)
+                            refreshTrigger++
                         },
-                        checked = hibernateEnabled,
-                        enabled = whitelist.isNotEmpty(),
-                        onCheckedChange = { checked ->
-                            if (checked) {
-                                showHibernateConfirm = true
-                            } else {
-                                HibernateWorker.cancel(context)
-                                hibernateEnabled = false
-                            }
-                        },
-                        icon = Icons.Filled.Schedule
+                        onReload = { refreshTrigger++ }
                     )
-                    VcDivider()
-                    VcToggleRow(
-                        title = "Tampilkan Semua App (dumpsys)",
-                        subtitle = if (hasRealDrainData) {
-                            "Termasuk app dgn waktu pemakaian rendah/0 dalam 24 jam, asal tercatat mAh riil"
-                        } else {
-                            "Butuh Shizuku aktif & data mAh riil dulu"
-                        },
-                        checked = showAllDrainApps,
-                        enabled = hasRealDrainData,
-                        onCheckedChange = { showAllDrainApps = it },
-                        icon = Icons.Filled.Apps
-                    )
-                }
-            }
-
-            if (!showAllDrainApps && !hasPermission) {
-                item {
-                    VcCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                VcIconBadge(icon = Icons.Filled.Warning, tint = VcAmber)
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        "Izin Akses Penggunaan diperlukan",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        "Butuh izin \"Akses Penggunaan\" untuk melihat app paling banyak menyita waktu " +
-                                            "layar 24 jam terakhir (indikator kandidat penguras baterai).",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Button(
-                                onClick = { UsageStatsHelper.openUsageAccessSettings(context) },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Buka Pengaturan Akses Penggunaan")
-                            }
-                            // Batch 41 (Pending #20): shortcut kalau Shizuku sudah aktif & diizinkan - langsung
-                            // "appops set ... allow" tanpa buka Settings manual. Jalur lama (tombol di atas) tetap utuh.
-                            if (ShizukuManager.hasPermission()) {
-                                OutlinedButton(
-                                    onClick = {
-                                        ShizukuManager.autoGrantUsageAccess(context)
-                                        refreshTrigger++
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Izinkan Otomatis via Shizuku")
-                                }
-                            }
-                            TextButton(
-                                onClick = { refreshTrigger++ },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Sudah diizinkan, muat ulang")
-                            }
-                        }
-                    }
-                }
-            } else if (apps.isEmpty()) {
-                item {
-                    VcInsightCard(
+                    apps.isEmpty() -> VcInsightCard(
                         icon = Icons.Filled.Info,
                         accent = MaterialTheme.colorScheme.onSurfaceVariant,
                         title = "Belum ada data",
@@ -251,53 +170,88 @@ fun DrainScreen() {
                             "Belum ada data pemakaian signifikan dalam 24 jam terakhir."
                         }
                     )
-                }
-            } else {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        VcSectionLabel(
-                            if (showAllDrainApps && hasRealDrainData) "Semua app" else "Top app 24 jam terakhir"
-                        )
-                        Text(
-                            when {
-                                showAllDrainApps && hasRealDrainData ->
-                                    "Menampilkan SEMUA app dari dumpsys batterystats (Shizuku, sejak charge penuh " +
-                                        "terakhir), diurutkan mAh tertinggi - termasuk app dgn waktu pemakaian " +
-                                        "rendah/0 dalam 24 jam. \"Force Stop\" bersifat best-effort."
-                                hasRealDrainData ->
-                                    "Kolom mAh dari dumpsys batterystats (Shizuku, sejak charge penuh terakhir) - " +
-                                        "app tanpa data mAh riil tetap diurutkan berdasar waktu pemakaian. " +
-                                        "\"Force Stop\" bersifat best-effort."
-                                else ->
-                                    "Diurutkan dari waktu pemakaian tertinggi (proxy - lihat catatan di UsageStatsHelper.kt). " +
-                                        "\"Force Stop\" bersifat best-effort."
-                            } + " Bar = porsi terhadap app teratas (" + (if (useMahBasis) "mAh" else "waktu pakai") + ").",
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    else -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            VcSectionLabel(if (showAllActive) "Semua app" else "Top app 24 jam terakhir")
+                            Text(
+                                text = "Ketuk app untuk aksi \u2022 bar = porsi ${if (useMahBasis) "mAh" else "waktu pakai"}",
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        apps.take(layout.rows).forEach { app ->
+                            key(app.packageName) {
+                                DrainAppRow(
+                                    app = app,
+                                    isWhitelisted = whitelist.contains(app.packageName),
+                                    usageFraction = usageFraction(app, useMahBasis, maxMah, maxForegroundMs),
+                                    onClick = {
+                                        sheetPackage = app.packageName
+                                        sheetOpen = true
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
-                items(apps, key = { it.packageName }) { app ->
-                    DrainAppRow(
-                        app = app,
-                        isWhitelisted = whitelist.contains(app.packageName),
-                        usageFraction = usageFraction(app, useMahBasis, maxMah, maxForegroundMs),
-                        onToggleWhitelist = {
-                            HibernateWhitelistStore.toggle(context, app.packageName)
-                            whitelist = HibernateWhitelistStore.getAll(context)
-                        },
-                        onForceStop = {
-                            forceStopLabel = app.appLabel
-                            forceStopPackage = app.packageName
-                        },
-                        onOpenSettings = {
-                            UsageStatsHelper.openAppDetailsSettings(context, app.packageName)
-                        }
-                    )
-                }
+                Spacer(modifier = Modifier.weight(1f))
+                SheetEntryCard(
+                    subtitle = "${apps.size} app \u2022 Auto-Hibernate ${if (hibernateEnabled) "aktif" else "mati"}",
+                    onClick = {
+                        sheetPackage = null
+                        sheetOpen = true
+                    }
+                )
             }
         }
+    }
+
+    if (sheetOpen) {
+        DrainSheet(
+            data = DrainSheetData(
+                apps = apps,
+                whitelist = whitelist,
+                selectedPackage = sheetPackage,
+                hibernateEnabled = hibernateEnabled,
+                showAllDrainApps = showAllDrainApps,
+                hasRealDrainData = hasRealDrainData,
+                listNote = drainListNote(showAllActive, hasRealDrainData, useMahBasis),
+                fractionOf = { usageFraction(it, useMahBasis, maxMah, maxForegroundMs) }
+            ),
+            actions = DrainSheetActions(
+                onSelectPackage = { sheetPackage = it },
+                onHibernateChange = { checked ->
+                    if (checked) {
+                        showHibernateConfirm = true
+                    } else {
+                        HibernateWorker.cancel(context)
+                        hibernateEnabled = false
+                    }
+                },
+                onShowAllChange = { showAllDrainApps = it },
+                onToggleWhitelist = { packageName ->
+                    HibernateWhitelistStore.toggle(context, packageName)
+                    whitelist = HibernateWhitelistStore.getAll(context)
+                },
+                onForceStop = { app ->
+                    forceStopLabel = app.appLabel
+                    forceStopPackage = app.packageName
+                },
+                onOpenAppSettings = { packageName ->
+                    // Menutup lembar dulu: pindah ke Settings sistem, kembali ke layar tab yang bersih.
+                    sheetOpen = false
+                    sheetPackage = null
+                    UsageStatsHelper.openAppDetailsSettings(context, packageName)
+                },
+                onDismiss = {
+                    sheetOpen = false
+                    sheetPackage = null
+                }
+            )
+        )
     }
 
     if (showHibernateConfirm) {
@@ -323,7 +277,8 @@ fun DrainScreen() {
     }
 
     // Batch 1.0.16 (#37): aksi Force Stop baru dijalankan setelah "Hentikan"; "Batal"/tap luar
-    // menutup tanpa efek. Logika eksekusi + snackbar + refresh sama persis dengan sebelum batch ini.
+    // menutup tanpa efek. Batch 1.0.103: "Hentikan" juga menutup lembar bawah supaya snackbar hasil terlihat
+    // (snackbar layar tertutup scrim lembar); eksekusi + snackbar + refresh sama persis dengan sebelumnya.
     val pendingForceStop = forceStopPackage
     if (pendingForceStop != null) {
         AlertDialog(
@@ -340,6 +295,8 @@ fun DrainScreen() {
                 TextButton(onClick = {
                     val label = forceStopLabel
                     forceStopPackage = null
+                    sheetOpen = false
+                    sheetPackage = null
                     val success = UsageStatsHelper.killBackgroundApp(context, pendingForceStop)
                     scope.launch {
                         snackbarHostState.showSnackbar(
@@ -354,22 +311,75 @@ fun DrainScreen() {
     }
 }
 
+/** Padding vertikal atas/bawah layar Penguras (dp). */
+private const val DRAIN_PAD_V_DP = 12
+
+/**
+ * Anggaran tinggi (dp) layar tanpa scroll. Mode lega: tetap = padding + header berjudul-kecil + label bagian + baris pintu + 3 jarak
+ * antar blok; tiap baris app = [DRAIN_ROW_DP] + jarak. Mode ringkas (tanpa subjudul) dipakai bila mode lega memuat < [DRAIN_ROOMY_MIN_ROWS]
+ * baris. Angka = perkiraan desk-check, BUKAN hasil ukur di perangkat; layar lebih pendek dari anggaran dipotong (`clipToBounds`).
+ */
+private const val DRAIN_FIXED_ROOMY_DP = 226
+private const val DRAIN_FIXED_COMPACT_DP = 190
+private const val DRAIN_ROW_DP = 70
+private const val DRAIN_ROOMY_GAP_DP = 12
+private const val DRAIN_COMPACT_GAP_DP = 8
+private const val DRAIN_ROOMY_MIN_ROWS = 4
+private const val DRAIN_MAX_ROWS = 6
+private const val DRAIN_ENTRY_ROW_DP = 60
+
+/** Ukuran yang menentukan Penguras muat satu layar: mode ringkas + jumlah baris app yang ditampilkan. */
+internal class DrainLayout(val compact: Boolean, val rows: Int) {
+    val gapDp: Int get() = if (compact) DRAIN_COMPACT_GAP_DP else DRAIN_ROOMY_GAP_DP
+}
+
+/** Murni (tanpa Compose): [heightDp] = tinggi area tab dari `BoxWithConstraints` -> mode + jumlah baris app (1..6). */
+internal fun drainLayoutFor(heightDp: Float): DrainLayout {
+    val roomyRows = ((heightDp - DRAIN_FIXED_ROOMY_DP) / (DRAIN_ROW_DP + DRAIN_ROOMY_GAP_DP)).toInt()
+    if (roomyRows >= DRAIN_ROOMY_MIN_ROWS) {
+        return DrainLayout(compact = false, rows = roomyRows.coerceAtMost(DRAIN_MAX_ROWS))
+    }
+    val compactRows = ((heightDp - DRAIN_FIXED_COMPACT_DP) / (DRAIN_ROW_DP + DRAIN_COMPACT_GAP_DP)).toInt()
+    return DrainLayout(compact = true, rows = compactRows.coerceIn(1, DRAIN_MAX_ROWS))
+}
+
+/** Penjelasan daftar (dulu teks di atas daftar layar; kini di panel Daftar App pada [DrainSheet]). */
+private fun drainListNote(showAllActive: Boolean, hasRealDrainData: Boolean, useMahBasis: Boolean): String = when {
+    showAllActive ->
+        "Menampilkan SEMUA app dari dumpsys batterystats (Shizuku, sejak charge penuh " +
+            "terakhir), diurutkan mAh tertinggi - termasuk app dgn waktu pemakaian " +
+            "rendah/0 dalam 24 jam. \"Force Stop\" bersifat best-effort."
+    hasRealDrainData ->
+        "Kolom mAh dari dumpsys batterystats (Shizuku, sejak charge penuh terakhir) - " +
+            "app tanpa data mAh riil tetap diurutkan berdasar waktu pemakaian. " +
+            "\"Force Stop\" bersifat best-effort."
+    else ->
+        "Diurutkan dari waktu pemakaian tertinggi (proxy - lihat catatan di UsageStatsHelper.kt). " +
+            "\"Force Stop\" bersifat best-effort."
+} + " Bar = porsi terhadap app teratas (" + (if (useMahBasis) "mAh" else "waktu pakai") + ")."
+
 /** Porsi 0..1 terhadap app teratas; basis mAh bila [useMah], selain itu waktu pakai foreground. */
 private fun usageFraction(app: AppUsageInfo, useMah: Boolean, maxMah: Double, maxMs: Long): Float = when {
     useMah -> if (maxMah > 0.0) ((app.mahEstimate ?: 0.0) / maxMah).toFloat() else 0f
     else -> if (maxMs > 0L) app.totalForegroundMs.toFloat() / maxMs else 0f
 }
 
+/** Keterangan satu baris app: waktu pakai, mAh riil (bila ada), dan tanda whitelist Hibernate. */
+internal fun drainSubtitle(app: AppUsageInfo, whitelisted: Boolean): String = buildString {
+    append(UsageStatsHelper.formatDuration(app.totalForegroundMs))
+    // Pending #19 (2/2): hanya bila mergeDrainData() berhasil mencocokkan package ini ke UID di dumpsys batterystats.
+    app.mahEstimate?.let { mah -> append(" \u2022 \u2248 ").append("%.2f".format(mah)).append(" mAh") }
+    if (whitelisted) append(" \u2022 Hibernate")
+}
+
+/** Kartu izin Akses Penggunaan (tampil bila izin belum ada dan mode Semua App mati). Isi tombol sama dengan sebelumnya. */
 @Composable
-private fun DrainAppRow(
-    app: AppUsageInfo,
-    isWhitelisted: Boolean,
-    usageFraction: Float,
-    onToggleWhitelist: () -> Unit,
-    onForceStop: () -> Unit,
-    onOpenSettings: () -> Unit
+private fun PermissionCard(
+    canGrantViaShizuku: Boolean,
+    onOpenSettings: () -> Unit,
+    onGrantViaShizuku: () -> Unit,
+    onReload: () -> Unit
 ) {
-    val actionable = isActionable(app.packageName)
     VcCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -377,12 +387,107 @@ private fun DrainAppRow(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                VcIconBadge(icon = Icons.Filled.Warning, tint = VcAmber)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        "Izin Akses Penggunaan diperlukan",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Butuh izin \"Akses Penggunaan\" untuk melihat app paling banyak menyita waktu " +
+                            "layar 24 jam terakhir (indikator kandidat penguras baterai).",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+                Text("Buka Pengaturan Akses Penggunaan")
+            }
+            // Batch 41 (Pending #20): shortcut kalau Shizuku sudah aktif & diizinkan - langsung
+            // "appops set ... allow" tanpa buka Settings manual. Jalur lama (tombol di atas) tetap utuh.
+            if (canGrantViaShizuku) {
+                OutlinedButton(onClick = onGrantViaShizuku, modifier = Modifier.fillMaxWidth()) {
+                    Text("Izinkan Otomatis via Shizuku")
+                }
+            }
+            TextButton(onClick = onReload, modifier = Modifier.fillMaxWidth()) {
+                Text("Sudah diizinkan, muat ulang")
+            }
+        }
+    }
+}
+
+/** Baris pintu lembar: ikon + judul + keterangan + panah naik; seluruh kartu bisa disentuh. */
+@Composable
+private fun SheetEntryCard(subtitle: String, onClick: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    VcCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = DRAIN_ENTRY_ROW_DP.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            VcIconBadge(icon = Icons.Filled.Apps, tint = MaterialTheme.colorScheme.primary)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Pengaturan & Daftar App",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowUp,
+                contentDescription = "Buka pengaturan dan daftar app",
+                tint = muted
+            )
+        }
+    }
+}
+
+/**
+ * Baris app ringkas (satu kartu): avatar + nama + keterangan satu baris + bar porsi. Seluruh kartu bisa disentuh = buka aksi app
+ * di [DrainSheet]. Dipakai juga oleh panel Daftar App di lembar (avatar lebih kecil).
+ */
+@Composable
+internal fun DrainAppRow(
+    app: AppUsageInfo,
+    isWhitelisted: Boolean,
+    usageFraction: Float,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    avatarSize: Dp = 36.dp
+) {
+    VcCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AppAvatar(label = app.appLabel)
+                AppAvatar(label = app.appLabel, size = avatarSize)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         app.appLabel,
@@ -392,86 +497,34 @@ private fun DrainAppRow(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        UsageStatsHelper.formatDuration(app.totalForegroundMs),
+                        drainSubtitle(app, isWhitelisted),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    // Pending #19 (2/2): tampil hanya kalau mergeDrainData() berhasil match package ini ke UID di
-                    // dumpsys batterystats - app lain tetap tampil tanpa baris ini (tidak ada data riilnya di siklus ini).
-                    app.mahEstimate?.let { mah ->
-                        Text(
-                            "\u2248 ${"%.2f".format(mah)} mAh (riil, sejak charge terakhir)",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                if (actionable) {
-                    // Checkbox kini berlabel; seluruh kolom bisa disentuh (target sentuh besar, satu kontrol bagi TalkBack).
-                    Column(
-                        modifier = Modifier.toggleable(
-                            value = isWhitelisted,
-                            role = Role.Checkbox,
-                            onValueChange = { onToggleWhitelist() }
-                        ),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Checkbox(checked = isWhitelisted, onCheckedChange = null)
-                        Text(
-                            "Hibernate",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
-
             UsageBar(fraction = usageFraction)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (actionable) {
-                    OutlinedButton(
-                        onClick = onForceStop,
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
-                    ) {
-                        Text("Force Stop", maxLines = 1)
-                    }
-                }
-                // Pending #13 (FEATURE_PARITY_GOALS.md): best-effort shortcut ke App Info bawaan Android per app, TIDAK
-                // otomatis. Selalu tampil utk SEMUA app (TIDAK digate isActionable): murni navigasi ke Settings sistem.
-                FilledTonalButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 12.dp)
-                ) {
-                    Text("Pengaturan App", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
         }
     }
 }
 
 /** Avatar huruf awal nama app (tanpa memuat ikon dari PackageManager: murah, tanpa I/O di Main). */
 @Composable
-private fun AppAvatar(label: String) {
+internal fun AppAvatar(label: String, size: Dp = 40.dp) {
     val initial = label.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     val primary = MaterialTheme.colorScheme.primary
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(size)
             .clip(CircleShape)
             .background(primary.copy(alpha = 0.16f)),
         contentAlignment = Alignment.Center
     ) {
         Text(
             initial,
-            style = MaterialTheme.typography.titleMedium,
+            style = if (size < 40.dp) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = vcTextTint(primary)
         )
@@ -480,7 +533,7 @@ private fun AppAvatar(label: String) {
 
 /** Bar porsi 4 dp: jejak tipis + isi warna primer (dua Box, tanpa animasi). */
 @Composable
-private fun UsageBar(fraction: Float) {
+internal fun UsageBar(fraction: Float) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -517,4 +570,4 @@ private val CRITICAL_SYSTEM_PACKAGES = setOf(
     "com.android.phone"
 )
 
-private fun isActionable(packageName: String): Boolean = packageName !in CRITICAL_SYSTEM_PACKAGES
+internal fun isActionable(packageName: String): Boolean = packageName !in CRITICAL_SYSTEM_PACKAGES
