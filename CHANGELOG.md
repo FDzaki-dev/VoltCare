@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.128] - 2026-12-17
+### Fixed
+- Teks dialog Update bebas titik-titik: "Mengecek pembaruan", "Mengunduh %1$d%%", "Memasang update" (sebelumnya berakhiran "…") di `strings.xml`. Sapuan ellipsis/riak/asimetri seluruh layar, lembar, header, dan dialog kini selesai.
+### Note
+- NOT VERIFIED: build/lint dan perangkat.
+
 ## [v1.0.58-batch1.0.127] - 2026-12-17
 ### Fixed
 - Ikon header Shizuku dan Cek Update: `HeaderIconButton` (Phosphor = kotak 48 dp sama, lingkaran tekan seketika tanpa riak M3; tema lain tetap `IconButton`). Tombol semua dialog Shizuku/Update: `DialogButton` (Phosphor = `PhosphorButton`, depth 3D seketika, lebar minimal 136 dp; tema lain tetap `TextButton`). `NavGraph.kt` tidak diubah.
