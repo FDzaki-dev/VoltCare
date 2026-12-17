@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.149] - 2026-12-17
+### Added
+- Tes unit `SheetPagingPermissionTest`: pembagi halaman lembar (`SheetPaging.plan`: halaman seimbang, ruang sempit = satu baris per halaman, masukan liar aman, tak ada halaman kosong), pengali anggaran teks (`textBudgetFactor`: 1 di fontScale 1,15, monoton, berbatas), daftar izin menurut API (29/31/34+) dan ringkasan izin penting.
+### Note
+- Tanpa perubahan perilaku app. Log perangkat run 236 (Batch 1.0.148): terpasang, tanpa crash/ANR/exception. NOT VERIFIED: kompilasi/CI (sandbox tanpa Android SDK/Maven).
+
 ## [v1.0.58-batch1.0.148] - 2026-12-17
 ### Fixed
 - Dashboard: anggaran tinggi layar tanpa-scroll tidak lagi konstanta satu fontScale (1,15). `dashLayoutFor` mengalikan blok tetap (kartu Kondisi Baterai, pintu lembar, chrome hero) dengan pengali anggaran teks dari fontScale perangkat; teks lebih besar menyusutkan cincin lebih dulu (mode ringkas bila perlu) sehingga kartu tidak terpotong, teks lebih kecil memberi cincin lebih besar. Pada fontScale 1,15 hasil identik dengan sebelumnya. Spacer tahap-komposisi dan tinggi minimum kartu pintu lembar memakai angka yang sama (hero tidak berubah ukuran antar-tahap).
