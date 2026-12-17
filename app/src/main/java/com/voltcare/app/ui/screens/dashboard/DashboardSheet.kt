@@ -265,13 +265,12 @@ private fun ActionTile(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Judul di barisnya sendiri (boleh 2 baris) supaya "Tes Baterai" tidak terpotong jadi "Tes" oleh lencana di sampingnya.
+            // Judul di barisnya sendiri (tanpa batas baris, tidak pernah terpotong) supaya "Tes Baterai" tidak terpotong jadi "Tes" oleh lencana di sampingnya.
             VcIconBadge(icon = icon, tint = MaterialTheme.colorScheme.primary, size = 28.dp)
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2
+                fontWeight = FontWeight.SemiBold
             )
             // Keterangan menyerap sisa tinggi sehingga tombol kedua ubin selalu sejajar di dasar.
             Text(
@@ -284,11 +283,11 @@ private fun ActionTile(
             // Batch 1.0.82: tema Klein = tombol dorong taktil (timbul -> ditekan cekung); Batch 1.0.93: Phosphor = `.crt-btn` sendiri (bevel timbul, ditekan = `.is-active` + lampu menyala); tema lain tetap Button M3.
             if (vcIsKlein()) {
                 KleinPushButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                    Text(buttonText, maxLines = 1)
+                    Text(buttonText)
                 }
             } else if (vcIsPhosphor()) {
                 PhosphorButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                    Text(buttonText, maxLines = 1)
+                    Text(buttonText)
                 }
             } else {
                 Button(
@@ -296,7 +295,7 @@ private fun ActionTile(
                     enabled = enabled,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(buttonText, maxLines = 1)
+                    Text(buttonText)
                 }
             }
         }

@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.124] - 2026-12-17
+### Fixed
+- Lembar Dashboard (`DashboardSheet.kt`) bebas ellipsis/riak/asimetri: judul ubin Aksi Cepat dan teks tombol ubin tidak lagi dibatasi `maxLines` (tak ada teks terpotong); dua ubin Tes Baterai + Kalibrasi tetap selebar dan setinggi sama dengan tombol sejajar; tombol Phosphor tanpa riak dengan depth 3D seketika (Batch 1.0.123).
+### Note
+- NOT VERIFIED: kompilasi/CI dan tampilan di perangkat. Sisa sapuan: `SheetPager` di `VcSheet.kt`, Switch M3, ikon Shizuku/Update di `NavGraph.kt`.
+
 ## [v1.0.58-batch1.0.123] - 2026-12-17
 ### Fixed
 - Lembar bawah (`VcSheet`, semua tab): buka/tutup kini FADE in/out (alpha 260/200 ms), bukan meluncur/menyusut ke bawah; scrim ikut memudar. Tarik ke bawah tetap menutup (lembar mengikuti jari lalu memudar; batal = kembali ke posisi).
