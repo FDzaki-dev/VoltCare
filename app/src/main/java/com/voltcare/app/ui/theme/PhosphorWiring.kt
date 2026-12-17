@@ -349,14 +349,46 @@ internal fun PhosphorCard(
 ) {
     val seed = currentCompositeKeyHash
     val scan = LocalPhosphorScan.current
+    val lite = LocalPhosphorLite.current
     val inner = if (onClick != null) Modifier.fillMaxWidth().clickable(onClick = onClick) else Modifier.fillMaxWidth()
+    // Batch 1.0.109: di dalam lembar bawah ([LocalPhosphorLite] = true) panel memakai versi ringan (lihat [phosphorPanelLite]).
+    val panel = if (lite) Modifier.phosphorPanelLite(accent) else Modifier.phosphorPanel(accent, seed, scan)
+    val clipped = if (lite && onClick == null) Modifier else Modifier.clip(PhosphorShapes.Panel)
     Column(
         modifier = modifier
-            .phosphorPanel(accent, seed, scan)
-            .clip(PhosphorShapes.Panel)
+            .then(panel)
+            .then(clipped)
             .then(inner),
         content = content
     )
+}
+
+/** Penanda "panel ringan" untuk subpohon (dipasang `VcSheet`): kartu Phosphor di dalamnya memakai [phosphorPanelLite]. */
+internal val LocalPhosphorLite = staticCompositionLocalOf { false }
+
+/**
+ * Panel Phosphor RINGAN untuk lembar bawah. Log perangkat (Infinix X6850, run 196) menunjukkan SATU bingkai ~110-170 ms tiap lembar dibuka
+ * (`fase=tak-dikenal`), dan >95% bingkai app melewati 2x tenggat: panel penuh ([phosphorPanel]) menggambar ekstrusi + tabung gradien + hiasan +
+ * scanline (shader bitmap) + vignette (gradien radial) + bingkai, SEMUA di dalam `clipPath` berbentuk. Versi ini hanya: ekstrusi mesin (kedalaman
+ * 3D tetap tampak) + wajah + garis batas, tanpa `clipPath`, tanpa gradien/shader. Bentuk, ekstrusi, warna wajah/batas sama dgn panel penuh.
+ */
+internal fun Modifier.phosphorPanelLite(accent: Color?): Modifier = drawWithCache {
+    val unit = density
+    val w = size.width
+    val h = size.height
+    val surface = rgb(PhosphorTone.BG_SURFACE)
+    val face = if (accent != null) accent.copy(alpha = ACCENT_WASH).compositeOver(surface) else surface
+    val shape = phosphorPanelPath(w, h, unit, layoutDirection == LayoutDirection.Rtl)
+    val tier = if (accent != null) PhosphorDepthTier.HERO else PhosphorDepthTier.PANEL
+    val bands = tier.bands()
+    val border = accent?.copy(alpha = ACCENT_BORDER) ?: rgb(PhosphorTone.BORDER_STRONG)
+    val borderStroke = Stroke(width = PhosphorFrame.BORDER_DP * unit)
+    onDrawWithContent {
+        drawPhosphorExtrusion(shape, bands, unit)
+        drawPath(shape, face)
+        drawContent()
+        drawPath(shape, border, style = borderStroke)
+    }
 }
 
 /**

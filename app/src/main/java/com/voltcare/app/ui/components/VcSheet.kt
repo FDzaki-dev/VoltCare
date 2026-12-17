@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import com.voltcare.app.ui.theme.LocalPhosphorLite
 import kotlinx.coroutines.launch
 
 /**
@@ -189,9 +191,11 @@ private fun SheetLayers(
                         .weight(1f)
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
-                    content = content
-                )
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                ) {
+                    // Panel Phosphor RINGAN di dalam lembar (lihat `phosphorPanelLite`): komposisi+gambar perdana jauh lebih murah.
+                    CompositionLocalProvider(LocalPhosphorLite provides true) { content() }
+                }
             }
         }
     }
