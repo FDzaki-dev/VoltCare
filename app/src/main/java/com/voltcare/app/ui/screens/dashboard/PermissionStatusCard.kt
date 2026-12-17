@@ -397,11 +397,14 @@ private fun openPermissionSettings(context: Context, key: PermissionKey) {
  * Batch 1.0.144: buka akses Jangan Ganggu. API 30+ langsung ke halaman rincian VoltCare (saklar tinggal diaktifkan); gagal/ROM tak punya
  * halaman itu -> daftar umum akses Jangan Ganggu. VoltCare tampil di daftar itu hanya karena `ACCESS_NOTIFICATION_POLICY` ada di manifest.
  */
+/** Aksi halaman rincian akses Jangan Ganggu per app (API 30+). Tidak ada konstanta publiknya di `Settings` (compileSdk 36), jadi string literal. */
+private const val DND_DETAIL_ACTION = "android.settings.NOTIFICATION_POLICY_ACCESS_DETAIL_SETTINGS"
+
 private fun openDndAccessSettings(context: Context) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         try {
             context.startActivity(
-                Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_DETAIL_SETTINGS).setData("package:${context.packageName}".toUri())
+                Intent(DND_DETAIL_ACTION).setData("package:${context.packageName}".toUri())
             )
             return
         } catch (e: Throwable) {

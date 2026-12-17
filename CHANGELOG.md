@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.145] - 2026-12-17
+### Fixed
+- Kompilasi Batch 1.0.144 gagal di CI run 232 (4 galat): `Settings.ACTION_NOTIFICATION_POLICY_ACCESS_DETAIL_SETTINGS` tidak tersedia -> diganti string aksi `android.settings.NOTIFICATION_POLICY_ACCESS_DETAIL_SETTINGS` (cadangan ke daftar umum tetap); impor `isEm`/`isSp` dihapus (anggota `TextUnit`, bukan ekstensi top-level). Fitur 1.0.144 tidak berubah.
+### Note
+- Berkas kode: `PermissionStatusCard.kt`, `HistoryScreen.kt`. NOT VERIFIED: kompilasi/CI dan perangkat.
+
 ## [v1.0.58-batch1.0.144] - 2026-12-17
 ### Fixed
 - Jangan Ganggu tidak muncul di daftar "Akses Jangan Ganggu" sistem: `AndroidManifest.xml` tidak mendeklarasikan `ACCESS_NOTIFICATION_POLICY` (daftar sistem hanya memuat app yang memintanya). Izin ditambahkan; "Atur" Jangan Ganggu kini membuka halaman rincian VoltCare (API 30+, cadangan: daftar umum).
