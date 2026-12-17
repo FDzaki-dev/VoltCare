@@ -56,6 +56,7 @@ import com.voltcare.app.ui.components.VcScreenHeader
 import com.voltcare.app.ui.components.VcSectionLabel
 import com.voltcare.app.ui.components.vcTextTint
 import com.voltcare.app.ui.theme.PhosphorButton
+import com.voltcare.app.ui.theme.PhosphorListRow
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.vcIsPhosphor
 import com.voltcare.app.util.AppUsageInfo
@@ -527,36 +528,54 @@ internal fun DrainAppRow(
     modifier: Modifier = Modifier,
     avatarSize: Dp = 36.dp
 ) {
-    VcCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AppAvatar(label = app.appLabel, size = avatarSize)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        app.appLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = DRAIN_NAME_MAX_LINES
-                    )
-                    Text(
-                        drainSubtitle(app, isWhitelisted),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = DRAIN_SUBTITLE_MAX_LINES
-                    )
-                }
-            }
-            UsageBar(fraction = usageFraction)
+    // Batch 1.0.130: tema Phosphor = baris `.crt-list` (datar, rel kiri, tekan seketika + getar tegas); tema lain tetap kartu.
+    if (vcIsPhosphor()) {
+        PhosphorListRow(modifier = modifier.fillMaxWidth(), onClick = onClick) {
+            DrainAppRowBody(app, isWhitelisted, usageFraction, avatarSize)
         }
+    } else {
+        VcCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
+            DrainAppRowBody(app, isWhitelisted, usageFraction, avatarSize)
+        }
+    }
+}
+
+/** Isi baris app (avatar + nama + keterangan + bar porsi), dipakai bersama oleh kartu tema lain dan baris `.crt-list` Phosphor. */
+@Composable
+private fun DrainAppRowBody(
+    app: AppUsageInfo,
+    isWhitelisted: Boolean,
+    usageFraction: Float,
+    avatarSize: Dp
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppAvatar(label = app.appLabel, size = avatarSize)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    app.appLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = DRAIN_NAME_MAX_LINES
+                )
+                Text(
+                    drainSubtitle(app, isWhitelisted),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = DRAIN_SUBTITLE_MAX_LINES
+                )
+            }
+        }
+        UsageBar(fraction = usageFraction)
     }
 }
 

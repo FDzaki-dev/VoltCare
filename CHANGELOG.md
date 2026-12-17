@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.130] - 2026-12-17
+### Added
+- Tema Phosphor: baris daftar `.crt-list` (`PhosphorListRow`): datar, rel kiri, tekan seketika (wash fosfor + garis kuat + isi turun 1 dp), tanpa riak M3, getar tegas (`HapticHelper`, amplitudo penuh) saat ketukan sah. Dipakai baris app Penguras (`DrainAppRow`, layar + lembar); tema lain tidak berubah.
+### Note
+- NOT VERIFIED: kompilasi/CI dan perangkat (rasa getar, tampilan rel/tekan). `.crt-slider` ditiadakan (app tanpa Slider).
+
 ## [v1.0.58-batch1.0.129] - 2026-12-17
 ### Fixed
 - Layar Riwayat: baris pintu lembar "Kesimpulan & Simpan" tidak lagi terpotong di dasar layar pada fontScale 1,15: tinggi baris 60 -> 84 dp (judul boleh 2 baris), anggaran layar (`HIST_FIXED_*`) +24 dp (grafik sedikit lebih pendek), keterangan jadi "Angka & simpan data".

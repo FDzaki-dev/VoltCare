@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.set
+import com.voltcare.app.util.HapticHelper
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlinx.coroutines.delay
@@ -433,6 +435,76 @@ private fun Modifier.phosphorPressBevel(state: PhosphorPressState): Modifier = d
 }
 
 private const val CARD_PRESS_BEVEL_DP = 2.5f
+
+/**
+ * `.crt-list`: baris daftar interaktif (BG_SURFACE, BORDER_SUBTLE, radius 0, tanpa glow). Beda dari [PhosphorCard]: datar (tanpa
+ * ekstrusi/scanline/vignette, jadi ringan untuk daftar panjang), rel kiri tipis penanda baris. Ditekan = SEKETIKA wash fosfor +
+ * rel fosfor + garis tepi kuat + isi turun 1 dp (pelacak sentuhan sendiri, bukan `collectIsPressedAsState` yang ditunda ~100 ms
+ * di dalam pager). Getar tegas dipicu saat ketukan SAH (klik), bukan saat jari menyentuh, agar menggulir daftar tak bergetar.
+ * Tanpa riak M3.
+ */
+@Composable
+internal fun PhosphorListRow(
+    modifier: Modifier,
+    onClick: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val context = LocalContext.current
+    val pressState = remember { PhosphorPressState() }
+    Column(
+        modifier = modifier
+            .graphicsLayer { if (pressState.pressed) translationY = LIST_PRESS_SHIFT_DP * density }
+            .phosphorListFace(pressState)
+            .pointerInput(pressState) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    pressState.pressed = true
+                    waitForUpOrCancellation()
+                    pressState.pressed = false
+                }
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = {
+                    // Amplitudo penuh lewat `Vibrator` langsung (bukan `performHapticFeedback` yang lemah/bergantung OEM).
+                    HapticHelper.toggle(context, false)
+                    onClick()
+                }
+            ),
+        content = content
+    )
+}
+
+/** Wajah baris `.crt-list`: datar; diam = BG_SURFACE + garis tepi halus + rel INK_MUTED; ditekan = wash + garis kuat + rel fosfor. */
+private fun Modifier.phosphorListFace(state: PhosphorPressState): Modifier = drawWithCache {
+    val unit = density
+    val w = size.width
+    val h = size.height
+    val face = rgb(PhosphorTone.BG_SURFACE)
+    val wash = rgb(PhosphorTone.PHOSPHOR_WASH)
+    val line = rgb(PhosphorTone.BORDER_SUBTLE)
+    val lineLit = rgb(PhosphorTone.BORDER_STRONG)
+    val rail = rgb(PhosphorTone.INK_MUTED)
+    val railLit = rgb(PhosphorTone.ACCENT_PHOSPHOR)
+    val stroke = Stroke(width = LIST_BORDER_DP * unit)
+    val inset = LIST_BORDER_DP * unit / 2f
+    val frameTopLeft = Offset(inset, inset)
+    val frameSize = Size(w - inset * 2f, h - inset * 2f)
+    val railSize = Size(LIST_RAIL_DP * unit, h)
+    onDrawWithContent {
+        val lit = state.pressed
+        drawRect(if (lit) wash else face)
+        drawContent()
+        drawRect(if (lit) lineLit else line, topLeft = frameTopLeft, size = frameSize, style = stroke)
+        drawRect(if (lit) railLit else rail, size = railSize)
+    }
+}
+
+private const val LIST_BORDER_DP = 1f
+private const val LIST_RAIL_DP = 3f
+private const val LIST_PRESS_SHIFT_DP = 1f
 
 /** Tahan tampilan tekan tombol setelah jari diangkat (ms), agar ketukan cepat tetap terlihat menekan. */
 private const val BUTTON_PRESS_HOLD_MS = 90L
