@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.144] - 2026-12-17
+### Fixed
+- Jangan Ganggu tidak muncul di daftar "Akses Jangan Ganggu" sistem: `AndroidManifest.xml` tidak mendeklarasikan `ACCESS_NOTIFICATION_POLICY` (daftar sistem hanya memuat app yang memintanya). Izin ditambahkan; "Atur" Jangan Ganggu kini membuka halaman rincian VoltCare (API 30+, cadangan: daftar umum).
+- Teks/kartu terpotong, tidak mengikuti DPI/fontScale: panel Izin menghitung tinggi baris dari tinggi garis teks nyata perangkat dan tinggi tersedia; bila tak muat, daftar dibagi halaman seimbang dengan pager (bukan dipotong). Slot kanan baris 96 -> 80 dp supaya judul lebih jarang membungkus. Riwayat: kartu tren mengisi sisa tinggi (grafik menyesuaikan), kartu "Kesimpulan & Simpan" ukuran tetap sehingga tidak terpotong; anggaran mode lega/ringkas diskalakan fontScale.
+### Changed
+- Pengaturan: bukan lagi satu kolom menjalar ke bawah. Layar = menu 4 baris tanpa scroll (Tampilan, Privasi, Uji Alarm, Diagnostik); tiap baris membuka lembar bawah sendiri berisi kelompoknya (isi dipindah utuh). Daftar tema di lembar dibagi halaman (`SheetPager`) menurut tinggi tersedia.
+### Note
+- Berkas kode: `AndroidManifest.xml`, `PermissionStatusCard.kt`, `SettingsScreen.kt`, `HistoryScreen.kt` (pembagi halaman `SheetPaging` + `lineHeightDp` di sini). NOT VERIFIED: kompilasi/CI (sandbox tanpa Android SDK/Maven; hanya tinjauan statis) dan tampilan di perangkat.
+
 ## [v1.0.58-batch1.0.143] - 2026-12-17
 ### Added
 - Kartu Status Izin di Dashboard (`PermissionStatusCard.kt`, berkas baru): lembar bawah Dashboard kini punya dua panel lewat pil sejajar (bisa digeser): "Saran & Aksi" (isi lama, tidak berubah) dan "Izin". Panel Izin = satu kartu berisi ringkasan "Izin penting: N dari M aktif" (chip "Siap" hijau / "Perlu diatur" kuning, kartu bersorot kuning bila ada izin penting belum aktif) dan satu baris per izin: Notifikasi, Tanpa batasan baterai, Alarm tepat waktu (API 31+), Alarm layar penuh (API 34+), serta opsional Jangan Ganggu dan Akses penggunaan. Tiap baris = ikon + judul + keterangan + slot kanan selebar tetap (chip "Aktif" atau tombol "Atur" per tema: Klein dorong, Phosphor `.crt-btn`, lainnya Button M3; getar ketukan tegas). "Atur" membuka halaman sistem izin itu (gagal -> detail app). Status dibaca ulang tiap ON_RESUME (kembali dari Settings langsung menyegarkan) di `Dispatchers.IO`.

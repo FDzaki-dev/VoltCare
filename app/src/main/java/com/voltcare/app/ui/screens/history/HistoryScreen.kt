@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,10 +53,16 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isEm
+import androidx.compose.ui.unit.isSp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.voltcare.app.ui.components.VcCard
@@ -73,6 +80,7 @@ import com.voltcare.app.ui.theme.LocalReliefFamily
 import com.voltcare.app.ui.theme.PhosphorShapes
 import com.voltcare.app.ui.theme.vcIsKlein
 import com.voltcare.app.ui.theme.vcIsPhosphor
+import kotlin.math.floor
 
 /**
  * Tab Riwayat (Batch 1.0.89, refactor "padat + bisa ditindaklanjuti"; Batch 1.0.102 FASE 2/4 refactor TANPA SCROLL): satu layar tetap.
@@ -97,7 +105,7 @@ fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            val layout = historyLayoutFor(maxHeight.value)
+            val layout = historyLayoutFor(maxHeight.value, LocalDensity.current.fontScale)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -165,6 +173,38 @@ private const val CHART_ROOMY_MIN_DP = 90
 private const val CHART_ROOMY_MAX_DP = 220
 private const val CHART_COMPACT_MIN_DP = 64
 private const val CHART_COMPACT_MAX_DP = 140
+
+/**
+ * Murni (tanpa Compose): pembagi halaman daftar di lembar, dipakai bersama Izin dan Pengaturan. [plan] memutuskan berapa baris per
+ * halaman dari tinggi tersedia ([availableDp]), bagian tetap di atas daftar ([fixedDp]), tinggi terburuk satu baris ([rowDp]) dan tinggi
+ * pager ([pagerDp]). Muat semua = satu halaman tanpa pager; selain itu halaman diseimbangkan (mis. 8 baris -> 4 + 4, bukan 5 + 3).
+ */
+internal object SheetPaging {
+    internal class Plan(val pageSize: Int, val pages: Int)
+
+    fun plan(total: Int, availableDp: Float, fixedDp: Float, rowDp: Float, pagerDp: Float): Plan {
+        if (total <= 0 || rowDp <= 0f) return Plan(pageSize = 1, pages = 1)
+        if (fixedDp + total * rowDp <= availableDp) return Plan(pageSize = total, pages = 1)
+        val fit = floor((availableDp - fixedDp - pagerDp) / rowDp).toInt().coerceIn(1, total)
+        val pages = (total + fit - 1) / fit
+        return Plan(pageSize = (total + pages - 1) / pages, pages = pages)
+    }
+}
+
+/** Tinggi satu garis teks [style] dalam dp menurut [density] perangkat (dpi + fontScale), supaya anggaran tinggi mengikuti ukuran teks nyata. */
+internal fun lineHeightDp(density: Density, style: TextStyle): Float {
+    val fontSp = if (style.fontSize.isSp) style.fontSize.value else DEFAULT_FONT_SP
+    val lineSp = when {
+        style.lineHeight.isSp -> style.lineHeight.value
+        style.lineHeight.isEm -> fontSp * style.lineHeight.value
+        else -> fontSp * DEFAULT_LINE_FACTOR
+    }
+    return with(density) { lineSp.sp.toDp().value }
+}
+
+private const val DEFAULT_FONT_SP = 14f
+private const val DEFAULT_LINE_FACTOR = 1.3f
+
 /** Tinggi baris pintu lembar: judul boleh 2 baris (tanpa elipsis) + keterangan 1 baris pada fontScale 1,15 = 10+10+46+18 (sama dengan Dashboard). */
 private const val ENTRY_ROW_DP = 84
 
@@ -174,17 +214,39 @@ internal class HistoryLayout(val compact: Boolean, val chartDp: Int) {
 }
 
 /** Murni (tanpa Compose): [heightDp] = tinggi area tab dari `BoxWithConstraints` -> mode + tinggi grafik. */
-internal fun historyLayoutFor(heightDp: Float): HistoryLayout {
-    val roomyChart = (heightDp - HIST_FIXED_ROOMY_DP).toInt()
+internal fun historyLayoutFor(heightDp: Float, fontScale: Float = HIST_BUDGET_FONT_SCALE): HistoryLayout {
+    val budget = textBudgetFactor(fontScale)
+    val roomyChart = (heightDp - HIST_FIXED_ROOMY_DP * budget).toInt()
     if (roomyChart >= CHART_ROOMY_MIN_DP) {
         return HistoryLayout(compact = false, chartDp = roomyChart.coerceAtMost(CHART_ROOMY_MAX_DP))
     }
-    val compactChart = (heightDp - HIST_FIXED_COMPACT_DP).toInt()
+    val compactChart = (heightDp - HIST_FIXED_COMPACT_DP * budget).toInt()
     return HistoryLayout(compact = true, chartDp = compactChart.coerceIn(CHART_COMPACT_MIN_DP, CHART_COMPACT_MAX_DP))
 }
 
+/**
+ * Batch 1.0.144 (laporan user: kartu "Kesimpulan & Simpan" terpotong; harus mengikuti DPI): anggaran tetap di atas dihitung pada
+ * fontScale [HIST_BUDGET_FONT_SCALE]. Bagian teksnya ([HIST_TEXT_SHARE]) diskalakan menurut fontScale perangkat; sisanya (padding, jarak)
+ * dp murni. Dipakai hanya untuk memilih mode lega/ringkas; tinggi grafik sendiri kini MENGISI sisa ruang (lihat [TrendCard]), jadi
+ * meleset sedikit tidak lagi memotong kartu pintu lembar.
+ */
+internal fun textBudgetFactor(fontScale: Float): Float {
+    val ratio = (fontScale / HIST_BUDGET_FONT_SCALE).coerceIn(HIST_SCALE_MIN, HIST_SCALE_MAX)
+    return (1f - HIST_TEXT_SHARE) + HIST_TEXT_SHARE * ratio
+}
+
+private const val HIST_BUDGET_FONT_SCALE = 1.15f
+private const val HIST_TEXT_SHARE = 0.55f
+private const val HIST_SCALE_MIN = 0.8f
+private const val HIST_SCALE_MAX = 1.8f
+/** Grafik minimum (dp) yang masih ditampilkan; di bawahnya grafik disembunyikan (kartu pintu lembar tetap utuh). */
+private const val CHART_FLEX_MIN_DP = 24
+private const val CHART_FLEX_MAX_DP = 360
+/** Jarak antara grafik dan baris label sumbu-X (dp), sama dengan `spacedBy` kolom grafik. */
+private const val X_LABELS_GAP_DP = 4f
+
 @Composable
-private fun HistoryContent(
+private fun ColumnScope.HistoryContent(
     state: HistoryUiState,
     layout: HistoryLayout,
     onOpenSheet: () -> Unit
@@ -192,7 +254,8 @@ private fun HistoryContent(
     val healthColor = vcStatusColor(state.healthStatusLabel)
     val tempColor = vcStatusColor(state.tempStatusLabel)
     SummaryCard(state = state, healthColor = healthColor, tempColor = tempColor, compact = layout.compact)
-    TrendCard(state = state, healthColor = healthColor, tempColor = tempColor, layout = layout)
+    // Kartu tren MENYERAP sisa tinggi (weight): kartu pintu lembar di bawahnya berukuran tetap, jadi tidak pernah terpotong di dpi/fontScale mana pun.
+    TrendCard(state = state, healthColor = healthColor, tempColor = tempColor, layout = layout, modifier = Modifier.weight(1f))
     SheetEntryCard(onClick = onOpenSheet)
 }
 
@@ -453,7 +516,7 @@ private fun HealthRing(percent: Int, color: Color, compact: Boolean, modifier: M
 
 /** Satu kartu tren: sakelar Kesehatan/Suhu, nilai terbaru, arah tren, grafik, lalu (layar lega saja) terendah/rata-rata/tertinggi. */
 @Composable
-private fun TrendCard(state: HistoryUiState, healthColor: Color, tempColor: Color, layout: HistoryLayout) {
+private fun TrendCard(state: HistoryUiState, healthColor: Color, tempColor: Color, layout: HistoryLayout, modifier: Modifier = Modifier) {
     var metric by rememberSaveable { mutableIntStateOf(0) }
     val isHealth = metric == 0
     val values = state.dailyStats.map { if (isHealth) it.avgHealthPercent else it.avgTemperatureC }
@@ -477,10 +540,12 @@ private fun TrendCard(state: HistoryUiState, healthColor: Color, tempColor: Colo
         )
     }
 
-    VcCard(modifier = Modifier.fillMaxWidth()) {
+    val xLabelsDp = lineHeightDp(LocalDensity.current, MaterialTheme.typography.labelSmall) + X_LABELS_GAP_DP
+
+    VcCard(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(if (layout.compact) 12.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(if (layout.compact) 8.dp else 12.dp)
         ) {
@@ -524,15 +589,21 @@ private fun TrendCard(state: HistoryUiState, healthColor: Color, tempColor: Colo
                     color = toneColor
                 )
             }
-            HistoryLineChart(
-                dailyStats = state.dailyStats,
-                values = values,
-                minValue = range.lo,
-                maxValue = range.hi,
-                color = color,
-                valueFormat = axisFormat,
-                chartHeight = layout.chartDp.dp
-            )
+            // Grafik mengisi SISA tinggi kartu (dikurangi baris label sumbu-X); ruang terlalu sempit = grafik disembunyikan, bukan memotong kartu lain.
+            BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                val chartHeight = (maxHeight - xLabelsDp.dp).coerceAtMost(CHART_FLEX_MAX_DP.dp)
+                if (chartHeight >= CHART_FLEX_MIN_DP.dp) {
+                    HistoryLineChart(
+                        dailyStats = state.dailyStats,
+                        values = values,
+                        minValue = range.lo,
+                        maxValue = range.hi,
+                        color = color,
+                        valueFormat = axisFormat,
+                        chartHeight = chartHeight
+                    )
+                }
+            }
             if (!layout.compact) {
                 VcDivider()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

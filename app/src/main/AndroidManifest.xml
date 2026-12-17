@@ -28,6 +28,10 @@
          API 34+ bisa dicabut user via Settings meski dideklarasikan - fireAlert()/
          postAlertNotification() sudah fail-safe cek canUseFullScreenIntent(). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Batch 1.0.144: tanpa deklarasi ini VoltCare TIDAK PERNAH muncul di daftar "Akses Jangan Ganggu" sistem (daftar itu hanya memuat
+         app yang meminta izinnya), sehingga saluran alarm tak bisa menembus mode senyap. Izin normal (otomatis diberikan);
+         akses Jangan Ganggu-nya sendiri tetap diberikan manual oleh user di Settings. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <application
         android:name=".VoltCareApplication"

@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -12,13 +14,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -37,25 +40,32 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.voltcare.app.ui.components.SheetPager
+import com.voltcare.app.ui.components.VcActionRow
 import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcDivider
 import com.voltcare.app.ui.components.VcScreenHeader
 import com.voltcare.app.ui.components.VcSectionLabel
+import com.voltcare.app.ui.components.VcSheet
 import com.voltcare.app.ui.components.VcToggleRow
+import com.voltcare.app.ui.components.rememberVcSheetState
 import com.voltcare.app.ui.components.vcButtonShape
 import com.voltcare.app.ui.screens.debug.DebugReportCard
 import com.voltcare.app.ui.screens.history.HistorySegmented
+import com.voltcare.app.ui.screens.history.SheetPaging
+import com.voltcare.app.ui.screens.history.lineHeightDp
 import com.voltcare.app.ui.theme.LocalVcThemeController
 import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.PhosphorSelectableRow
@@ -66,34 +76,32 @@ import com.voltcare.app.util.HapticHelper
 import com.voltcare.app.util.RecentsHelper
 import kotlinx.coroutines.delay
 
-/** Jumlah tahap komposisi bertahap layar Pengaturan (satu bagian per frame; pola sama dengan bagian bawah Dashboard). */
-private const val SETTINGS_STAGES = 4
+/** Indeks "tidak ada lembar terbuka" untuk [SettingsScreen] (disimpan lewat `rememberSaveable`, jadi tahan rotasi). */
+private const val NO_GROUP = -1
+
+/** Kelompok menu Pengaturan: tiap kelompok = SATU lembar bawah sendiri (bukan kartu yang menjalar ke bawah). */
+private enum class SettingsGroup(val title: String, val subtitle: String, val icon: ImageVector) {
+    TAMPILAN("Tampilan", "Pilih tema aplikasi", Icons.Filled.Palette),
+    PRIVASI("Privasi", "Recent Apps", Icons.Filled.VisibilityOff),
+    UJI_ALARM("Uji Alarm", "Coba layar alarm tema aktif", Icons.Filled.Alarm),
+    DIAGNOSTIK("Diagnostik", "Laporan Debug (logcat)", Icons.Filled.BugReport)
+}
 
 /**
- * Layar Pengaturan (Batch 1.0.80): rute non-tab yang dibuka dari ikon gerigi di header Dashboard. Menampung bagian yang
- * sebelumnya menumpuk di bawah Dashboard -- pemilih tema, saklar "Sembunyikan dari Recent Apps", dan kartu Laporan Debug --
- * dipindah UTUH (perilaku, getar, penyimpanan tidak berubah). Tanpa Scaffold sendiri (insets dikonsumsi sekali di NavGraph.kt;
- * Scaffold bersarang juga akan menutup latar dekoratif tema). Kembali: tombol panah atau gestur/tombol sistem (back stack NavHost).
- *
- * Komposisi bertahap seperti Dashboard (bukti Batch 1.0.35: komposisi pertama yang berat menjatuhkan frame); penanda
- * `rememberSaveable` membuat rotasi/kembali langsung menampilkan semuanya.
+ * Layar Pengaturan (Batch 1.0.80; dirombak Batch 1.0.144): rute non-tab yang dibuka dari ikon gerigi di header Dashboard. Layar ini
+ * HANYA menu pendek (satu baris per kelompok, tanpa scroll); isi tiap kelompok -- pemilih tema, saklar "Sembunyikan dari Recent Apps",
+ * Uji Alarm, kartu Laporan Debug -- ada di lembar bawah [VcSheet] masing-masing (aturan user: menu dikelompokkan per lembar, bukan
+ * menjalar ke bawah). Isi tiap kelompok dipindah UTUH (perilaku, getar, penyimpanan tidak berubah); hanya daftar tema yang dibagi
+ * halaman karena tinggi. Tanpa Scaffold sendiri (insets dikonsumsi sekali di NavGraph.kt; Scaffold bersarang juga akan menutup latar
+ * dekoratif tema). Kembali: tombol panah atau gestur/tombol sistem (Back menutup lembar dulu bila terbuka).
  */
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
-    val done = rememberSaveable { mutableStateOf(false) }
-    var stage by remember { mutableIntStateOf(if (done.value) SETTINGS_STAGES else 0) }
-    LaunchedEffect(Unit) {
-        while (stage < SETTINGS_STAGES) {
-            withFrameNanos { }
-            stage++
-        }
-        done.value = true
-    }
+    var openGroup by rememberSaveable { mutableIntStateOf(NO_GROUP) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -110,29 +118,54 @@ fun SettingsScreen(onBack: () -> Unit) {
             )
         }
 
-        if (stage >= 1) {
-            SettingsSection(title = "Tampilan") { ThemePickerCard() }
+        VcCard(modifier = Modifier.fillMaxWidth()) {
+            SettingsGroup.entries.forEachIndexed { index, group ->
+                if (index > 0) VcDivider()
+                VcActionRow(
+                    icon = group.icon,
+                    title = group.title,
+                    subtitle = group.subtitle,
+                    onClick = { openGroup = index }
+                )
+            }
         }
-        if (stage >= 2) {
-            SettingsSection(title = "Privasi") { RecentsToggleCard() }
-        }
-        if (stage >= 3) {
-            SettingsSection(title = "Uji Alarm") { AlarmTestCard() }
-        }
-        if (stage >= 4) {
-            SettingsSection(title = "Diagnostik") { DebugReportCard() }
+    }
+
+    val group = SettingsGroup.entries.getOrNull(openGroup)
+    if (group != null) {
+        SettingsGroupSheet(group = group, onDismiss = { openGroup = NO_GROUP })
+    }
+}
+
+/** Lembar bawah satu kelompok Pengaturan: label kelompok + isinya (tanpa scroll; daftar panjang dibagi halaman di isinya sendiri). */
+@Composable
+private fun SettingsGroupSheet(group: SettingsGroup, onDismiss: () -> Unit) {
+    val sheetState = rememberVcSheetState()
+    VcSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(SHEET_GAP_DP.dp)
+        ) {
+            VcSectionLabel(group.title)
+            SettingsGroupContent(group)
         }
     }
 }
 
-/** Label bagian + isinya, rapat (8 dp) supaya label jelas milik kartu di bawahnya; jarak antar-bagian diatur induk. */
 @Composable
-private fun SettingsSection(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        VcSectionLabel(title)
-        content()
+private fun ColumnScope.SettingsGroupContent(group: SettingsGroup) {
+    when (group) {
+        SettingsGroup.TAMPILAN -> ThemePickerCard()
+        SettingsGroup.PRIVASI -> RecentsToggleCard()
+        SettingsGroup.UJI_ALARM -> AlarmTestCard()
+        SettingsGroup.DIAGNOSTIK -> DebugReportCard()
     }
 }
+
+/** Jarak vertikal antar blok di dalam lembar Pengaturan (dp), sama dengan lembar tab. */
+private const val SHEET_GAP_DP = 12
 
 /**
  * Saklar "Sembunyikan dari Recent Apps" (dipindah dari Dashboard, Batch 1.0.20). Seluruh baris bisa disentuh (`toggleable`,
@@ -166,27 +199,61 @@ private fun RecentsToggleCard() {
 /**
  * Pemilih tema tampilan (dipindah dari Dashboard, Batch 1.0.29). Memilih tema lain memberi getar konfirmasi nyata
  * ([HapticHelper], amplitudo penuh) lalu menyimpan + menerapkan tema seketika; memilih tema yang sama tak berefek.
+ *
+ * Batch 1.0.144: daftar tema ada di lembar tanpa scroll, jadi dibagi HALAMAN seimbang ([SheetPaging.plan]) menurut tinggi tersedia dan
+ * tinggi garis teks nyata perangkat (dpi + fontScale); tagline boleh membungkus sampai 4 baris tanpa terpotong.
  */
 @Composable
 private fun ThemePickerCard() {
     val context = LocalContext.current
     val controller = LocalVcThemeController.current
-    VcCard(modifier = Modifier.fillMaxWidth()) {
-        VcThemeId.entries.forEachIndexed { index, option ->
-            if (index > 0) VcDivider()
-            ThemeOptionRow(
-                option = option,
-                selected = option == controller.id,
-                onPick = {
-                    if (option != controller.id) {
-                        HapticHelper.toggle(context, true)
-                        controller.select(option)
-                    }
+    val density = LocalDensity.current
+    val titleLineDp = lineHeightDp(density, MaterialTheme.typography.titleSmall)
+    val bodyLineDp = lineHeightDp(density, MaterialTheme.typography.bodySmall)
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    val options = VcThemeId.entries
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val availableDp = if (constraints.hasBoundedHeight) maxHeight.value else UNBOUNDED_DP
+        val rowDp = THEME_ROW_PAD_DP * 2 + titleLineDp + bodyLineDp * THEME_TAGLINE_LINES + 1f
+        val plan = SheetPaging.plan(
+            total = options.size,
+            availableDp = availableDp,
+            fixedDp = THEME_CARD_CHROME_DP,
+            rowDp = rowDp,
+            pagerDp = THEME_PAGER_DP
+        )
+        val shownPage = page.coerceIn(0, plan.pages - 1)
+        val visible = options.drop(shownPage * plan.pageSize).take(plan.pageSize)
+        Column(verticalArrangement = Arrangement.spacedBy(SHEET_GAP_DP.dp)) {
+            VcCard(modifier = Modifier.fillMaxWidth()) {
+                visible.forEachIndexed { index, option ->
+                    if (index > 0) VcDivider()
+                    ThemeOptionRow(
+                        option = option,
+                        selected = option == controller.id,
+                        onPick = {
+                            if (option != controller.id) {
+                                HapticHelper.toggle(context, true)
+                                controller.select(option)
+                            }
+                        }
+                    )
                 }
-            )
+            }
+            if (plan.pages > 1) {
+                SheetPager(current = shownPage, pages = plan.pages, onPage = { page = it })
+            }
         }
     }
 }
+
+/** Anggaran tinggi daftar tema: padding vertikal baris (dp), baris tagline terburuk, tinggi tetap kartu, tinggi pager + jaraknya. */
+private const val THEME_ROW_PAD_DP = 14f
+private const val THEME_TAGLINE_LINES = 4
+private const val THEME_CARD_CHROME_DP = 4f
+private const val THEME_PAGER_DP = 68f
+private const val UNBOUNDED_DP = 100_000f
 
 @Composable
 private fun ThemeOptionRow(option: VcThemeId, selected: Boolean, onPick: () -> Unit) {
@@ -196,7 +263,7 @@ private fun ThemeOptionRow(option: VcThemeId, selected: Boolean, onPick: () -> U
             selected = selected,
             onClick = onPick,
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = THEME_ROW_PAD_DP.dp)
         ) {
             ThemeOptionContent(option, selected)
         }
@@ -205,7 +272,7 @@ private fun ThemeOptionRow(option: VcThemeId, selected: Boolean, onPick: () -> U
             modifier = Modifier
                 .fillMaxWidth()
                 .selectable(selected = selected, role = Role.RadioButton, onClick = onPick)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = THEME_ROW_PAD_DP.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
