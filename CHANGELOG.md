@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.118] - 2026-12-17
+### Fixed
+- Lembar Riwayat bebas ellipsis/riak/asimetri: kartu "Simpan Data" memakai `HistoryActionButton` (Phosphor = `PhosphorButton`, depth 3D seketika tanpa riak M3; tema lain = `Button` M3); Bagikan/Simpan Lagi dan Coba Lagi/Tutup kini satu gaya, selebar dan setinggi sama (sebelumnya Button terisi + TextButton). Teks "Menyimpan..." jadi "Menyimpan"; statistik (Siklus charge, Catatan data) tak lagi dipotong `maxLines = 1`.
+### Note
+- NOT VERIFIED: kompilasi/CI dan tampilan di perangkat. `HistorySegmented` (HistoryScreen.kt) masih punya riak `selectable`.
+
 ## [v1.0.58-batch1.0.117] - 2026-12-17
 ### Fixed
 - Tab Aturan bebas ellipsis/riak/asimetri: nama aturan dibatasi 32 huruf + judul 2 baris tanpa elipsis; ringkasan lebih ringkas ("+ charging"); tombol Kembali/Edit/Hapus/Nada dan tombol dialog (Hapus, Batal, Simpan) = `PhosphorButton` di Phosphor (tekan = depth 3D seketika, tanpa riak M3), pasangan tombol dialog selebar sama.

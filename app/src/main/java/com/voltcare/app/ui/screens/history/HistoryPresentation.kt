@@ -122,10 +122,11 @@ object HistoryChart {
 object HistoryExportCopy {
     const val TITLE = "Simpan Data ke Berkas"
     const val ACTION_SAVE = "Simpan ke Berkas"
-    const val ACTION_SAVING = "Menyimpan..."
+    const val ACTION_SAVING = "Menyimpan"
     const val ACTION_SHARE = "Bagikan"
     const val ACTION_AGAIN = "Simpan Lagi"
     const val ACTION_RETRY = "Coba Lagi"
+    const val ACTION_CLOSE = "Tutup"
     const val SAVED_HEADLINE = "Berhasil disimpan"
     const val FOLDER = "Dokumen › VoltCare › exports"
     const val NO_SHARE_APP = "Tidak ada aplikasi untuk berbagi berkas."

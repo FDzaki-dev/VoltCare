@@ -6,9 +6,13 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,7 +28,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,6 +53,7 @@ import com.voltcare.app.ui.components.vcTextTint
 import com.voltcare.app.ui.theme.KleinShapeKind
 import com.voltcare.app.ui.theme.KleinShapes
 import com.voltcare.app.ui.theme.LocalReliefFamily
+import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.PhosphorShapes
 import com.voltcare.app.ui.theme.vcIsKlein
 import com.voltcare.app.ui.theme.vcIsPhosphor
@@ -104,6 +108,25 @@ private fun historyButtonShape(): Shape = when {
     vcIsKlein() -> KleinShapes.of(KleinShapeKind.PLATE, LocalReliefFamily.current.silhouette)
     vcIsPhosphor() -> PhosphorShapes.Control
     else -> ButtonDefaults.shape
+}
+
+/**
+ * Tombol aksi tab Riwayat (aturan wajib "bebas riak + simetris", Batch 1.0.118). Phosphor = `PhosphorButton` (ditekan = kedalaman 3D
+ * seketika, TANPA riak M3); tema lain = `Button` M3. SEMUA tombol di lembar ini memakai gaya yang sama, jadi pasangan tombol
+ * (Bagikan/Simpan Lagi, Coba Lagi/Tutup) selalu sama lebar, sama tinggi, dan sama gaya.
+ */
+@Composable
+private fun HistoryActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    if (vcIsPhosphor()) {
+        PhosphorButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        return
+    }
+    Button(onClick = onClick, modifier = modifier, enabled = enabled, shape = historyButtonShape(), content = content)
 }
 
 /** Kesimpulan kesehatan + suhu dalam SATU kartu (dua baris dipisah garis tipis). */
@@ -211,14 +234,12 @@ private fun MiniStat(icon: ImageVector, label: String, value: String, modifier: 
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
+                fontWeight = FontWeight.Bold
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -232,7 +253,6 @@ private fun MiniStat(icon: ImageVector, label: String, value: String, modifier: 
 private fun ExportCard(state: HistoryUiState, exportState: ExportState, onExport: () -> Unit, onReset: () -> Unit) {
     val context = LocalContext.current
     var shareNotice by remember { mutableStateOf<String?>(null) }
-    val buttonShape = historyButtonShape()
 
     VcCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -260,17 +280,15 @@ private fun ExportCard(state: HistoryUiState, exportState: ExportState, onExport
                 }
             }
             when (exportState) {
-                ExportState.Idle -> Button(
+                ExportState.Idle -> HistoryActionButton(
                     onClick = onExport,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = buttonShape
+                    modifier = Modifier.fillMaxWidth()
                 ) { Text(HistoryExportCopy.ACTION_SAVE) }
 
-                ExportState.Saving -> Button(
+                ExportState.Saving -> HistoryActionButton(
                     onClick = {},
                     enabled = false,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = buttonShape
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -304,12 +322,14 @@ private fun ExportCard(state: HistoryUiState, exportState: ExportState, onExport
                         }
                     }
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val uri = exportState.uri
                         if (uri != null) {
-                            Button(
+                            HistoryActionButton(
                                 onClick = {
                                     shareNotice = if (shareCsv(context, uri, exportState.fileName)) {
                                         null
@@ -317,16 +337,19 @@ private fun ExportCard(state: HistoryUiState, exportState: ExportState, onExport
                                         HistoryExportCopy.NO_SHARE_APP
                                     }
                                 },
-                                modifier = Modifier.weight(1f),
-                                shape = buttonShape
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             ) { Text(HistoryExportCopy.ACTION_SHARE) }
                         }
-                        TextButton(
+                        HistoryActionButton(
                             onClick = {
                                 shareNotice = null
                                 onExport()
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
                         ) { Text(HistoryExportCopy.ACTION_AGAIN) }
                     }
                 }
@@ -337,15 +360,25 @@ private fun ExportCard(state: HistoryUiState, exportState: ExportState, onExport
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
-                    Button(
-                        onClick = onExport,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = buttonShape
-                    ) { Text(HistoryExportCopy.ACTION_RETRY) }
-                    TextButton(
-                        onClick = onReset,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Tutup") }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HistoryActionButton(
+                            onClick = onExport,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) { Text(HistoryExportCopy.ACTION_RETRY) }
+                        HistoryActionButton(
+                            onClick = onReset,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) { Text(HistoryExportCopy.ACTION_CLOSE) }
+                    }
                 }
             }
         }
