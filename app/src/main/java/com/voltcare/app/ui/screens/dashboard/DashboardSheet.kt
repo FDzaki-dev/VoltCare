@@ -23,18 +23,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.voltcare.app.ui.components.SheetPaneFade
 import com.voltcare.app.ui.components.VcCard
 import com.voltcare.app.ui.components.VcIconBadge
 import com.voltcare.app.ui.components.VcInsightCard
 import com.voltcare.app.ui.components.VcSheet
 import com.voltcare.app.ui.components.rememberVcSheetState
+import com.voltcare.app.ui.screens.history.HistorySegmented
 import com.voltcare.app.ui.theme.KleinPushButton
 import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.VcAmber
@@ -51,6 +57,8 @@ import kotlinx.coroutines.launch
  * tampil penuh tanpa keadaan setengah-terbuka yang menuntut geser di dalamnya.
  *
  * Aksi yang berpindah layar/tab ([onOpenStressTest], tombol saran) menutup lembar DULU (animasi tutup selesai), baru dijalankan.
+ * Batch 1.0.143: lembar punya dua panel lewat [HistorySegmented] (bisa digeser): "Saran & Aksi" (isi di atas) dan "Izin"
+ * ([PermissionStatusPane], berkas `PermissionStatusCard.kt`).
  * Tiap tab punya lembar sendiri (aturan user 2026-12-17): Riwayat/Penguras/Aturan membuat berkas `*Sheet.kt` masing-masing di
  * fase berikutnya; berkas ini tidak dibagi dengan tab lain.
  */
@@ -66,6 +74,7 @@ internal fun DashboardSheet(
 ) {
     val sheetState = rememberVcSheetState()
     val scope = rememberCoroutineScope()
+    var pane by rememberSaveable { mutableIntStateOf(0) }
     // Tutup dengan animasi, lalu (setelah selesai) lepas komposisi lembar dan jalankan aksi lanjutan.
     val closeThen: (() -> Unit) -> Unit = { after ->
         scope.launch { sheetState.hide() }.invokeOnCompletion {
@@ -84,38 +93,65 @@ internal fun DashboardSheet(
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(SHEET_GAP_DP.dp)
         ) {
-            Text(
-                text = "Saran & Aksi Cepat",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+            // Batch 1.0.143: dua panel (pil sejajar, bisa digeser): "Saran & Aksi" (isi lama tak berubah) dan "Izin" (kartu status izin).
+            HistorySegmented(
+                labels = listOf("Saran & Aksi", "Izin"),
+                selectedIndex = pane,
+                onSelect = { pane = it }
             )
-            if (advice != null) {
-                val act = advice.onAction
-                VcInsightCard(
-                    icon = advice.icon,
-                    accent = advice.accent,
-                    title = advice.title,
-                    body = advice.body,
-                    highlighted = true,
-                    actionLabel = advice.actionLabel,
-                    onAction = if (act != null) ({ closeThen(act) }) else null
-                )
-            } else {
-                VcInsightCard(
-                    icon = Icons.Filled.Info,
-                    accent = MaterialTheme.colorScheme.primary,
-                    title = "Belum ada saran",
-                    body = "Saran muncul bila suhu, level, atau kesehatan baterai perlu perhatian."
-                )
+            SheetPaneFade(pane) { shown ->
+                if (shown == 0) {
+                    ActionsPane(
+                        state = state,
+                        advice = advice,
+                        calibrating = calibrating,
+                        onStartCalibration = onStartCalibration,
+                        onOpenStressTest = { closeThen(onOpenStressTest) },
+                        onAdviceAction = { act -> closeThen(act) }
+                    )
+                } else {
+                    PermissionStatusPane()
+                }
             }
-            CycleCard(cycleCount = state.cycleCount)
-            QuickActionsRow(
-                calibrating = calibrating,
-                onStartCalibration = onStartCalibration,
-                onOpenStressTest = { closeThen(onOpenStressTest) }
-            )
         }
     }
+}
+
+/** Panel "Saran & Aksi": saran kontekstual, Siklus Charge, dan dua ubin Aksi Cepat (isi dan logika sama persis dengan sebelum Batch 1.0.143). */
+@Composable
+private fun ActionsPane(
+    state: DashboardUiState,
+    advice: DashboardAdvice?,
+    calibrating: Boolean,
+    onStartCalibration: () -> Unit,
+    onOpenStressTest: () -> Unit,
+    onAdviceAction: (() -> Unit) -> Unit
+) {
+    if (advice != null) {
+        val act = advice.onAction
+        VcInsightCard(
+            icon = advice.icon,
+            accent = advice.accent,
+            title = advice.title,
+            body = advice.body,
+            highlighted = true,
+            actionLabel = advice.actionLabel,
+            onAction = if (act != null) ({ onAdviceAction(act) }) else null
+        )
+    } else {
+        VcInsightCard(
+            icon = Icons.Filled.Info,
+            accent = MaterialTheme.colorScheme.primary,
+            title = "Belum ada saran",
+            body = "Saran muncul bila suhu, level, atau kesehatan baterai perlu perhatian."
+        )
+    }
+    CycleCard(cycleCount = state.cycleCount)
+    QuickActionsRow(
+        calibrating = calibrating,
+        onStartCalibration = onStartCalibration,
+        onOpenStressTest = onOpenStressTest
+    )
 }
 
 /** Jarak vertikal antar blok di dalam lembar Dashboard (dp). */

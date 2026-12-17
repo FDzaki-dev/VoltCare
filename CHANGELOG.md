@@ -1,6 +1,14 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.143] - 2026-12-17
+### Added
+- Kartu Status Izin di Dashboard (`PermissionStatusCard.kt`, berkas baru): lembar bawah Dashboard kini punya dua panel lewat pil sejajar (bisa digeser): "Saran & Aksi" (isi lama, tidak berubah) dan "Izin". Panel Izin = satu kartu berisi ringkasan "Izin penting: N dari M aktif" (chip "Siap" hijau / "Perlu diatur" kuning, kartu bersorot kuning bila ada izin penting belum aktif) dan satu baris per izin: Notifikasi, Tanpa batasan baterai, Alarm tepat waktu (API 31+), Alarm layar penuh (API 34+), serta opsional Jangan Ganggu dan Akses penggunaan. Tiap baris = ikon + judul + keterangan + slot kanan selebar tetap (chip "Aktif" atau tombol "Atur" per tema: Klein dorong, Phosphor `.crt-btn`, lainnya Button M3; getar ketukan tegas). "Atur" membuka halaman sistem izin itu (gagal -> detail app). Status dibaca ulang tiap ON_RESUME (kembali dari Settings langsung menyegarkan) di `Dispatchers.IO`.
+### Changed
+- `DashboardSheet.kt`: judul statis "Saran & Aksi Cepat" diganti pil panel "Saran & Aksi | Izin"; isi panel pertama dipindah ke `ActionsPane` tanpa perubahan isi/logika (saran, Siklus Charge, Tes Baterai, Kalibrasi).
+### Note
+- Murni informasi + pintasan: TIDAK meminta izin sendiri; prompt sekali-seumur-data `MainActivity` dan jalur alarm tidak disentuh. Layar utama Dashboard tidak berubah (anggaran tinggi tanpa-scroll penuh). detekt lokal lulus (0 temuan, 2 berkas). NOT VERIFIED: kompilasi/CI Batch 1.0.141-1.0.143 dan tampilan di perangkat (tinggi panel Izin pada fontScale 1,15; semua tema; Settings lalu kembali = status menyegar). Tes unit untuk `permissionItemsFor`/`summarizePermissions` (fungsi murni) belum dibuat (batas 1-2 berkas kode per sesi).
+
 ## [v1.0.58-batch1.0.142] - 2026-12-17
 ### Added
 - Layar alarm tema Klasik didesain ulang (`ClassicAlarmScreen`, berkas baru; menggantikan tata letak merah polos lama): gaya iOS datar yang mengikuti mode terang/gelap sistem. Lencana `ALARM AKTIF` pil bergaris merah berlampu bulat berkedip, garis pemisah, panel bersudut besar berisi cakram lonceng merah di tengah halo konsentris yang berdenyut, judul, batang merah, dan nama aturan; kontrol geser pil merah. Terpusat dan simetris; nama aturan panjang membungkus tanpa ellipsis; tanpa riak, blur, atau shader.

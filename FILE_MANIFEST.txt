@@ -52,6 +52,7 @@ app/src/main/java/com/voltcare/app/
   ui/theme/{GlassTheme,GlassOrnaments}.kt  (Batch 1.0.29)
   ui/components/VcComponents.kt  (Batch 1.0.23)
   ui/screens/dashboard/{DashboardScreen,DashboardViewModel}.kt
+  ui/screens/dashboard/{DashboardSheet,PermissionStatusCard}.kt  (PermissionStatusCard: Batch 1.0.143)
   ui/screens/settings/SettingsScreen.kt  (Batch 1.0.80)
   ui/screens/history/{HistoryScreen,HistoryViewModel}.kt
   ui/screens/drain/DrainScreen.kt
@@ -131,3 +132,4 @@ Batch 1.0.139 (diubah, tanpa berkas baru): ui/components/VcSheet.kt, ui/screens/
 Batch 1.0.140 (baru): CosmicAlarmScreen.kt; (diubah): AlarmActivity.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.141 (baru): GlassAlarmScreen.kt; (diubah): AlarmActivity.kt, config/spotbugs/exclude.xml; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
 Batch 1.0.142 (baru): ClassicAlarmScreen.kt; (diubah): AlarmActivity.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
+Batch 1.0.143 (baru): ui/screens/dashboard/PermissionStatusCard.kt; (diubah): ui/screens/dashboard/DashboardSheet.kt; docs: PROJECT_STATE.md, CHANGELOG.md, FILE_MANIFEST.txt
