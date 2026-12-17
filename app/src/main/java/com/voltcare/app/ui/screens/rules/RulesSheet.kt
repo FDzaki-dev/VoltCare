@@ -385,9 +385,10 @@ private fun RuleEditor(existing: RuleEntity?, onCancel: () -> Unit, onSave: Rule
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TextButton(onClick = onCancel) { Text("Batal") }
+        TextButton(onClick = onCancel) { Text("Batal", maxLines = 1, softWrap = false) }
         Text(
-            text = if (existing == null) "Tambah Aturan" else "Edit Aturan",
+            // Batch 1.0.115: judul pendek (diapit Batal + Simpan; "Tambah Aturan" terpotong elipsis pada fontScale 1,15).
+            text = if (existing == null) "Tambah" else "Edit",
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
@@ -400,7 +401,7 @@ private fun RuleEditor(existing: RuleEntity?, onCancel: () -> Unit, onSave: Rule
                 onSave(label.trim(), condition, parsedValue ?: 0f, requireCharging, action, alarmSoundUri, alarmLoop, daysStr)
             },
             enabled = isValid
-        ) { Text("Simpan") }
+        ) { Text("Simpan", maxLines = 1, softWrap = false) }
     }
     HistorySegmented(
         labels = listOf("Kondisi", "Aksi"),

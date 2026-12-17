@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.115] - 2026-12-17
+### Fixed
+- Editor aturan (lembar Aturan): judul header dipersingkat ("Tambah"/"Edit") sehingga tidak lagi elipsis; Batal/Simpan tanpa bungkus.
+### Note
+- NOT VERIFIED: kompilasi/CI dan tampilan di perangkat. Sisa: judul baris aturan panjang, `SheetEntryCard` Dashboard/Riwayat.
+
 ## [v1.0.58-batch1.0.114] - 2026-12-17
 ### Fixed
 - Tab Aturan: tombol dasar tidak lagi terbungkus/terpotong ("Tambah", "Semua (n)", satu baris tanpa bungkus); ringkasan baris aturan boleh 2 baris (tidak lagi terpotong "..."), anggaran tinggi baris 64 -> 80 dp.
