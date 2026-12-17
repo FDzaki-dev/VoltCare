@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.120] - 2026-12-17
+### Fixed
+- Layar Penguras bebas ellipsis/riak/asimetri: tombol dialog (Aktifkan/Hentikan + Batal) dan kartu izin memakai `DrainActionButton` (Phosphor = `PhosphorButton`, depth 3D seketika tanpa riak M3; tema lain = `Button`/`TextButton` M3); tiga tombol kartu izin kini satu gaya (sebelumnya terisi + outline + teks), pasangan dialog selebar sama (min 96 dp). Baris app: nama dan keterangan boleh 2 baris tanpa elipsis, anggaran tinggi `DRAIN_ROW_DP` 70 -> 92; baris pintu lembar jadi "Daftar App & Opsi" tanpa elipsis; teks petunjuk daftar tanpa elipsis.
+### Note
+- NOT VERIFIED: kompilasi/CI dan tampilan di perangkat (jumlah baris app di layar turun karena baris lebih tinggi). `DrainSheet.kt` belum disapu.
+
 ## [v1.0.58-batch1.0.119] - 2026-12-17
 ### Fixed
 - Layar Riwayat bebas ellipsis/riak/asimetri: pil `HistorySegmented` (dipakai juga lembar Riwayat/Aturan/Penguras) tanpa riak M3 (ditekan = warna bergeser seketika), semua pil satu baris sama tinggi, label tak dipotong; baris pintu lembar jadi "Kesimpulan & Simpan" / "Angka dan simpan ke berkas" tanpa `TextOverflow.Ellipsis`; "Memuat..." jadi "Memuat".

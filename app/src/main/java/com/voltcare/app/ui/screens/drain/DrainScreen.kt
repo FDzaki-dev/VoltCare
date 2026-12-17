@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
@@ -24,7 +26,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,7 +47,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.voltcare.app.ui.components.VcCard
@@ -55,7 +55,9 @@ import com.voltcare.app.ui.components.VcInsightCard
 import com.voltcare.app.ui.components.VcScreenHeader
 import com.voltcare.app.ui.components.VcSectionLabel
 import com.voltcare.app.ui.components.vcTextTint
+import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.VcAmber
+import com.voltcare.app.ui.theme.vcIsPhosphor
 import com.voltcare.app.util.AppUsageInfo
 import com.voltcare.app.util.HibernateWhitelistStore
 import com.voltcare.app.util.HibernateWorker
@@ -187,9 +189,7 @@ fun DrainScreen() {
                                     text = "Ketuk untuk aksi \u2022 bar = ${if (useMahBasis) "mAh" else "waktu pakai"}",
                                     modifier = Modifier.padding(horizontal = 4.dp),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             apps.take(layout.rows).forEach { app ->
@@ -276,13 +276,23 @@ fun DrainScreen() {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showHibernateConfirm = false
-                    HibernateWorker.schedule(context)
-                    hibernateEnabled = true
-                }) { Text("Aktifkan") }
+                DrainActionButton(
+                    onClick = {
+                        showHibernateConfirm = false
+                        HibernateWorker.schedule(context)
+                        hibernateEnabled = true
+                    },
+                    modifier = Modifier.widthIn(min = DRAIN_DIALOG_BUTTON_DP.dp),
+                    filled = false
+                ) { Text("Aktifkan") }
             },
-            dismissButton = { TextButton(onClick = { showHibernateConfirm = false }) { Text("Batal") } }
+            dismissButton = {
+                DrainActionButton(
+                    onClick = { showHibernateConfirm = false },
+                    modifier = Modifier.widthIn(min = DRAIN_DIALOG_BUTTON_DP.dp),
+                    filled = false
+                ) { Text("Batal") }
+            }
         )
     }
 
@@ -302,22 +312,54 @@ fun DrainScreen() {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val label = forceStopLabel
-                    forceStopPackage = null
-                    sheetOpen = false
-                    sheetPackage = null
-                    val success = UsageStatsHelper.killBackgroundApp(context, pendingForceStop)
-                    scope.launch {
-                        snackbarHostState.showSnackbar(
-                            if (success) "$label dihentikan" else "Gagal menghentikan $label"
-                        )
-                    }
-                    refreshTrigger++
-                }) { Text("Hentikan") }
+                DrainActionButton(
+                    onClick = {
+                        val label = forceStopLabel
+                        forceStopPackage = null
+                        sheetOpen = false
+                        sheetPackage = null
+                        val success = UsageStatsHelper.killBackgroundApp(context, pendingForceStop)
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                if (success) "$label dihentikan" else "Gagal menghentikan $label"
+                            )
+                        }
+                        refreshTrigger++
+                    },
+                    modifier = Modifier.widthIn(min = DRAIN_DIALOG_BUTTON_DP.dp),
+                    filled = false
+                ) { Text("Hentikan") }
             },
-            dismissButton = { TextButton(onClick = { forceStopPackage = null }) { Text("Batal") } }
+            dismissButton = {
+                DrainActionButton(
+                    onClick = { forceStopPackage = null },
+                    modifier = Modifier.widthIn(min = DRAIN_DIALOG_BUTTON_DP.dp),
+                    filled = false
+                ) { Text("Batal") }
+            }
         )
+    }
+}
+
+/** Lebar minimum (dp) tombol dialog Penguras: pasangan (Aktifkan/Hentikan + Batal) selalu selebar sama. */
+private const val DRAIN_DIALOG_BUTTON_DP = 96
+
+/**
+ * Tombol aksi tab Penguras (aturan wajib "bebas riak + simetris", Batch 1.0.120). Phosphor = `PhosphorButton` (ditekan = kedalaman 3D
+ * seketika, TANPA riak M3); tema lain = `Button` M3 ([filled] = true) atau `TextButton` ([filled] = false, untuk dialog). Tombol yang
+ * berpasangan/bertumpuk memakai [filled] yang sama supaya gayanya sama.
+ */
+@Composable
+private fun DrainActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    filled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    when {
+        vcIsPhosphor() -> PhosphorButton(onClick = onClick, modifier = modifier, content = content)
+        filled -> Button(onClick = onClick, modifier = modifier, content = content)
+        else -> TextButton(onClick = onClick, modifier = modifier, content = content)
     }
 }
 
@@ -331,12 +373,16 @@ private const val DRAIN_PAD_V_DP = 12
  */
 private const val DRAIN_FIXED_ROOMY_DP = 226
 private const val DRAIN_FIXED_COMPACT_DP = 190
-private const val DRAIN_ROW_DP = 70
+private const val DRAIN_ROW_DP = 92
 private const val DRAIN_ROOMY_GAP_DP = 12
 private const val DRAIN_COMPACT_GAP_DP = 8
 private const val DRAIN_ROOMY_MIN_ROWS = 4
 private const val DRAIN_MAX_ROWS = 6
 private const val DRAIN_ENTRY_ROW_DP = 60
+
+/** Nama app dan keterangan maks 2 baris (tanpa elipsis); [DRAIN_ROW_DP] 70 -> 92 memuat nama 1 baris + keterangan 2 baris pada fontScale 1,15. */
+private const val DRAIN_NAME_MAX_LINES = 2
+private const val DRAIN_SUBTITLE_MAX_LINES = 2
 
 /** Ukuran yang menentukan Penguras muat satu layar: mode ringkas + jumlah baris app yang ditampilkan. */
 internal class DrainLayout(val compact: Boolean, val rows: Int) {
@@ -416,18 +462,18 @@ private fun PermissionCard(
                     )
                 }
             }
-            Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-                Text("Buka Pengaturan Akses Penggunaan")
+            DrainActionButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+                Text("Buka Akses Penggunaan")
             }
             // Batch 41 (Pending #20): shortcut kalau Shizuku sudah aktif & diizinkan - langsung
             // "appops set ... allow" tanpa buka Settings manual. Jalur lama (tombol di atas) tetap utuh.
             if (canGrantViaShizuku) {
-                OutlinedButton(onClick = onGrantViaShizuku, modifier = Modifier.fillMaxWidth()) {
-                    Text("Izinkan Otomatis via Shizuku")
+                DrainActionButton(onClick = onGrantViaShizuku, modifier = Modifier.fillMaxWidth()) {
+                    Text("Izinkan via Shizuku")
                 }
             }
-            TextButton(onClick = onReload, modifier = Modifier.fillMaxWidth()) {
-                Text("Sudah diizinkan, muat ulang")
+            DrainActionButton(onClick = onReload, modifier = Modifier.fillMaxWidth()) {
+                Text("Sudah Diizinkan, Muat Ulang")
             }
         }
     }
@@ -449,18 +495,14 @@ private fun SheetEntryCard(subtitle: String, onClick: () -> Unit) {
             VcIconBadge(icon = Icons.Filled.Apps, tint = MaterialTheme.colorScheme.primary)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Pengaturan & Daftar App",
+                    text = "Daftar App & Opsi",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = muted
                 )
             }
             Icon(
@@ -503,15 +545,13 @@ internal fun DrainAppRow(
                         app.appLabel,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = DRAIN_NAME_MAX_LINES
                     )
                     Text(
                         drainSubtitle(app, isWhitelisted),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = DRAIN_SUBTITLE_MAX_LINES
                     )
                 }
             }
