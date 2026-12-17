@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -63,6 +64,7 @@ import com.voltcare.app.ui.theme.vcIsKlein
 import com.voltcare.app.ui.theme.phosphorBadge
 import com.voltcare.app.ui.theme.phosphorRule
 import com.voltcare.app.ui.theme.vcIsPhosphor
+import com.voltcare.app.util.HapticHelper
 
 /**
  * Komponen kartu bersama (Batch 1.0.23, refactor UI/UX). Satu bahasa visual untuk semua layar utama:
@@ -92,19 +94,30 @@ fun VcCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    // Batch 1.0.134: getar ketukan TEGAS ([HapticHelper.tap]) pada kartu ber-klik di semua tema selain Phosphor; PhosphorCard memicunya sendiri
+    // (tidak dipasang dua kali).
+    val context = LocalContext.current
+    val tapClick: (() -> Unit)? = if (onClick != null) {
+        {
+            HapticHelper.tap(context)
+            onClick()
+        }
+    } else {
+        null
+    }
     // Batch 1.0.29: tema Glass Burgundy memakai panel kaca translusen (ornamen latar tetap tampak menembus kartu).
     if (vcIsGlass()) {
-        GlassCard(modifier = modifier, accent = accent, onClick = onClick, content = content)
+        GlassCard(modifier = modifier, accent = accent, onClick = tapClick, content = content)
         return
     }
     // Batch 1.0.58: tema Cosmic Orange = panel indigo + sprite relief sumur DI DEPAN kartu.
     if (vcIsCosmic()) {
-        CosmicCard(modifier = modifier, accent = accent, onClick = onClick, content = content)
+        CosmicCard(modifier = modifier, accent = accent, onClick = tapClick, content = content)
         return
     }
     // Batch 1.0.78: tema Neo-Brutalist Klein = lempeng beton timbul berekstrusi keras + ornamen cekung bervariasi (panduan v4).
     if (vcIsKlein()) {
-        KleinCard(modifier = modifier, accent = accent, onClick = onClick, content = content)
+        KleinCard(modifier = modifier, accent = accent, onClick = tapClick, content = content)
         return
     }
     // Batch 1.0.91: tema Phosphor CRT = panel cekung berscanline + vignette + bevel (panduan Phosphor, katalog PANEL).
@@ -121,8 +134,8 @@ fun VcCard(
         colors = CardDefaults.cardColors(containerColor = container),
         border = BorderStroke(0.5.dp, borderColor)
     ) {
-        val inner = if (onClick != null) {
-            Modifier.fillMaxWidth().clickable(onClick = onClick)
+        val inner = if (tapClick != null) {
+            Modifier.fillMaxWidth().clickable(onClick = tapClick)
         } else {
             Modifier.fillMaxWidth()
         }

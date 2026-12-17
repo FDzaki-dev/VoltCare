@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.134] - 2026-12-17
+### Fixed
+- Getar ketukan tegas (`HapticHelper.tap`) kini juga pada kartu ber-klik di tema Glass, Cosmic, Klein, dan bawaan lewat `VcCard`; Phosphor tidak berubah (sudah bergetar di `PhosphorCard`, tanpa getar ganda).
+### Note
+- NOT VERIFIED: kompilasi/CI dan rasa getar di perangkat. Tombol M3 non-Phosphor dan `DepthNavBar` belum bergetar.
+
 ## [v1.0.58-batch1.0.133] - 2026-12-17
 ### Added
 - Tema Phosphor `.crt-list` fase 3: pemilih tema di Pengaturan memakai `PhosphorSelectableRow` (wash fosfor seketika saat ditekan, rel fosfor pada tema terpilih, tanpa riak M3); tema lain tidak berubah.
