@@ -10,10 +10,8 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -25,6 +23,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.voltcare.app.R
+import com.voltcare.app.ui.screens.shizuku.DialogButton
+import com.voltcare.app.ui.screens.shizuku.HeaderIconButton
 import com.voltcare.app.util.SilentInstaller
 import com.voltcare.app.util.UpdateManager
 import kotlinx.coroutines.Job
@@ -135,7 +135,7 @@ fun UpdateCheckAction(viewModel: UpdateViewModel = viewModel()) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    IconButton(onClick = { viewModel.checkForUpdate() }) {
+    HeaderIconButton(onClick = { viewModel.checkForUpdate() }) {
         Icon(Icons.Filled.SystemUpdate, contentDescription = stringResource(R.string.update_check_action))
     }
 
@@ -143,34 +143,34 @@ fun UpdateCheckAction(viewModel: UpdateViewModel = viewModel()) {
         is UpdateUiState.Idle -> Unit
         is UpdateUiState.Checking -> AlertDialog(
             onDismissRequest = { },
-            confirmButton = { TextButton(onClick = { viewModel.cancelUpdate() }) { Text(stringResource(R.string.update_cancel)) } },
+            confirmButton = { DialogButton(onClick = { viewModel.cancelUpdate() }) { Text(stringResource(R.string.update_cancel)) } },
             title = { Text(stringResource(R.string.update_checking_title)) },
             text = { CircularProgressIndicator() }
         )
         is UpdateUiState.UpToDate -> AlertDialog(
             onDismissRequest = { viewModel.dismiss() },
-            confirmButton = { TextButton(onClick = { viewModel.dismiss() }) { Text(stringResource(R.string.update_close)) } },
+            confirmButton = { DialogButton(onClick = { viewModel.dismiss() }) { Text(stringResource(R.string.update_close)) } },
             title = { Text(stringResource(R.string.update_up_to_date_title)) },
             text = { Text(stringResource(R.string.update_up_to_date_body)) }
         )
         is UpdateUiState.Available -> AlertDialog(
             onDismissRequest = { viewModel.dismiss() },
             confirmButton = {
-                TextButton(onClick = { viewModel.startDownload(s.info) }) { Text(stringResource(R.string.update_download)) }
+                DialogButton(onClick = { viewModel.startDownload(s.info) }) { Text(stringResource(R.string.update_download)) }
             },
-            dismissButton = { TextButton(onClick = { viewModel.dismiss() }) { Text(stringResource(R.string.update_close)) } },
+            dismissButton = { DialogButton(onClick = { viewModel.dismiss() }) { Text(stringResource(R.string.update_close)) } },
             title = { Text(stringResource(R.string.update_available_title, s.info.latestVersionName, s.info.latestRunNumber)) },
             text = { Text(s.info.releaseNotes.ifBlank { stringResource(R.string.update_no_notes) }) }
         )
         is UpdateUiState.Downloading -> AlertDialog(
             onDismissRequest = { },
-            confirmButton = { TextButton(onClick = { viewModel.cancelUpdate() }) { Text(stringResource(R.string.update_cancel)) } },
+            confirmButton = { DialogButton(onClick = { viewModel.cancelUpdate() }) { Text(stringResource(R.string.update_cancel)) } },
             title = { Text(stringResource(R.string.update_downloading_title, s.percent)) },
             text = { LinearProgressIndicator(progress = { s.percent / 100f }, modifier = Modifier.fillMaxWidth()) }
         )
         is UpdateUiState.Installing -> AlertDialog(
             onDismissRequest = { },
-            confirmButton = { TextButton(onClick = { viewModel.cancelUpdate() }) { Text(stringResource(R.string.update_close)) } },
+            confirmButton = { DialogButton(onClick = { viewModel.cancelUpdate() }) { Text(stringResource(R.string.update_close)) } },
             title = { Text(stringResource(R.string.update_installing_title)) },
             text = {
                 Column {
@@ -183,7 +183,7 @@ fun UpdateCheckAction(viewModel: UpdateViewModel = viewModel()) {
         is UpdateUiState.ReadyToInstall -> AlertDialog(
             onDismissRequest = { viewModel.dismiss() },
             confirmButton = {
-                TextButton(onClick = {
+                DialogButton(onClick = {
                     if (UpdateManager.canRequestInstallPackages(context)) {
                         UpdateManager.installApk(context, s.file)
                         viewModel.dismiss()
@@ -192,7 +192,7 @@ fun UpdateCheckAction(viewModel: UpdateViewModel = viewModel()) {
                     }
                 }) { Text(stringResource(R.string.update_install)) }
             },
-            dismissButton = { TextButton(onClick = { viewModel.dismiss() }) { Text(stringResource(R.string.update_close)) } },
+            dismissButton = { DialogButton(onClick = { viewModel.dismiss() }) { Text(stringResource(R.string.update_close)) } },
             title = { Text(stringResource(R.string.update_ready_title)) },
             text = {
                 val body = stringResource(R.string.update_ready_body)
@@ -201,7 +201,7 @@ fun UpdateCheckAction(viewModel: UpdateViewModel = viewModel()) {
         )
         is UpdateUiState.Failed -> AlertDialog(
             onDismissRequest = { viewModel.dismiss() },
-            confirmButton = { TextButton(onClick = { viewModel.dismiss() }) { Text(stringResource(R.string.update_close)) } },
+            confirmButton = { DialogButton(onClick = { viewModel.dismiss() }) { Text(stringResource(R.string.update_close)) } },
             title = { Text(stringResource(R.string.update_failed_title)) },
             text = { Text(s.message) }
         )

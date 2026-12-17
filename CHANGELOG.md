@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.127] - 2026-12-17
+### Fixed
+- Ikon header Shizuku dan Cek Update: `HeaderIconButton` (Phosphor = kotak 48 dp sama, lingkaran tekan seketika tanpa riak M3; tema lain tetap `IconButton`). Tombol semua dialog Shizuku/Update: `DialogButton` (Phosphor = `PhosphorButton`, depth 3D seketika, lebar minimal 136 dp; tema lain tetap `TextButton`). `NavGraph.kt` tidak diubah.
+### Note
+- NOT VERIFIED: kompilasi/CI dan perangkat. Sisa: titik-titik "…" di `strings.xml` (mis. judul unduhan).
+
 ## [v1.0.58-batch1.0.126] - 2026-12-17
 ### Fixed
 - Tema Phosphor bebas riak M3 di seluruh app lewat satu titik (`VoltCareTheme`): `LocalRippleConfiguration` = null di dalam `MaterialTheme` saat Phosphor aktif, sehingga riak thumb Switch M3 (`VcToggleRow`, Aturan), `IconButton`, dan komponen M3 lain hilang. Tema lain tidak berubah.
