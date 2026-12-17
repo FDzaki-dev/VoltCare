@@ -1,6 +1,13 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.116] - 2026-12-17
+### Changed
+- Phosphor: kartu yang bisa disentuh (pintu lembar, baris aturan/app) tanpa riak M3; ditekan = kedalaman 3D seketika (kartu masuk sejauh ekstrusi + bibir cekung + wash fosfor), pelacak sentuhan awal sendiri.
+- Editor aturan: Batal/Simpan selebar sama (crt-btn di Phosphor, 3D saat ditekan) dan judul di tengah header.
+### Note
+- NOT VERIFIED: kompilasi/CI dan tampilan di perangkat. Sisa riak M3: tombol "Tutup/Coba lagi" HistorySheet, dialog.
+
 ## [v1.0.58-batch1.0.115] - 2026-12-17
 ### Fixed
 - Editor aturan (lembar Aturan): judul header dipersingkat ("Tambah"/"Edit") sehingga tidak lagi elipsis; Batal/Simpan tanpa bungkus.

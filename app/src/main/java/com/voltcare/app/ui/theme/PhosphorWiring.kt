@@ -2,6 +2,9 @@ package com.voltcare.app.ui.theme
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -24,7 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,8 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
@@ -48,6 +53,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -350,18 +357,82 @@ internal fun PhosphorCard(
     val seed = currentCompositeKeyHash
     val scan = LocalPhosphorScan.current
     val lite = LocalPhosphorLite.current
-    val inner = if (onClick != null) Modifier.fillMaxWidth().clickable(onClick = onClick) else Modifier.fillMaxWidth()
+    // Batch 1.0.116: kartu yang bisa disentuh (pintu lembar, baris aturan/app) TANPA riak M3; ditekan = kedalaman 3D mesin (kartu masuk
+    // sejauh ekstrusinya + bibir cekung + wash fosfor) yang berubah SEKETIKA di sentuhan awal (pelacak `pressed` sendiri, bukan
+    // `collectIsPressedAsState` yang ditunda ~100 ms di dalam wadah yang bisa digulir/pager).
+    val pressState = remember { PhosphorPressState() }
+    val inner = if (onClick != null) {
+        Modifier.fillMaxWidth().clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            role = Role.Button,
+            onClick = onClick
+        )
+    } else {
+        Modifier.fillMaxWidth()
+    }
+    val pressDepth = if (onClick != null) Modifier.phosphorPressTravel(pressState) else Modifier
+    val pressBevel = if (onClick != null) Modifier.phosphorPressBevel(pressState) else Modifier
     // Batch 1.0.109: di dalam lembar bawah ([LocalPhosphorLite] = true) panel memakai versi ringan (lihat [phosphorPanelLite]).
     val panel = if (lite) Modifier.phosphorPanelLite(accent) else Modifier.phosphorPanel(accent, seed, scan)
     val clipped = if (lite && onClick == null) Modifier else Modifier.clip(PhosphorShapes.Panel)
     Column(
         modifier = modifier
+            .then(pressDepth)
             .then(panel)
             .then(clipped)
+            .then(pressBevel)
             .then(inner),
         content = content
     )
 }
+
+/** Status tekan kartu: `true` sejak jari menyentuh sampai diangkat/dibatalkan; dibaca HANYA di fase layer/gambar (tanpa rekomposisi). */
+internal class PhosphorPressState {
+    var pressed by mutableStateOf(false)
+}
+
+/** Geser kartu (panel + isi) sejauh ekstrusi saat ditekan: wajah rata dengan permukaan. Melacak sentuhan awal tanpa mengonsumsinya. */
+private fun Modifier.phosphorPressTravel(state: PhosphorPressState): Modifier = this
+    .pointerInput(state) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            state.pressed = true
+            waitForUpOrCancellation()
+            state.pressed = false
+        }
+    }
+    .graphicsLayer {
+        if (state.pressed) {
+            val travel = ReliefSpec.PRESS_TRAVEL_DP * density
+            translationX = travel
+            translationY = travel
+        }
+    }
+
+/** Bibir cekung terbalik (gelap atas-kiri, terang bawah-kanan) + wash fosfor di atas isi kartu saat ditekan; diam = tidak menggambar apa pun. */
+private fun Modifier.phosphorPressBevel(state: PhosphorPressState): Modifier = drawWithCache {
+    val unit = density
+    val w = size.width
+    val h = size.height
+    val shape = phosphorPanelPath(w, h, unit, layoutDirection == LayoutDirection.Rtl)
+    val dark = rgb(PhosphorSpec.BEVEL_DARK_RGB).copy(alpha = PhosphorSpec.BEVEL_DARK_ALPHA)
+    val light = rgb(PhosphorSpec.BEVEL_LIGHT_RGB).copy(alpha = PhosphorSpec.BEVEL_LIGHT_ALPHA)
+    val bevel = PhosphorBevel(CARD_PRESS_BEVEL_DP * unit, dark, light, Color.Transparent, 0f, unit)
+    val wash = rgb(PhosphorTone.PHOSPHOR_WASH).copy(alpha = CARD_PRESS_WASH_ALPHA)
+    onDrawWithContent {
+        drawContent()
+        if (state.pressed) {
+            clipPath(shape) {
+                drawPath(shape, wash)
+                drawPhosphorBevel(w, h, bevel)
+            }
+        }
+    }
+}
+
+private const val CARD_PRESS_BEVEL_DP = 2.5f
+private const val CARD_PRESS_WASH_ALPHA = 0.45f
 
 /** Penanda "panel ringan" untuk subpohon (dipasang `VcSheet`): kartu Phosphor di dalamnya memakai [phosphorPanelLite]. */
 internal val LocalPhosphorLite = staticCompositionLocalOf { false }

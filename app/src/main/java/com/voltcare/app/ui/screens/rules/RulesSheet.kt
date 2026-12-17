@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -52,6 +53,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
@@ -64,8 +66,10 @@ import com.voltcare.app.ui.components.VcSheet
 import com.voltcare.app.ui.components.rememberVcSheetState
 import com.voltcare.app.ui.components.vcTextTint
 import com.voltcare.app.ui.screens.history.HistorySegmented
+import com.voltcare.app.ui.theme.PhosphorButton
 import com.voltcare.app.ui.theme.VcAmber
 import com.voltcare.app.ui.theme.VcGreen
+import com.voltcare.app.ui.theme.vcIsPhosphor
 
 /** Tampilan lembar: daftar aturan, rincian satu aturan, editor (aturan baru bila `selectedRuleId` null). */
 internal const val RULES_VIEW_LIST = 0
@@ -380,28 +384,42 @@ private fun RuleEditor(existing: RuleEntity?, onCancel: () -> Unit, onSave: Rule
     val parsedValue = valueText.toFloatOrNull()
     val isValid = label.isNotBlank() && parsedValue != null
 
+    val saveRule = {
+        val daysStr = if (activeDaySet.isEmpty()) "1,2,3,4,5,6,7" else activeDaySet.sorted().joinToString(",")
+        onSave(label.trim(), condition, parsedValue ?: 0f, requireCharging, action, alarmSoundUri, alarmLoop, daysStr)
+    }
+    // Batch 1.0.116: Batal/Simpan selebar sama dan judul di tengah (sebelumnya Simpan M3 lebih lebar dari Batal -> judul condong ke kiri).
+    // Phosphor: tombol crt-btn (tekan = kedalaman 3D seketika, tanpa riak M3); tema lain: tombol M3 seperti sebelumnya.
+    val headerButtonModifier = Modifier.widthIn(min = EDITOR_HEADER_BUTTON_DP.dp)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TextButton(onClick = onCancel) { Text("Batal", maxLines = 1, softWrap = false) }
+        if (vcIsPhosphor()) {
+            PhosphorButton(onClick = onCancel, modifier = headerButtonModifier) { Text("Batal", maxLines = 1, softWrap = false) }
+        } else {
+            TextButton(onClick = onCancel, modifier = headerButtonModifier) { Text("Batal", maxLines = 1, softWrap = false) }
+        }
         Text(
             // Batch 1.0.115: judul pendek (diapit Batal + Simpan; "Tambah Aturan" terpotong elipsis pada fontScale 1,15).
             text = if (existing == null) "Tambah" else "Edit",
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Button(
-            onClick = {
-                val daysStr = if (activeDaySet.isEmpty()) "1,2,3,4,5,6,7" else activeDaySet.sorted().joinToString(",")
-                onSave(label.trim(), condition, parsedValue ?: 0f, requireCharging, action, alarmSoundUri, alarmLoop, daysStr)
-            },
-            enabled = isValid
-        ) { Text("Simpan", maxLines = 1, softWrap = false) }
+        if (vcIsPhosphor()) {
+            PhosphorButton(onClick = saveRule, modifier = headerButtonModifier, enabled = isValid) {
+                Text("Simpan", maxLines = 1, softWrap = false)
+            }
+        } else {
+            Button(onClick = saveRule, modifier = headerButtonModifier, enabled = isValid) {
+                Text("Simpan", maxLines = 1, softWrap = false)
+            }
+        }
     }
     HistorySegmented(
         labels = listOf("Kondisi", "Aksi"),
@@ -579,3 +597,6 @@ private fun RuleEditor(existing: RuleEntity?, onCancel: () -> Unit, onSave: Rule
         }
     }
 }
+
+/** Lebar minimum (dp) tombol Batal/Simpan di header editor: keduanya sama supaya judul tepat di tengah. */
+private const val EDITOR_HEADER_BUTTON_DP = 104
