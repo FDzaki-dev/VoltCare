@@ -1,6 +1,15 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.136] - 2026-12-17
+### Added
+- Layar alarm penuh tema relief (Klein + varian Burgundy/Emerald/Monokrom) didesain ulang (`ReliefAlarmScreen`): lencana `ALARM AKTIF` bersudut potong dengan lampu persegi berkedip, lempeng timbul berwash merah (ekstrusi + ornamen keluarga) berisi blok lonceng aksen, judul Alabaster, batang merah, dan nama aturan; kontrol geser bergaya relief (jalur cekung, kenop timbul berekstrusi aksen).
+### Fixed
+- Dinding ekstrusi kenop geser kini mengikuti bentuk kenop (tidak menyisakan sudut persegi pada kenop bersudut potong); Phosphor tidak berubah.
+- SpotBugs run 135 (4x NP_NULL `PhosphorAlarmScreen`/`SlideToDismiss`, pola `remember`): disaring di `config/spotbugs/exclude.xml`, dibatasi ke tiga metode.
+### Note
+- Run 135 VERIFIED: build/rilis hijau, 285 tes lulus. NOT VERIFIED: kompilasi/CI Batch 1.0.136 dan tampilan di perangkat. 4 tes kontras baru di `AlarmEdgeTest`. Cosmic Orange, Glass Burgundy, Klasik masih tata letak lama.
+
 ## [v1.0.58-batch1.0.135] - 2026-12-17
 ### Added
 - Layar alarm penuh tema Phosphor CRT didesain ulang (`PhosphorAlarmScreen`): lencana `[ ALARM AKTIF ]` dengan lampu merah berkedip, layar CRT cekung (graticule, scanline, vignette) berisi lonceng, judul merah berpendar, dan nama aturan; kanvas dari latar Phosphor.

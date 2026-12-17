@@ -339,4 +339,26 @@
             <Method name="PhosphorSelectableRow"/>
         </Or>
     </Match>
+    <!-- Batch 1.0.136: 4 temuan SpotBugs run 135 (VERIFIED dari `VLT_laporan-untuk-claude_run135`, commit 489d9bc): `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` x3 di
+         `AlarmActivity.kt:262-264` (`PhosphorAlarmScreen`, `...(String, long, Function0, Composer, int)#?`) + x1 di `SlideToDismiss.kt:301` (`SlideToDismiss`, `...(String, String,
+         SlideToDismissStyle, Function0, Modifier, Object, Composer, int, int)#?`). Bukti (inferensi dari laporan + source, BUKAN bytecode): baris-baris itu hanya `remember { ... }`,
+         `rememberInfiniteTransition(...)`, `rememberCoroutineScope()`/`remember(resetKey) { Animatable(0f) }` = pemanggilan @Composable + memoisasi `Composer.rememberedValue()` buatan Compose compiler,
+         penanda `#?` sama dgn blok Batch 1.0.94/1.0.108/1.0.131; tak ada metode tulisan tangan yang mengembalikan null. Dibatasi ke tiga metode (`ReliefAlarmScreen` Batch 1.0.136
+         memakai pola `remember` identik: diprediksi, NOT VERIFIED sampai laporan berikutnya); komposabel lain TETAP dilaporkan. -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+        <Or>
+            <And>
+                <Class name="com.voltcare.app.AlarmActivityKt"/>
+                <Or>
+                    <Method name="PhosphorAlarmScreen"/>
+                    <Method name="ReliefAlarmScreen"/>
+                </Or>
+            </And>
+            <And>
+                <Class name="com.voltcare.app.ui.components.SlideToDismissKt"/>
+                <Method name="SlideToDismiss"/>
+            </And>
+        </Or>
+    </Match>
 </FindBugsFilter>

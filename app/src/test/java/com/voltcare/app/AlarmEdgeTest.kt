@@ -1,6 +1,10 @@
 package com.voltcare.app
 
 import com.voltcare.app.ui.components.SlideDismissMath
+import com.voltcare.app.ui.theme.GlassReadability
+import com.voltcare.app.ui.theme.KleinTone
+import com.voltcare.app.ui.theme.ReliefFamilies
+import com.voltcare.app.ui.theme.ReliefText
 import com.voltcare.app.util.AlarmHeartbeat
 import com.voltcare.app.util.AlarmTrace
 import com.voltcare.app.util.AlertEdgePolicy
@@ -206,5 +210,43 @@ class AlarmEdgeTest {
     fun jalurBelumTerukurTidakPernahMematikanAlarm() {
         assertFalse(SlideDismissMath.completes(500f, 0f))
         assertFalse(SlideDismissMath.completes(500f, -10f))
+    }
+
+    // Batch 1.0.136: layar alarm tema relief (kontras teks di empat keluarga warna).
+
+    private fun contrast(a: Int, b: Int): Double = GlassReadability.contrast(a, b)
+
+    @Test
+    fun wajahLempengAlarmMemuatTeksUtamaDanSekunderDiSemuaKeluargaRelief() {
+        for (family in ReliefFamilies.ALL) {
+            val face = ReliefAlarmSpec.faceRgb(family.foundation.raised)
+            assertTrue("${family.key}: Alabaster di wajah lempeng", contrast(ReliefText.PRIMARY, face) >= 4.5)
+            assertTrue("${family.key}: Muted di wajah lempeng", contrast(ReliefText.MUTED, face) >= 4.5)
+        }
+    }
+
+    @Test
+    fun kenopDanJalurGeserTerbacaDiSemuaKeluargaRelief() {
+        for (family in ReliefFamilies.ALL) {
+            assertTrue("${family.key}: ikon di kenop aksen", contrast(ReliefText.PRIMARY, family.accent.accent) >= 4.5)
+            assertTrue("${family.key}: ikon di kenop saat ditarik", contrast(ReliefText.PRIMARY, family.hover) >= 4.5)
+            assertTrue("${family.key}: label di jalur cekung", contrast(ReliefText.PRIMARY, family.foundation.recessed) >= 4.5)
+        }
+    }
+
+    @Test
+    fun lencanaAlarmMemuatTeksTerangDiAtasWadahMerah() {
+        assertTrue(contrast(KleinTone.ON_ERROR_CONTAINER, KleinTone.ERROR_CONTAINER) >= 4.5)
+    }
+
+    @Test
+    fun wajahLempengAlarmMerahTipisDiAtasLempengBukanMerahPenuh() {
+        for (family in ReliefFamilies.ALL) {
+            val raised = family.foundation.raised
+            val face = ReliefAlarmSpec.faceRgb(raised)
+            val r = { c: Int -> (c shr 16) and 0xFF }
+            assertTrue("${family.key}: merah naik", r(face) > r(raised))
+            assertTrue("${family.key}: masih gelap (wash <= 14%)", r(face) < r(raised) + 0x28)
+        }
     }
 }

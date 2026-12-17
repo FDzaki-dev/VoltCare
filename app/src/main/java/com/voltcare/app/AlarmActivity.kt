@@ -12,11 +12,14 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -53,17 +57,27 @@ import androidx.compose.ui.unit.sp
 import com.voltcare.app.service.BatteryMonitorService
 import com.voltcare.app.ui.components.SlideToDismiss
 import com.voltcare.app.ui.components.SlideToDismissStyle
+import com.voltcare.app.ui.theme.KleinPalette
+import com.voltcare.app.ui.theme.KleinShapeKind
+import com.voltcare.app.ui.theme.KleinShapes
+import com.voltcare.app.ui.theme.KleinSlabTier
+import com.voltcare.app.ui.theme.KleinTone
+import com.voltcare.app.ui.theme.LocalReliefFamily
 import com.voltcare.app.ui.theme.PhosphorDepth
 import com.voltcare.app.ui.theme.PhosphorLamp
 import com.voltcare.app.ui.theme.PhosphorShapes
 import com.voltcare.app.ui.theme.PhosphorSpec
 import com.voltcare.app.ui.theme.PhosphorTone
+import com.voltcare.app.ui.theme.ReliefText
 import com.voltcare.app.ui.theme.VoltCareTheme
+import com.voltcare.app.ui.theme.kleinSlab
 import com.voltcare.app.ui.theme.phosphorBadge
 import com.voltcare.app.ui.theme.phosphorRule
 import com.voltcare.app.ui.theme.phosphorScreen
+import com.voltcare.app.ui.theme.vcIsKlein
 import com.voltcare.app.ui.theme.vcIsPhosphor
 import com.voltcare.app.util.AlarmPlayer
+import kotlin.math.roundToInt
 
 /**
  * Pending Queue #43 (Batch 93): Activity dedicated "Alarm Berbunyi!" ala alarm clock bawaan
@@ -89,6 +103,10 @@ import com.voltcare.app.util.AlarmPlayer
  * alarm, TalkBack tetap bisa lewat aksi klik semantik). Layar mengikuti tema aktif, FASE 1 = Phosphor CRT (layout terminal sendiri,
  * [PhosphorAlarmScreen]); tema lain masih memakai tata letak merah lama dengan kontrol geser bergaya token M3 ([DefaultAlarmScreen]),
  * redesign per tema menyusul SATU TEMA PER GILIRAN.
+ *
+ * Batch 1.0.136: FASE 2 = tema relief (Klein + varian Burgundy/Emerald/Monokrom, [ReliefAlarmScreen]): lempeng timbul berwash merah dengan
+ * ornamen keluarga aktif, lencana bersudut potong, kontrol geser bergaya relief (jalur cekung, kenop timbul berekstrusi mengikuti bentuk
+ * kenop). Cosmic Orange, Glass Burgundy, dan Klasik masih [DefaultAlarmScreen].
  *
  * Aksi "Matikan Alarm" di sini SENGAJA reuse persis `AlarmPlayer.stop(ruleId)` + cancel
  * notifikasi yang sama dgn `BatteryMonitorService.handleDismissAlarm()` - konsisten, bukan
@@ -162,11 +180,13 @@ class AlarmActivity : ComponentActivity() {
     }
 }
 
-/** Pemilih layar per tema (Batch 1.0.135). Tema belum didesain ulang jatuh ke [DefaultAlarmScreen]. */
+/** Pemilih layar per tema (Batch 1.0.135; relief Batch 1.0.136). Tema belum didesain ulang jatuh ke [DefaultAlarmScreen]. */
 @Composable
 private fun AlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> Unit) {
     if (vcIsPhosphor()) {
         PhosphorAlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = onDismiss)
+    } else if (vcIsKlein()) {
+        ReliefAlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = onDismiss)
     } else {
         DefaultAlarmScreen(ruleLabel = ruleLabel, ruleId = ruleId, onDismiss = onDismiss)
     }
@@ -359,3 +379,162 @@ private fun PhosphorAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -
 
 /** Periode kedip lampu merah lencana alarm (ms per setengah siklus). */
 private const val LAMP_BLINK_MS = 600
+
+/** Angka murni layar alarm relief (diuji JVM di `AlarmEdgeTest`: kontras teks di atas wajah lempeng berwash merah). */
+internal object ReliefAlarmSpec {
+    /** Wash merah wajah lempeng = kekuatan wash kartu sorotan (sama dengan `kleinSlab`). */
+    const val WASH_ALPHA = ReliefText.WASH
+
+    /** Seed tetap ornamen lempeng: tampilan layar alarm sama setiap kali muncul. */
+    const val SLAB_SEED = 0x5A17
+
+    /** Kekuatan isian aksen jalur geser di belakang kenop. */
+    const val FILL_ALPHA = 0.45f
+
+    /** RGB opak wajah lempeng alarm = merah [KleinTone.ERROR] [WASH_ALPHA] di atas lempeng [raised] (RGB opak). */
+    fun faceRgb(raised: Int): Int {
+        var out = 0
+        for (shift in intArrayOf(16, 8, 0)) {
+            val fg = (KleinTone.ERROR shr shift) and 0xFF
+            val bg = (raised shr shift) and 0xFF
+            out = out or ((fg * WASH_ALPHA + bg * (1f - WASH_ALPHA)).roundToInt() shl shift)
+        }
+        return out
+    }
+}
+
+/**
+ * Layar alarm tema relief (Batch 1.0.136, fase 2 redesign per tema; Klein + Burgundy/Emerald/Monokrom lewat [LocalReliefFamily], jadi
+ * satu tata letak berganti siluet/aksen/fondasi per keluarga). Kanvas (sumur, silang, motif) digambar `KleinBackdrop` milik [VoltCareTheme].
+ * Urutan: lencana `ALARM AKTIF` bersudut potong dengan lampu persegi berkedip (satu-satunya animasi: alpha lewat `graphicsLayer`, tanpa
+ * rekomposisi), garis pemisah, lempeng timbul berwash merah (`kleinSlab`: ekstrusi + bingkai aksen + ornamen keluarga) berisi blok lonceng,
+ * judul Alabaster, batang merah, dan nama aturan, lalu kontrol geser di dasar: jalur cekung -Z, kenop timbul +Z berekstrusi aksen yang
+ * habis saat digeser. Merah hanya untuk status bahaya (lampu, batang, wash); teks selalu Alabaster/Muted (kontras dikunci tes). Tanpa
+ * blur/shader/riak; judul dan nama aturan boleh membungkus (tanpa ellipsis).
+ */
+@Composable
+private fun ReliefAlarmScreen(ruleLabel: String, ruleId: Long, onDismiss: () -> Unit) {
+    val family = LocalReliefFamily.current
+    val foundation = family.foundation
+    val alabaster = KleinPalette.Alabaster
+    val muted = KleinPalette.Muted
+    val danger = remember { KleinTone.color(KleinTone.ERROR) }
+    val dangerBase = remember { KleinTone.color(KleinTone.ERROR_CONTAINER) }
+    val onDanger = remember { KleinTone.color(KleinTone.ON_ERROR_CONTAINER) }
+    val accent = remember(family) { KleinTone.color(family.accent.accent) }
+    val accentRim = remember(family) { KleinTone.color(family.accent.rim) }
+    val plate = remember(family) { KleinShapes.of(KleinShapeKind.PLATE, family.silhouette) }
+    val card = remember(family) { KleinShapes.of(KleinShapeKind.CARD, family.silhouette) }
+    val extrude = KleinSlabTier.HERO.extrudeDp.dp
+    val blink = rememberInfiniteTransition(label = "alarmLamp").animateFloat(
+        initialValue = 1f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(tween(LAMP_BLINK_MS, easing = LinearEasing), RepeatMode.Reverse),
+        label = "alarmLampAlpha"
+    )
+    val slideStyle = remember(family) {
+        SlideToDismissStyle(
+            trackColor = KleinTone.color(foundation.recessed),
+            trackBorder = KleinTone.color(foundation.rim),
+            fillColor = accent.copy(alpha = ReliefAlarmSpec.FILL_ALPHA),
+            thumbColor = accent,
+            thumbActiveColor = KleinTone.color(family.hover),
+            thumbBorder = accentRim,
+            thumbActiveBorder = accentRim,
+            iconColor = alabaster,
+            iconActiveColor = alabaster,
+            labelColor = alabaster,
+            labelStyle = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 1.sp),
+            trackShape = plate,
+            thumbShape = plate,
+            wallColor = KleinTone.color(family.accent.wall),
+            bevelLight = accentRim,
+            bevelDark = KleinTone.color(family.accent.wall)
+        )
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(horizontal = 24.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(plate)
+                .background(dangerBase)
+                .border(2.dp, danger, plate)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .graphicsLayer { alpha = blink.value }
+                    .background(danger)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "ALARM AKTIF",
+                style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.5.sp),
+                color = onDanger
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(KleinTone.color(foundation.rim)))
+        Spacer(modifier = Modifier.weight(1f))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .kleinSlab(danger, ReliefAlarmSpec.SLAB_SEED, family)
+                .absolutePadding(right = extrude, bottom = extrude)
+                .clip(card)
+                .padding(horizontal = 20.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(plate)
+                    .background(accent)
+                    .border(2.dp, accentRim, plate),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.NotificationsActive,
+                    contentDescription = null,
+                    modifier = Modifier.size(56.dp),
+                    tint = alabaster
+                )
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Text(
+                text = "ALARM BERBUNYI!",
+                style = TextStyle(fontWeight = FontWeight.Black, fontSize = 24.sp, letterSpacing = 1.sp, textAlign = TextAlign.Center),
+                color = alabaster
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Box(modifier = Modifier.width(56.dp).height(4.dp).background(danger))
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "ATURAN",
+                style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 2.sp),
+                color = muted
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = ruleLabel,
+                style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, textAlign = TextAlign.Center),
+                color = alabaster
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        SlideToDismiss(
+            label = "GESER UNTUK MATIKAN",
+            actionDescription = ALARM_ACTION_DESCRIPTION,
+            style = slideStyle,
+            onDismiss = onDismiss,
+            resetKey = ruleId
+        )
+    }
+}

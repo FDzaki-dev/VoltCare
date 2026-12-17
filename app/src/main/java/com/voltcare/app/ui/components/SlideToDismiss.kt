@@ -40,6 +40,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -246,8 +248,10 @@ private fun SlideThumb(style: SlideToDismissStyle, active: Boolean, modifier: Mo
             .size(width = THUMB_WIDTH, height = height)
             .drawBehind {
                 if (wall != null && !active) {
+                    // Dinding ekstrusi mengikuti bentuk kenop (Batch 1.0.136: kenop bersudut potong tidak lagi menyisakan sudut persegi).
                     val e = EXTRUDE.toPx()
-                    drawRect(wall, Offset(e, e), size)
+                    val outline = style.thumbShape.createOutline(size, layoutDirection, this)
+                    translate(e, e) { drawOutline(outline, wall) }
                 }
             }
     ) {
