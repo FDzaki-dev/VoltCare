@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
@@ -26,7 +27,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -154,7 +153,7 @@ fun RulesScreen(viewModel: RulesViewModel = viewModel()) {
                             Text("Tambah", maxLines = 1, softWrap = false)
                         }
                         PhosphorButton(onClick = openList, modifier = buttonModifier) {
-                            Text("Semua (${rules.size})", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            Text("Semua (${rules.size})", maxLines = 1, softWrap = false)
                         }
                     } else {
                         Button(onClick = openEditor, modifier = buttonModifier) {
@@ -163,7 +162,7 @@ fun RulesScreen(viewModel: RulesViewModel = viewModel()) {
                             Text("Tambah", maxLines = 1, softWrap = false)
                         }
                         FilledTonalButton(onClick = openList, modifier = buttonModifier) {
-                            Text("Semua (${rules.size})", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            Text("Semua (${rules.size})", maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -210,17 +209,25 @@ fun RulesScreen(viewModel: RulesViewModel = viewModel()) {
             title = { Text("Hapus \"${rule.label}\"?") },
             text = { Text("Aturan ini akan dihapus permanen dan berhenti dievaluasi.") },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.deleteRule(rule)
-                    pendingDelete = null
-                    if (sheetRuleId == rule.id) {
-                        sheetView = RULES_VIEW_LIST
-                        sheetRuleId = null
-                    }
-                }) { Text("Hapus") }
+                RulesActionButton(
+                    onClick = {
+                        viewModel.deleteRule(rule)
+                        pendingDelete = null
+                        if (sheetRuleId == rule.id) {
+                            sheetView = RULES_VIEW_LIST
+                            sheetRuleId = null
+                        }
+                    },
+                    modifier = Modifier.widthIn(min = RULES_DIALOG_BUTTON_DP.dp),
+                    style = RulesButtonStyle.TEXT
+                ) { Text("Hapus", maxLines = 1, softWrap = false) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Batal") }
+                RulesActionButton(
+                    onClick = { pendingDelete = null },
+                    modifier = Modifier.widthIn(min = RULES_DIALOG_BUTTON_DP.dp),
+                    style = RulesButtonStyle.TEXT
+                ) { Text("Batal", maxLines = 1, softWrap = false) }
             }
         )
     }
@@ -247,12 +254,15 @@ private const val RULES_PAD_V_DP = 12
  */
 private const val RULES_FIXED_ROOMY_DP = 304
 private const val RULES_FIXED_COMPACT_DP = 248
-private const val RULES_ROW_DP = 80
+private const val RULES_ROW_DP = 96
 private const val RULES_ROOMY_GAP_DP = 12
 private const val RULES_COMPACT_GAP_DP = 8
 private const val RULES_ROOMY_MIN_ROWS = 3
 private const val RULES_MAX_ROWS = 5
 private const val RULES_BOTTOM_ROW_DP = 52
+
+/** Lebar minimum (dp) tombol dialog Batal/Hapus/Simpan: pasangan tombol selalu selebar sama (simetris). */
+private const val RULES_DIALOG_BUTTON_DP = 96
 
 /** Ukuran yang menentukan Aturan muat satu layar: mode ringkas + jumlah baris aturan yang ditampilkan. */
 internal class RulesLayout(val compact: Boolean, val rows: Int) {
@@ -296,7 +306,11 @@ internal fun ruleConditionText(rule: RuleEntity): String {
 /** Ringkasan satu baris untuk daftar: kondisi + aksi singkat ("Alarm"/"Notifikasi"). */
 internal fun ruleSummary(rule: RuleEntity): String {
     val isAlarm = RuleAction.fromStored(rule.actionType) == RuleAction.ALARM
-    return ruleConditionText(rule) + " \u2022 " + if (isAlarm) "Alarm" else "Notifikasi"
+    val condition = RuleCondition.fromStored(rule.conditionType)
+    // Ringkas (maks. ~50 huruf = 2 baris): "+ charging" menggantikan "dan sedang charging" yang membuat baris terpotong.
+    return "${condition.label} ${formatValue(rule.conditionValue)}${condition.unit}" +
+        (if (rule.requireCharging) " + charging" else "") +
+        " \u2022 " + if (isAlarm) "Alarm" else "Notifikasi"
 }
 
 /**
@@ -328,8 +342,7 @@ internal fun RuleRow(rule: RuleEntity, onToggle: (Boolean) -> Unit, onClick: () 
                     rule.label,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2
                 )
                 // Batch 1.0.114: ringkasan boleh 2 baris (fontScale 1,15 + font Phosphor lebar memotong ringkasan "... - Alarm" pada 1 baris);
                 // tinggi baris dianggarkan ulang lewat RULES_ROW_DP.
@@ -337,8 +350,7 @@ internal fun RuleRow(rule: RuleEntity, onToggle: (Boolean) -> Unit, onClick: () 
                     ruleSummary(rule),
                     style = MaterialTheme.typography.bodySmall,
                     color = muted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2
                 )
             }
             Switch(checked = rule.isEnabled, onCheckedChange = onToggle)
@@ -381,13 +393,19 @@ private fun ChargeLimitPresetDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            RulesActionButton(
                 onClick = { parsedPercent?.let(onSave) },
-                enabled = isValid
-            ) { Text("Simpan") }
+                modifier = Modifier.widthIn(min = RULES_DIALOG_BUTTON_DP.dp),
+                enabled = isValid,
+                style = RulesButtonStyle.TEXT
+            ) { Text("Simpan", maxLines = 1, softWrap = false) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            RulesActionButton(
+                onClick = onDismiss,
+                modifier = Modifier.widthIn(min = RULES_DIALOG_BUTTON_DP.dp),
+                style = RulesButtonStyle.TEXT
+            ) { Text("Batal", maxLines = 1, softWrap = false) }
         }
     )
 }

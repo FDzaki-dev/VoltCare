@@ -1,6 +1,12 @@
 # CHANGELOG.md
 (Urutan DESCENDING - entri terbaru di paling atas)
 
+## [v1.0.58-batch1.0.117] - 2026-12-17
+### Fixed
+- Tab Aturan bebas ellipsis/riak/asimetri: nama aturan dibatasi 32 huruf + judul 2 baris tanpa elipsis; ringkasan lebih ringkas ("+ charging"); tombol Kembali/Edit/Hapus/Nada dan tombol dialog (Hapus, Batal, Simpan) = `PhosphorButton` di Phosphor (tekan = depth 3D seketika, tanpa riak M3), pasangan tombol dialog selebar sama.
+### Note
+- NOT VERIFIED: kompilasi/CI dan tampilan di perangkat. Tab lain (Riwayat, Penguras, Dashboard) belum dilewati.
+
 ## [v1.0.58-batch1.0.116] - 2026-12-17
 ### Changed
 - Phosphor: kartu yang bisa disentuh (pintu lembar, baris aturan/app) tanpa riak M3; ditekan = kedalaman 3D seketika (kartu masuk sejauh ekstrusi + bibir cekung + wash fosfor), pelacak sentuhan awal sendiri.

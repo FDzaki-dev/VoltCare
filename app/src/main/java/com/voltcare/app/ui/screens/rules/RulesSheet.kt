@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -54,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
@@ -216,15 +216,13 @@ private fun SheetRuleRow(rule: RuleEntity, onToggle: (Boolean) -> Unit, onClick:
                     rule.label,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2
                 )
                 Text(
                     ruleSummary(rule),
                     style = MaterialTheme.typography.bodySmall,
                     color = muted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2
                 )
             }
             Switch(checked = rule.isEnabled, onCheckedChange = onToggle)
@@ -243,7 +241,9 @@ private fun RuleDetailPane(rule: RuleEntity, actions: RulesSheetActions) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val days = activeDaysSummary(rule.activeDays)
 
-    TextButton(onClick = { actions.onView(RULES_VIEW_LIST, null) }) { Text("< Kembali") }
+    RulesActionButton(onClick = { actions.onView(RULES_VIEW_LIST, null) }, style = RulesButtonStyle.TEXT) {
+        Text("< Kembali", maxLines = 1, softWrap = false)
+    }
     VcCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -265,8 +265,7 @@ private fun RuleDetailPane(rule: RuleEntity, actions: RulesSheetActions) {
                         rule.label,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2
                     )
                     Text(
                         if (rule.isEnabled) "Aktif" else "Nonaktif",
@@ -292,20 +291,20 @@ private fun RuleDetailPane(rule: RuleEntity, actions: RulesSheetActions) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        FilledTonalButton(
+        RulesActionButton(
             onClick = { actions.onView(RULES_VIEW_EDIT, rule.id) },
             modifier = Modifier.weight(1f)
         ) {
             Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text("  Edit", maxLines = 1)
+            Text("  Edit", maxLines = 1, softWrap = false)
         }
-        OutlinedButton(
+        RulesActionButton(
             onClick = { actions.onDelete(rule) },
             modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            style = RulesButtonStyle.DANGER_OUTLINED
         ) {
             Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text("  Hapus", maxLines = 1)
+            Text("  Hapus", maxLines = 1, softWrap = false)
         }
     }
 }
@@ -408,8 +407,7 @@ private fun RuleEditor(existing: RuleEntity?, onCancel: () -> Unit, onSave: Rule
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            maxLines = 1
         )
         if (vcIsPhosphor()) {
             PhosphorButton(onClick = saveRule, modifier = headerButtonModifier, enabled = isValid) {
@@ -430,7 +428,7 @@ private fun RuleEditor(existing: RuleEntity?, onCancel: () -> Unit, onSave: Rule
     if (pane == 0) {
         OutlinedTextField(
             value = label,
-            onValueChange = { label = it },
+            onValueChange = { label = it.take(RULE_LABEL_MAX_CHARS) },
             label = { Text("Nama aturan") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -517,8 +515,9 @@ private fun RuleEditor(existing: RuleEntity?, onCancel: () -> Unit, onSave: Rule
         }
 
         if (action == RuleAction.ALARM) {
-            TextButton(
+            RulesActionButton(
                 modifier = Modifier.fillMaxWidth(),
+                style = RulesButtonStyle.TEXT,
                 onClick = {
                     val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
                         putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
@@ -600,3 +599,38 @@ private fun RuleEditor(existing: RuleEntity?, onCancel: () -> Unit, onSave: Rule
 
 /** Lebar minimum (dp) tombol Batal/Simpan di header editor: keduanya sama supaya judul tepat di tengah. */
 private const val EDITOR_HEADER_BUTTON_DP = 104
+
+/** Gaya cadangan tombol aksi aturan untuk tema non-Phosphor. */
+internal enum class RulesButtonStyle { TONAL, DANGER_OUTLINED, TEXT }
+
+/**
+ * Tombol aksi di tab Aturan. Phosphor = `PhosphorButton` (crt-btn: ditekan = kedalaman 3D seketika, TANPA riak M3); tema lain = tombol M3
+ * menurut [style] seperti sebelumnya.
+ */
+@Composable
+internal fun RulesActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    style: RulesButtonStyle = RulesButtonStyle.TONAL,
+    content: @Composable RowScope.() -> Unit
+) {
+    if (vcIsPhosphor()) {
+        PhosphorButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        return
+    }
+    when (style) {
+        RulesButtonStyle.TONAL -> FilledTonalButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        RulesButtonStyle.DANGER_OUTLINED -> OutlinedButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            content = content
+        )
+        RulesButtonStyle.TEXT -> TextButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+    }
+}
+
+/** Panjang maksimum nama aturan: cukup 2 baris judul di baris aturan (fontScale 1,15), jadi tidak pernah terpotong/elipsis. */
+internal const val RULE_LABEL_MAX_CHARS = 32
